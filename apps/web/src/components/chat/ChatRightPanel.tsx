@@ -1,3 +1,4 @@
+import { useRightPanelStore } from "~/rightPanelStore";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { previewRuntimeTabId } from "../../browser/previewRuntimeTabId";
 import { usePreviewPanelInlineSize } from "../../hooks/usePreviewPanelInlineSize";
@@ -52,6 +53,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     return (
       <RightPanelTabs
         {...tabs}
+        onAddPlugin={(id) => useRightPanelStore.getState().openPlugin(threadRef, id)}
         mode="inline"
         maximized={maximized}
         inlineSize={inlineSize}
@@ -69,6 +71,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     >
       <RightPanelTabs
         {...tabs}
+        onAddPlugin={(id) => useRightPanelStore.getState().openPlugin(threadRef, id)}
         mode="sheet"
         inlineSize={inlineSize}
         layoutControls={layoutControls}

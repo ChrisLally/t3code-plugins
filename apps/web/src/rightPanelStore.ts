@@ -1,3 +1,4 @@
+import { watchPluginTabs, type PluginSurfaceId } from "./plugins/surfaces";
 import {
   parseScopedThreadKey,
   scopedThreadKey,
@@ -21,6 +22,7 @@ import type { ThreadPanelPresentation } from "./rightPanelLayout";
 import type { ChatFileAttachment } from "./types";
 
 const RIGHT_PANEL_KINDS = [
+  "plugin",
   "diff",
   "files",
   "file",
@@ -49,6 +51,7 @@ export interface DeviceTabTarget {
 }
 
 export type RightPanelSurface =
+  | { id: PluginSurfaceId; kind: "plugin" }
   | { id: `browser:${string}`; kind: "preview"; resourceId: string }
   | { id: "browser:new"; kind: "preview"; resourceId: null }
   | { id: "device" | `device:${string}`; kind: "device"; target?: DeviceTabTarget; title?: string }
@@ -210,11 +213,19 @@ interface RightPanelStoreState {
     expectedUserActionRevision: number,
     activateExisting?: boolean,
   ) => boolean;
+  openPlugin: (ref: ScopedThreadRef, id: PluginSurfaceId) => void;
   open: (
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+      | "plugin"
+      | "file"
+      | "terminal"
+      | "pull-request"
+      | "issue"
+      | "thread"
+      | "linked-thread"
+      | "workflow-run"
     >,
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
@@ -343,6 +354,7 @@ const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
 const singletonSurface = (
   kind: Exclude<
     RightPanelKind,
+    | "plugin"
     | "file"
     | "preview"
     | "terminal"
@@ -849,6 +861,11 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                     }
                     // Also drops kinds this build does not know, such as one a newer build saved.
                     if (!(RIGHT_PANEL_KINDS as ReadonlyArray<unknown>).includes(kind)) return [];
+                    if (surface.kind === "plugin") {
+                      return /^plugin:[a-z0-9]+(-[a-z0-9]+)*$/.test(surface.id)
+                        ? [{ kind: "plugin", id: surface.id }]
+                        : [];
+                    }
                     if (surface.kind === "linked-thread") {
                       const decoded = decodeLinkedThreadSurface(surface);
                       return decoded === null ? [] : [decoded];
@@ -1176,6 +1193,12 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         });
         return opened;
       },
+      openPlugin: (ref, id) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) =>
+            upsertSurface(current, { kind: "plugin", id }),
+          ),
+        ),
       open: (ref, kind) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => {
@@ -1867,6 +1890,9 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
     },
   ),
 );
+
+const unsubscribePlugins = watchPluginTabs(useRightPanelStore, withoutSurfaces);
+import.meta.hot?.dispose(unsubscribePlugins);
 
 useRightPanelStore.subscribe((next, previous) => {
   if (next.closeRevisionByThreadKey === previous.closeRevisionByThreadKey) return;

@@ -1,3 +1,4 @@
+import { pluginSurface } from "./plugins/surfaces";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 
 import type { OpenPreviewMutation } from "./browser/openFileInPreview";
@@ -132,6 +133,10 @@ function reopenPanelTab(
   )
     return false;
   switch (surface.kind) {
+    case "plugin":
+      if (!pluginSurface(surface.id)) return false;
+      panels.openPlugin(ref, surface.id);
+      break;
     case "preview":
       if (surface.resourceId !== null) return false;
       panels.openBrowser(ref, null);
