@@ -1,3 +1,5 @@
+import { devPlugins } from "./vite/devPlugins";
+import { pluginRuntime } from "./vite/pluginRuntime";
 import * as NodeZlib from "node:zlib";
 
 import react from "@vitejs/plugin-react";
@@ -93,8 +95,13 @@ const unitTestProject = {
   resolve: { alias: [{ find: /^gt-react$/, replacement: "gt-react/testing" }] },
   test: {
     name: "unit",
-    include: ["src/**/*.test.{ts,tsx}"],
-    exclude: ["src/**/*.browser.test.{ts,tsx}"],
+    include: [
+      "src/**/*.test.{ts,tsx}",
+      ...(process.env.T3_PLUGIN_DIR
+        ? [process.env.T3_PLUGIN_DIR + "/*/src/**/*.test.{ts,tsx}"]
+        : []),
+    ],
+    exclude: ["**/*.browser.test.{ts,tsx}"],
     hookTimeout: 15_000,
     testTimeout: 15_000,
     setupFiles: [
@@ -436,9 +443,11 @@ export default defineConfig(({ command, mode }) => {
     },
     assetsInclude: ["**/*.wasm"],
     plugins: [
+      pluginRuntime(),
       bootstrapTitlePlugin(),
       devCompressionPlugin(),
       desktopFrontendPlugin(),
+      mode !== "test" && devPlugins(),
       chunkCycleGuardPlugin(),
       dropUnreferencedAssetsPlugin(),
       wholeCjkFontsOnlyPlugin(),

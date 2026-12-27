@@ -1,5 +1,6 @@
 import "./browserPolyfills";
 import "./i18n/initializeI18n";
+import { startPlugins } from "./plugins/registry";
 import React from "react";
 import ReactDOM from "react-dom/client";
 
@@ -32,7 +33,7 @@ const managedAuthShellModule = hasCloudPublicConfig(cloudConfig)
     : import("./components/clerk/BrowserManagedAuthShell")
   : null;
 
-const initialRouteLoad = router.load();
+const initialRouteLoad = startPlugins().then(() => router.load());
 if (isElectron) {
   // Preload the /_chat route chunk while Electron's root auth check waits on the local server.
   const chatRoute = router.routesById["/_chat"];
