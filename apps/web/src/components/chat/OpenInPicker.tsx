@@ -4,7 +4,7 @@ import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { buildRemoteOpenUrl, EditorId } from "@t3tools/contracts/editor";
 import { T, useGT, useMessages } from "gt-react";
-import { memo, use, useRef, useState } from "react";
+import { memo, use, useRef, useState, type ReactNode } from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
 import type { FileManagerAction } from "./OpenInPicker.logic";
 import { OPEN_FAVORITE_EDITOR_ATTRIBUTE } from "./OpenInPickerShortcut";
@@ -66,6 +66,7 @@ export const OpenInPicker = memo(function OpenInPicker({
   availableEditors,
   openInCwd,
   openInCwdIsFile = false,
+  primaryTooltip,
   compact = false,
   enableShortcut = true,
   displayMode = "toolbar",
@@ -76,6 +77,7 @@ export const OpenInPicker = memo(function OpenInPicker({
   availableEditors: ReadonlyArray<EditorId>;
   openInCwd: string | null;
   openInCwdIsFile?: boolean;
+  primaryTooltip?: ReactNode;
   compact?: boolean;
   enableShortcut?: boolean;
   displayMode?: "toolbar" | "panel";
@@ -262,7 +264,7 @@ export const OpenInPicker = memo(function OpenInPicker({
         ? { className: THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS, ref: panelAnchorRef }
         : {})}
     >
-      <SharedTooltipTrigger render={primaryControl} label={primaryControlLabel} />
+      <SharedTooltipTrigger render={primaryControl} label={primaryTooltip ?? primaryControlLabel} />
       {isPanel ? (
         <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
       ) : (

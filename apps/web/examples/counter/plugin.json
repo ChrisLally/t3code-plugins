@@ -1,0 +1,17 @@
+{
+  "id": "counter",
+  "apiVersion": 1,
+  "format": "html",
+  "title": "Counter",
+  "description": "A self-contained counter for testing HTML plugin isolation.",
+  "screenshots": [
+    {
+      "light": "screenshots/counter-light.png",
+      "dark": "screenshots/counter-dark.png",
+      "alt": "Counter thread surface with Frame checks expanded"
+    }
+  ],
+  "icon": {
+    "mask": "mark.png"
+  }
+}

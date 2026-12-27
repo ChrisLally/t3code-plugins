@@ -1,0 +1,19 @@
+{
+  "plugins": [
+    {
+      "name": "counter",
+      "source": "./counter",
+      "description": "Count clicks in a sandboxed HTML surface."
+    },
+    {
+      "name": "github-dashboard",
+      "source": "./github-dashboard",
+      "description": "Show open T3 Code pull requests in the right panel."
+    },
+    {
+      "name": "project-notes",
+      "source": "./project-notes",
+      "description": "Add a temporary Notes tab to Settings → Tools using JavaScript."
+    }
+  ]
+}

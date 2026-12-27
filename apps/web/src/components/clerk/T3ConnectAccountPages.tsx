@@ -3,6 +3,7 @@ import { MessageSquareIcon, ServerIcon, SmartphoneIcon } from "lucide-react";
 import { msg, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
+import { usePluginAccountDialog } from "~/plugins/host";
 
 import { MobileClientsUserProfilePage } from "./MobileClientsUserProfilePage";
 import { T3ChatUserProfilePage } from "./T3ChatUserProfilePage";
@@ -68,5 +69,5 @@ export function useT3ConnectAccountPage(): {
     ];
   });
 
-  return { open: isSignedIn ? open : null, portals };
+  return usePluginAccountDialog(isSignedIn ? open : null, portals);
 }

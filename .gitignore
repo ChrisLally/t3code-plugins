@@ -5,6 +5,7 @@ node_modules
 *.log
 *.tsbuildinfo
 apps/*/dist
+apps/web/examples/*/dist
 apps/*/dist-exe
 infra/*/dist
 .astro
@@ -51,3 +52,4 @@ node_modules/
 .pnpm-store/
 
 /packages/ssh/.ssh-launcher-test-*/
+/apps/web/.plugins/

@@ -1,3 +1,4 @@
+import { pluginSurface, usePluginSurfaceActions, type PluginSurfaceId } from "~/plugins/surfaces";
 import { useAtomValue } from "@effect/atom-react";
 import { mSource, msg, T, useGT, useMessages } from "gt-react";
 import { contextMenuSourceOf } from "../contextMenuSource";
@@ -49,6 +50,7 @@ import {
   FileDiff,
   Files,
   Globe2,
+  BlocksIcon,
   MessagesSquare,
   Plus,
   TerminalSquare,
@@ -178,6 +180,7 @@ export interface RightPanelTabsProps {
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
+  onAddPlugin?: ((id: PluginSurfaceId) => void) | undefined;
   onAddDevice: () => void;
   /** Absent where subagents are not offered (e.g. non-thread pages). */
   onAddSubagents?: (() => void) | undefined;
@@ -320,7 +323,10 @@ export function surfaceShortcutActionForKey<
   if (event.metaKey || event.ctrlKey || event.altKey) return null;
   const key = surfaceShortcutKey(event);
   return (
-    actions.find((action) => action.available && action.shortcut.toLowerCase() === key) ?? null
+    actions.find(
+      (action) =>
+        action.available && action.shortcut !== "" && action.shortcut.toLowerCase() === key,
+    ) ?? null
   );
 }
 
@@ -353,10 +359,10 @@ function SurfaceMenuItem(props: {
       onFocus={props.available ? props.onPreload : undefined}
       onClick={props.onClick}
       disabled={!props.available}
-      aria-keyshortcuts={props.shortcut}
+      aria-keyshortcuts={props.shortcut || undefined}
     >
       {props.children}
-      <MenuShortcut>{props.shortcut}</MenuShortcut>
+      {props.shortcut && <MenuShortcut>{props.shortcut}</MenuShortcut>}
     </MenuItem>
   );
   if (props.available || !props.disabledReason) return item;
@@ -373,6 +379,7 @@ function RightPanelEmptyState(props: {
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
+  onAddPlugin?: ((id: PluginSurfaceId) => void) | undefined;
   onAddDevice: () => void;
   /** Absent where subagents are not offered. */
   onAddSubagents?: (() => void) | undefined;
@@ -466,6 +473,7 @@ function RightPanelEmptyState(props: {
           },
         ]
       : []),
+    ...usePluginSurfaceActions(props.onAddPlugin),
     ...(props.onAddSideChat
       ? [
           {
@@ -596,9 +604,9 @@ function RightPanelEmptyState(props: {
                       action.label === "Browser" && props.browserProfiles.length > 1 && "pr-7",
                     )}
                   >
-                    {messages(action.label)}
+                    {"pluginTitle" in action ? action.pluginTitle : messages(action.label)}
                   </span>
-                  <Kbd>{action.shortcut}</Kbd>
+                  {action.shortcut && <Kbd>{action.shortcut}</Kbd>}
                 </button>
                 {action.label === "Browser" && props.browserProfiles.length > 1 ? (
                   <Menu>
@@ -661,6 +669,8 @@ function surfaceTitle(
   resolve: MessageResolver = mSource,
 ): string {
   switch (surface.kind) {
+    case "plugin":
+      return pluginSurface(surface.id)?.title ?? surface.id;
     case "diff":
       return resolve(msg("Diff"));
     case "files":
@@ -755,6 +765,8 @@ function SurfaceIcon({
   subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
 }) {
   switch (surface.kind) {
+    case "plugin":
+      return <BlocksIcon className="size-3 shrink-0" />;
     case "preview":
       return <PreviewFavicon capturedUrl={previewCapturedUrl} url={previewUrl} />;
     case "diff":
@@ -1438,6 +1450,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           },
         ]
       : []),
+    ...usePluginSurfaceActions(props.onAddPlugin),
     ...(props.onAddSideChat
       ? [
           {
@@ -1913,7 +1926,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                           onClick={action.onClick}
                         >
                           <Icon />
-                          {messages(action.label)}
+                          {"pluginTitle" in action ? action.pluginTitle : messages(action.label)}
                         </SurfaceMenuItem>
                       );
                     })}
@@ -1995,6 +2008,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddFiles={props.onAddFiles}
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
+            onAddPlugin={props.onAddPlugin}
             onAddDevice={props.onAddDevice}
             onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}

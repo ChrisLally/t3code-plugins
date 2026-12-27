@@ -278,6 +278,7 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
+import { usePluginProjectContextMenu } from "../plugins/host";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -1027,6 +1028,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectDisplayNameByKey,
     projectIconFallbacksByKey,
   } = useSidebarLookups(excludedEnvironmentIds);
+  const pluginProjectMenu = usePluginProjectContextMenu();
   const delegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
@@ -1437,6 +1439,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const api = readLocalApi();
       if (!api) return;
       void (async () => {
+        const pluginMenuItems = pluginProjectMenu.getItems(group);
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             [
@@ -1450,12 +1453,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   ]
                 : []),
               { id: "project-settings", label: gt`Project settings`, icon: "settings" },
+              ...pluginMenuItems,
             ],
             position,
             source,
           ),
         );
         if (clicked._tag === "Failure") return;
+        if (pluginProjectMenu.dispatch(group, clicked.value)) {
+          return;
+        }
         switch (clicked.value) {
           case "new-thread":
             startThreadInProjectFolder(group);
@@ -4510,6 +4517,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
+      {pluginProjectMenu.bridges}
       <SidebarChromeFooter isElectron={isElectron} />
     </SidebarFolderDrop>
   );

@@ -47,9 +47,11 @@ import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
 import { ArgumentRows } from "./ArgumentRows";
 
-/** Adding, editing and importing an environment's MCP servers, which every agent there gets. */
+/** Add or edit a project or environment server, or import an agent's server. */
 export function useMcpServerDialog(options: {
   readonly environmentId: EnvironmentId;
+  readonly scopeLabel?: string;
+  readonly addToProject?: { readonly id: ProjectId };
   /** After a server is added, by hand or from an agent's config. */
   readonly onAdded?: (name: string, config: McpServerConfig) => void;
 }) {
@@ -73,6 +75,7 @@ export function useMcpServerDialog(options: {
             key={session.id}
             mode={session.mode}
             environmentId={options.environmentId}
+            scopeLabel={options.scopeLabel}
             {...(options.onAdded === undefined ? {} : { onAdded: options.onAdded })}
             // A save that finishes after this dialog was replaced leaves the new one open.
             onClose={() => setSession((current) => (current?.id === session.id ? null : current))}
@@ -82,7 +85,12 @@ export function useMcpServerDialog(options: {
     </Dialog>
   );
   return {
-    add: () => open({ kind: "add" }),
+    add: () => {
+      const project = options.addToProject;
+      if (project && !project.id)
+        throw new Error("Adding a project MCP server requires a project ID.");
+      open({ kind: "add", projectId: project?.id });
+    },
     edit: (name: string, config: McpServerConfig, projectId?: ProjectId) =>
       open({ kind: "edit", name, config, projectId }),
     importServer: (server: AgentMcpServer, name: string) => open({ kind: "import", name, server }),
@@ -93,11 +101,13 @@ export function useMcpServerDialog(options: {
 function McpServerForm({
   mode,
   environmentId,
+  scopeLabel,
   onAdded,
   onClose,
 }: {
   readonly mode: McpServerFormMode;
   readonly environmentId: EnvironmentId;
+  readonly scopeLabel: string | undefined;
   readonly onAdded?: (name: string, config: McpServerConfig) => void;
   readonly onClose: () => void;
 }) {
@@ -108,6 +118,11 @@ function McpServerForm({
   const signOut = useAtomCommand(serverEnvironment.mcpGatewaySignOut, { reportFailure: false });
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const names = new Set(Object.keys(siblingServers(settings, mode)));
+  if (mode.kind === "add" && mode.projectId !== undefined) {
+    // Include switches for inherited servers, even when they have no transport.
+    const overrides = settings?.projectSettingsOverrides[mode.projectId]?.mcpServers;
+    for (const name of Object.keys(overrides ?? {})) names.add(name);
+  }
   const [draft, setDraft] = useState(() => initialDraft(mode, settings));
   const canSetStartup = canSetMcpStartup(useManagedPolicy(environmentId));
   const [attempted, setAttempted] = useState(false);
@@ -176,10 +191,11 @@ function McpServerForm({
               : gt`Add ${{ server: mode.name }} to T3 Code`}
         </DialogTitle>
         <DialogDescription>
+          {scopeLabel && <strong className="block break-all">{scopeLabel}</strong>}
           {mode.kind === "import" ? (
             <T>Every agent gets it from T3 Code. The agent's own config stays as it is.</T>
           ) : (
-            m(mode.kind === "edit" && mode.projectId ? PROJECT_AGENTS_NOTE : EVERY_AGENT_NOTE)
+            m("projectId" in mode && mode.projectId ? PROJECT_AGENTS_NOTE : EVERY_AGENT_NOTE)
           )}
         </DialogDescription>
       </DialogHeader>

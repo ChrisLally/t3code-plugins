@@ -96,12 +96,12 @@ const SUBGRID_ROW =
  * T3 holds for them, and the servers agents load from their own configs, ready to add. With a
  * project selected, the servers that project adds come first.
  */
-export function ToolsSettingsPanel() {
+export function ToolsSettingsPanel({ showScope = true }: { readonly showScope?: boolean } = {}) {
   const gt = useGT();
   const { environment } = useSettingsScope();
   if (environment === null) {
     return (
-      <SettingsPageContainer>
+      <SettingsPageContainer showScope={showScope}>
         <SettingsSection id="mcp-servers" title={gt`MCP servers`}>
           {null}
         </SettingsSection>
@@ -109,11 +109,21 @@ export function ToolsSettingsPanel() {
     );
   }
   return (
-    <ToolsSections key={environment.environmentId} environmentId={environment.environmentId} />
+    <ToolsSections
+      key={environment.environmentId}
+      environmentId={environment.environmentId}
+      showScope={showScope}
+    />
   );
 }
 
-function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentId }) {
+function ToolsSections({
+  environmentId,
+  showScope,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly showScope: boolean;
+}) {
   const gt = useGT();
   const m = useMessages();
   const { scope, groups } = useSettingsScope();
@@ -181,7 +191,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
     : undefined;
 
   return (
-    <SettingsPageContainer>
+    <SettingsPageContainer showScope={showScope}>
       {canManage && settings && failures.length > 0 ? (
         <SettingsSection id="mcp-failures" title={gt`Needs attention`}>
           {failures.map((failure) => {
@@ -570,7 +580,7 @@ function McpServerRows({
   );
 }
 
-function RemoveMcpServer({
+export function RemoveMcpServer({
   environmentId,
   name,
   source,
@@ -906,7 +916,7 @@ const NOTE_DOT_CLASSNAME: Readonly<Record<McpServerNoteTone, string>> = {
   error: "bg-destructive",
 };
 
-function McpServerNoteBadge({
+export function McpServerNoteBadge({
   note,
   project,
 }: {
@@ -937,7 +947,7 @@ function McpServerNoteBadge({
   );
 }
 
-function ServerAddressText({ summary }: { readonly summary: string }) {
+export function ServerAddressText({ summary }: { readonly summary: string }) {
   return (
     <SharedTooltipTrigger
       render={<span className="block truncate font-mono text-xs leading-5 text-muted-foreground" />}
@@ -951,7 +961,7 @@ function ServerAddressText({ summary }: { readonly summary: string }) {
 }
 
 /** Wraps an unavailable edit control so hover and keyboard focus still explain why it is off. */
-function EditControl({
+export function EditControl({
   lockedReason,
   disabledReason,
   children,
@@ -1288,7 +1298,7 @@ function AgentMcpServerRows({
 }
 
 /** A server's name with its icon: the one it advertises or its site's, else what kind it is. */
-function McpServerTitle({
+export function McpServerTitle({
   name,
   icon,
   command,
@@ -1325,7 +1335,7 @@ function McpServerTitle({
 }
 
 /** The agents whose configs name a server, once each; their names follow in the text. */
-function AgentIcons({
+export function AgentIcons({
   sources,
   dimmed = false,
 }: {
@@ -1352,7 +1362,7 @@ function AgentIcons({
 }
 
 /** An agent with its logo, as the filter lists it. */
-function AgentOption({ source }: { readonly source: AgentMcpServerSource | undefined }) {
+export function AgentOption({ source }: { readonly source: AgentMcpServerSource | undefined }) {
   if (source === undefined) return null;
   return (
     <span className="inline-flex items-center gap-2">

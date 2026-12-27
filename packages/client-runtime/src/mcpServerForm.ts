@@ -22,7 +22,7 @@ import {
 
 /** What the form was opened for: a new server, a saved one, or one from an agent's own config. */
 export type McpServerFormMode =
-  | { readonly kind: "add" }
+  | { readonly kind: "add"; readonly projectId?: ProjectId | undefined }
   | {
       readonly kind: "edit";
       readonly name: string;
@@ -411,7 +411,7 @@ export async function saveServerDraft(
         : undefined,
   );
   const setsStartup = canSetStartup && draft.kind === "stdio" && draft.eager !== draft.openedEager;
-  const projectId = mode.kind === "edit" ? mode.projectId : undefined;
+  const projectId = "projectId" in mode ? mode.projectId : undefined;
   const previous = mode.kind === "edit" ? mode.config.transport : undefined;
   if (
     previous?.type === "http" &&

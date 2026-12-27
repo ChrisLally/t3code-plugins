@@ -1,0 +1,267 @@
+export interface PluginScreenshot {
+  src?: string;
+  light?: string;
+  dark?: string;
+  alt?: string;
+}
+export interface Installed {
+  format?: "html";
+  title?: string;
+  connect?: string[];
+  id: string;
+  version?: string;
+  description?: string;
+  author?: string;
+  icon?: PluginIcon;
+  screenshots?: PluginScreenshot[];
+  revision: string;
+  apiVersion: number;
+  files: string[];
+  source?: string;
+  hostModules?: boolean;
+  optional?: boolean;
+}
+export interface Catalog {
+  root: string;
+  installation: string;
+  entries: Installed[];
+  removed?: string[];
+}
+export const pluginIdPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const screenshotPathPattern = /^[\w-][\w.-]*(\/[\w-][\w.-]*)*\.(?:png|jpe?g|webp)$/i;
+const maxScreenshots = 6;
+const maxScreenshotAltLength = 200;
+
+type Themed = { light: string; dark: string };
+export type PluginIcon =
+  | string
+  | (({ src: string } | Themed | { mask: string }) & {
+      background?: string | Themed;
+    });
+
+function iconPath(path: unknown) {
+  if (typeof path !== "string" || !screenshotPathPattern.test(path))
+    throw Error("Expected a relative PNG, JPEG or WebP icon path.");
+  return path;
+}
+
+function solidColor(value: unknown) {
+  if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}$/.test(value))
+    throw Error("Use an opaque #RRGGBB icon background.");
+  return value;
+}
+
+function themed(value: unknown, parse: (v: unknown) => string): Themed {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("light" in value) ||
+    !("dark" in value) ||
+    Object.keys(value).length !== 2
+  )
+    throw Error("Provide both light and dark values for a themed icon or background.");
+  return { light: parse(value.light), dark: parse(value.dark) };
+}
+
+export function parseIcon(value: unknown): PluginIcon | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value === "string") return iconPath(value);
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw Error("Invalid plugin icon.");
+  const { background, ...art } = value as Record<string, unknown>;
+  const options =
+    background === undefined
+      ? {}
+      : {
+          background:
+            typeof background === "string"
+              ? solidColor(background)
+              : themed(background, solidColor),
+        };
+  if (Object.keys(art).length === 1) {
+    if ("src" in art) return { src: iconPath(art.src), ...options };
+    if ("mask" in art) return { mask: iconPath(art.mask), ...options };
+  }
+  return { ...themed(art, iconPath), ...options };
+}
+
+export function iconPaths(icon?: PluginIcon): string[] {
+  if (!icon) return [];
+  if (typeof icon === "string") return [icon];
+  if ("src" in icon) return [icon.src];
+  if ("mask" in icon) return [icon.mask];
+  return [icon.light, icon.dark];
+}
+
+export function presentationImages(item: Pick<Installed, "icon" | "screenshots">) {
+  const paths: (string | undefined)[] = iconPaths(parseIcon(item.icon));
+  for (const shot of parseScreenshots(item.screenshots) ?? [])
+    paths.push(shot.src, shot.light, shot.dark);
+  return [...new Set(paths.filter((path): path is string => path !== undefined))];
+}
+
+export function parseScreenshots(value: unknown): PluginScreenshot[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > maxScreenshots)
+    throw Error(`Expected up to ${maxScreenshots} screenshots in plugin.json.`);
+  if (value.length === 0) return undefined;
+  const seen = new Set<string>();
+  const checkPath = (path: unknown) => {
+    if (typeof path !== "string" || !screenshotPathPattern.test(path) || seen.has(path))
+      throw Error("Invalid or duplicate screenshot path: " + String(path));
+    seen.add(path);
+    return path;
+  };
+  return value.map((item) => {
+    if (typeof item === "string") return { src: checkPath(item) };
+    if (!item || typeof item !== "object" || Array.isArray(item))
+      throw Error(
+        "Each screenshot must be a relative image path or an object with src or light/dark paths.",
+      );
+    const { src, light, dark, alt, ...extra } = item as Record<string, unknown>;
+    if (Object.keys(extra).length > 0)
+      throw Error("Unexpected field in screenshot entry in plugin.json.");
+    const hasSrc = src !== undefined;
+    const hasThemed = light !== undefined || dark !== undefined;
+    if ((hasSrc && hasThemed) || (!hasSrc && !hasThemed))
+      throw Error("Each screenshot must set either src or light/dark image paths.");
+    if (
+      alt !== undefined &&
+      (typeof alt !== "string" || !alt.trim() || alt.trim().length > maxScreenshotAltLength)
+    )
+      throw Error("Screenshot alt text must be a short non-empty string.");
+    const parsed: PluginScreenshot = {
+      ...(hasSrc ? { src: checkPath(src) } : {}),
+      ...(light !== undefined ? { light: checkPath(light) } : {}),
+      ...(dark !== undefined ? { dark: checkPath(dark) } : {}),
+      ...(alt !== undefined ? { alt: alt.trim() } : {}),
+    };
+    return parsed;
+  });
+}
+
+export function checkOrigins(origins: readonly string[]) {
+  if (
+    !Array.isArray(origins) ||
+    origins.some((origin) => origin !== "https://api.github.com") ||
+    origins.length > 1
+  )
+    throw Error("Unapproved HTML plugin connection origin");
+}
+
+export function htmlMetadata(manifest: Record<string, unknown>) {
+  const {
+    format,
+    title,
+    connect = [],
+    id,
+    version,
+    description,
+    author,
+    icon,
+    screenshots,
+    apiVersion,
+    ...extra
+  } = manifest;
+  if (
+    format !== "html" ||
+    Object.keys(extra).length ||
+    typeof title !== "string" ||
+    !title.trim() ||
+    !Array.isArray(connect)
+  )
+    throw Error("Expected an HTML manifest with a title and no JavaScript contributions.");
+  checkOrigins(connect);
+  const parsedIcon = parseIcon(icon);
+  const parsedScreenshots = parseScreenshots(screenshots);
+  return {
+    format,
+    title,
+    connect,
+    id,
+    ...(version !== undefined ? { version } : {}),
+    description,
+    author,
+    ...(parsedIcon ? { icon: parsedIcon } : {}),
+    ...(parsedScreenshots ? { screenshots: parsedScreenshots } : {}),
+    apiVersion,
+  };
+}
+
+export function parseCatalog(value: unknown): Catalog {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("entries" in value) ||
+    !Array.isArray(value.entries) ||
+    !("installation" in value) ||
+    typeof value.installation !== "string" ||
+    !/^[a-f0-9]{32}$/.test(value.installation)
+  )
+    throw new Error("Invalid plugin registry. Run plugins refresh.");
+  const ids = new Set<string>();
+  for (const item of value.entries) {
+    if (
+      !item ||
+      typeof item.id !== "string" ||
+      !pluginIdPattern.test(item.id) ||
+      ids.has(item.id) ||
+      (item.version !== undefined && (typeof item.version !== "string" || !item.version.trim())) ||
+      (item.title !== undefined && (typeof item.title !== "string" || !item.title.trim())) ||
+      (item.author !== undefined && (typeof item.author !== "string" || !item.author.trim())) ||
+      (item.description !== undefined &&
+        (typeof item.description !== "string" || !item.description.trim())) ||
+      typeof item.revision !== "string" ||
+      !/^[a-f0-9]{64}$/.test(item.revision) ||
+      (item.optional !== undefined && typeof item.optional !== "boolean") ||
+      (item.hostModules !== undefined && typeof item.hostModules !== "boolean") ||
+      !Number.isInteger(item.apiVersion) ||
+      (item.source !== undefined && typeof item.source !== "string") ||
+      !Array.isArray(item.files) ||
+      (item.format === "html"
+        ? item.hostModules !== undefined ||
+          typeof item.title !== "string" ||
+          !item.title.trim() ||
+          !Array.isArray(item.connect) ||
+          item.files[0] !== "plugin.json" ||
+          item.files[1] !== "page.txt" ||
+          item.files
+            .slice(2)
+            .some(
+              (path: string) => path !== "README.md" && !presentationImages(item).includes(path),
+            )
+        : item.format !== undefined || !item.files.includes("index.js")) ||
+      item.files.some(
+        (f: unknown) => typeof f !== "string" || !/^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/.test(f),
+      )
+    )
+      throw new Error("Invalid or duplicate plugin entry. Check the generated registry.");
+    parseIcon(item.icon);
+    if (item.screenshots !== undefined) parseScreenshots(item.screenshots);
+    if (item.format === "html") checkOrigins(item.connect);
+    ids.add(item.id);
+  }
+  let removed: string[] | undefined;
+  if ("removed" in value && value.removed !== undefined) {
+    if (
+      !Array.isArray(value.removed) ||
+      value.removed.some((id: unknown) => typeof id !== "string" || !pluginIdPattern.test(id))
+    )
+      throw new Error("Invalid removed plugin list. Check the generated registry.");
+    if (value.removed.length > 0) removed = value.removed;
+  }
+  return {
+    root: "root" in value && typeof value.root === "string" ? value.root : "",
+    installation: value.installation,
+    entries: value.entries,
+    ...(removed ? { removed } : {}),
+  };
+}
+
+export function pluginDisplayName(row: Pick<Installed, "id" | "title">) {
+  if (row.title) return row.title;
+  return row.id
+    .split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}

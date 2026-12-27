@@ -1,3 +1,4 @@
+import { pluginSurface } from "./plugins/surfaces";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { INCOGNITO_BROWSER_PROFILE_ID } from "@t3tools/contracts/browserProfile";
 import { ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
@@ -60,6 +61,8 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
   const surface = view.surface;
   if (!surface || typeof surface.id !== "string") return false;
   switch (surface.kind) {
+    case "plugin":
+      return pluginSurface(surface.id) !== undefined;
     case "diff":
     case "files":
     case "pull-requests":

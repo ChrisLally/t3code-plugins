@@ -64,6 +64,7 @@ import { useAccessEnvironment } from "./useAccessEnvironment";
 import { useRenderedSettingsPathname } from "./useRenderedSettingsPathname";
 
 export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
+  "/settings/plugins",
   "/settings/general",
   "/settings/appearance",
   "/settings/chat",
@@ -510,7 +511,7 @@ function ScopeMenu({
   );
 }
 
-function EnvironmentScopeMenu({
+export function EnvironmentScopeMenu({
   value,
   groups,
   environments,

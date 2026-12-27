@@ -1,0 +1,17 @@
+{
+  "id": "github-dashboard",
+  "apiVersion": 1,
+  "format": "html",
+  "title": "GitHub",
+  "description": "Recent public pull requests for T3 Code.",
+  "connect": ["https://api.github.com"],
+  "screenshots": [
+    {
+      "dark": "screenshots/pull-requests.png",
+      "alt": "Open pull requests for pingdotgg/t3code in the right panel"
+    }
+  ],
+  "icon": {
+    "mask": "mark.png"
+  }
+}

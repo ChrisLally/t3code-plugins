@@ -44,6 +44,7 @@ import {
 const PreviewPanel = lazyPanel(async () => ({
   default: (await import("../preview/PreviewPanel")).PreviewPanel,
 }));
+const HtmlSurface = lazyPanel(() => import("~/plugins/HtmlSurface"));
 const DiffPanel = lazyPanel(() => import("../DiffPanel"));
 const DevicePanel = lazyPanel(async () => ({
   default: (await import("../device/DevicePanel")).DevicePanel,
@@ -168,6 +169,15 @@ export function RightPanelSurfaceContent(props: RightPanelSurfaceContentProps) {
   return (
     <>
       <SelectedSurface key="selected" {...props} />
+      {/* Moving an iframe in the DOM reloads its page, so keep mount order independent of tab order. */}
+      {props.surfaces
+        .filter((tab) => tab.kind === "plugin")
+        .toSorted((a, b) => a.id.localeCompare(b.id))
+        .map((tab) => (
+          <Suspense key={scope + tab.id} fallback={null}>
+            <HtmlSurface id={tab.id} active={surface?.id === tab.id && props.visible} />
+          </Suspense>
+        ))}
       {panels.map(({ panel, attachment, key }) => {
         const shown = panel.id === surface?.id;
         return (
@@ -253,6 +263,8 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
   const gt = useGT();
   if (surface === null) return null;
   switch (surface.kind) {
+    case "plugin":
+      return null;
     case "preview":
       return (
         <Suspense fallback={null}>
