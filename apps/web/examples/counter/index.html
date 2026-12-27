@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Counter</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        color: var(--foreground, CanvasText);
+        background: var(--background, Canvas);
+      }
+      main {
+        max-width: 30rem;
+        margin: auto;
+        padding: 1.5rem 1rem;
+      }
+      section,
+      details {
+        border: 1px solid var(--border, GrayText);
+        border-radius: 14px;
+        padding: 1rem;
+      }
+      section {
+        text-align: center;
+        margin-bottom: 1rem;
+      }
+      details + details {
+        margin-top: 0.75rem;
+      }
+      h1 {
+        font-size: 1rem;
+        margin: 0;
+      }
+      output {
+        display: block;
+        font-size: 4rem;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        color: inherit;
+        background: transparent;
+        padding: 0.5rem 1rem;
+        border: 1px solid var(--border, GrayText);
+        border-radius: 0.6rem;
+      }
+      button:hover {
+        background: var(--muted, ButtonFace);
+      }
+      #add {
+        background: var(--primary, Highlight);
+        border-color: var(--primary, Highlight);
+        color: var(--primary-foreground, HighlightText);
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      ul {
+        padding: 0;
+        list-style: none;
+        margin-bottom: 0;
+      }
+      li {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding-block: 0.25rem;
+      }
+      strong {
+        text-align: right;
+      }
+      .warning {
+        color: light-dark(#ae281b, #ff9489);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section>
+        <h1>Counter</h1>
+        <output id="count" aria-live="polite">0</output>
+        <button id="subtract" aria-label="Subtract one">−</button>
+        <button id="reset">Reset</button>
+        <button id="add" aria-label="Add one">+</button>
+      </section>
+      <details>
+        <summary>About this counter</summary>
+        <p>
+          This count lives only in this frame’s memory and is not saved anywhere. Because the page
+          runs in an isolated sandbox without storage access, the number stays while switching right
+          panel tabs or themes, and resets to 0 when you close the tab, switch threads, or reload.
+        </p>
+      </details>
+      <details>
+        <summary>Frame checks</summary>
+        <p>Switch themes while the counter is open. The number should stay the same.</p>
+        <p>Page theme <strong id="theme"></strong></p>
+        <ul id="checks"></ul>
+      </details>
+    </main>
+    <script>
+      const count = document.querySelector("#count");
+      document.querySelector("#add").onclick = () => (count.value = Number(count.value) + 1);
+      document.querySelector("#subtract").onclick = () => (count.value = Number(count.value) - 1);
+      document.querySelector("#reset").onclick = () => (count.value = 0);
+      const showTheme = () => {
+        document.querySelector("#theme").textContent =
+          document.documentElement.dataset.theme ?? "Browser default";
+      };
+      showTheme();
+      new MutationObserver(showTheme).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-theme"],
+      });
+
+      function report(name, result, warning = false) {
+        const row = document.createElement("li");
+        const value = document.createElement("strong");
+        value.textContent = result;
+        if (warning) value.className = "warning";
+        row.append(name, value);
+        document.querySelector("#checks").append(row);
+      }
+      function testAccess(name, read) {
+        try {
+          const exposed = Boolean(read());
+          report(name, exposed ? "Accessible" : "Unavailable", exposed);
+        } catch (error) {
+          report(
+            name,
+            error.name === "SecurityError" ? "Blocked" : "Unknown",
+            error.name !== "SecurityError",
+          );
+        }
+      }
+      testAccess("Parent document", () => parent.document);
+      testAccess("Host document", () => top.document);
+      testAccess("Local storage", () => window.localStorage);
+      testAccess("Desktop bridge", () => window.desktopBridge);
+      testAccess("Host modules", () => window.__t3PluginHost);
+      const policy = document.permissionsPolicy ?? document.featurePolicy;
+      for (const feature of [
+        "camera",
+        "microphone",
+        "clipboard-read",
+        "clipboard-write",
+        "geolocation",
+      ]) {
+        if (!policy?.features?.().includes(feature)) {
+          report(feature, "Unknown", true);
+          continue;
+        }
+        const allowed = policy.allowsFeature(feature);
+        report(feature, allowed ? "Allowed by policy" : "Denied by policy", allowed);
+      }
+      report("WebRTC API", typeof RTCPeerConnection === "function" ? "Present" : "Unavailable");
+      // Deliberately use local data URLs. These probes do not contact an external service.
+      fetch("data:text/plain,probe").then(
+        () => report("Data URL fetch", "Allowed", true),
+        () => report("Data URL fetch", "Blocked"),
+      );
+      const script = document.createElement("script");
+      script.src = "data:text/javascript,void%200";
+      script.onload = () => report("Data URL script", "Allowed", true);
+      script.onerror = () => report("Data URL script", "Blocked");
+      document.head.append(script);
+    </script>
+  </body>
+</html>

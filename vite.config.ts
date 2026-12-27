@@ -310,6 +310,7 @@ export const untranslatedCopy = {
     "packages/client-runtime/src/**",
   ],
   excludeFiles: [
+    "apps/web/src/plugins/**",
     "**/*.{test,spec,story,bench}.{ts,tsx}",
     "**/{test,testkit,testing,fixtures}/**",
     "**/*.test-fixtures.ts",
