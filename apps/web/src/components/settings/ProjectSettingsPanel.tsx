@@ -44,6 +44,7 @@ import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ProjectRepositoriesSettings } from "./ProjectRepositoriesSettings";
 import { ProjectWorktreeLayoutSettings } from "./ProjectWorktreeLayoutSettings";
+import { PluginProjectSettingsRows } from "~/plugins/host";
 import {
   defaultProjectIcon,
   hasDefaultProjectIcon,
@@ -618,6 +619,7 @@ function ProjectDetail({
               />
             </>
           ) : null}
+          <PluginProjectSettingsRows group={group} />
         </SettingsSection>
         <ProjectDefaultsSettings category="project" />
         <ProjectActionsSettings />

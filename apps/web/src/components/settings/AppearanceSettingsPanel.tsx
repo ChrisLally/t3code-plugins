@@ -1,3 +1,4 @@
+import { PluginAppearanceRows } from "~/plugins/PluginAppearanceRows";
 import type { CSSProperties } from "react";
 import { useState } from "react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
@@ -424,6 +425,7 @@ export function AppearanceSettingsPanel() {
             />
           }
         />
+        <PluginAppearanceRows />
         <AdvancedSettings
           targetIds={[
             searchableSetting("panel-animations").id,
