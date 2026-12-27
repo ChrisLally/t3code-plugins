@@ -78,7 +78,10 @@ export interface AppearanceToggle {
   readonly title: string;
   readonly description: string;
   readonly searchTerms?: readonly string[];
-  readonly layout: "settingsSidebar.fixedSearch";
+  /** Shared conflict key for plugins targeting the same layout behavior. */
+  readonly layout: string;
+  /** Mounted only while this toggle and the contributing plugin are enabled. */
+  readonly css: string;
 }
 
 export interface FrontendPlugin {

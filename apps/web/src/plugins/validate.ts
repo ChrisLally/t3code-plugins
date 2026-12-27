@@ -100,9 +100,14 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
         (toggle.searchTerms !== undefined &&
           (!Array.isArray(toggle.searchTerms) ||
             toggle.searchTerms.some((term: unknown) => typeof term !== "string"))) ||
-        toggle.layout !== "settingsSidebar.fixedSearch"
+        typeof toggle.layout !== "string" ||
+        !toggle.layout.trim()
       )
         throw Error(`Invalid appearance toggle in "${plugin.id}".`);
+      if (typeof toggle.css !== "string" || !toggle.css.trim())
+        throw Error(
+          `Appearance toggle "${toggle.id}" has no CSS. Update "${plugin.id}" in Settings → Plugins.`,
+        );
       claimContribution("appearanceToggles", plugin.id, toggle.id);
       const owner = layoutOwners.get(toggle.layout);
       const qualified = qualifyContributionId(plugin.id, toggle.id);

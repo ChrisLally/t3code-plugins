@@ -6,6 +6,7 @@ import { RenderErrorBoundary } from "~/components/RenderErrorBoundary";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { reportClientError } from "~/lib/clientErrorReporting";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
+import { appearanceToggles, useAppearancePreferences } from "./appearance";
 import { usePlugins } from "./registry";
 import type {
   FrontendPlugin,
@@ -40,6 +41,13 @@ export class PassthroughErrorBoundary extends Component<
   }
 }
 
+function PluginAppearanceStyles({ plugins }: { plugins: readonly FrontendPlugin[] }) {
+  const [values] = useAppearancePreferences();
+  return appearanceToggles(plugins).map(({ id, css }) =>
+    values[id] === true ? <style key={id}>{css}</style> : null,
+  );
+}
+
 export function PluginProviders({
   plugins: supplied,
   children,
@@ -48,7 +56,7 @@ export function PluginProviders({
   readonly children: ReactNode;
 }) {
   const plugins = usePlugins(supplied);
-  return plugins.reduceRight<ReactNode>((acc, plugin) => {
+  const tree = plugins.reduceRight<ReactNode>((acc, plugin) => {
     const Provider = plugin.Provider;
     if (!Provider) return acc;
     return (
@@ -57,6 +65,12 @@ export function PluginProviders({
       </PassthroughErrorBoundary>
     );
   }, children);
+  return (
+    <>
+      <PluginAppearanceStyles plugins={plugins} />
+      {tree}
+    </>
+  );
 }
 
 export function PluginSidebarFooter({

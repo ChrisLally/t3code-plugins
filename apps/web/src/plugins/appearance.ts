@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { usePlugins, usePluginState } from "./registry";
-import type { AppearanceToggle, FrontendPlugin } from "./types";
+import type { FrontendPlugin } from "./types";
 import { qualifyContributionId } from "./validate";
 
 export function appearanceToggles(plugins: readonly FrontendPlugin[]) {
@@ -23,10 +23,4 @@ const preferences = Schema.Record(Schema.String, Schema.Boolean);
 export function useAppearancePreferences() {
   const { catalog } = usePluginState();
   return useLocalStorage(`frontend.plugins.appearance.${catalog?.installation}`, {}, preferences);
-}
-
-export function useLayoutToggle(layout: AppearanceToggle["layout"]) {
-  const toggle = useAppearanceToggles().find((item) => item.layout === layout);
-  const [values] = useAppearancePreferences();
-  return toggle !== undefined && values[toggle.id] === true;
 }

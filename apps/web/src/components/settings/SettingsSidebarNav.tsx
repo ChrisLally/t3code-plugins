@@ -1,4 +1,3 @@
-import { useLayoutToggle } from "~/plugins/appearance";
 import {
   lazy,
   Suspense,
@@ -7,7 +6,6 @@ import {
   useState,
   type ComponentType,
   type KeyboardEvent,
-  type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -334,11 +332,11 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
           "max-md:absolute max-md:inset-y-0 max-md:start-0 max-md:z-10 max-md:w-full",
       )}
     >
-      <SettingsSidebarContent
-        showSearch={!isNarrow || compactSearchOpen}
-        search={
-          <SidebarGroup>
+      <SidebarContent className="overflow-x-hidden">
+        <SidebarGroup>
+          <div className="flex flex-col gap-2">
             <div
+              data-slot={!isNarrow || compactSearchOpen ? "settings-sidebar-search" : undefined}
               className={cn(
                 "flex h-8 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
                 !compactSearchOpen && "max-md:hidden",
@@ -389,11 +387,6 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                 <Kbd>/</Kbd>
               )}
             </div>
-          </SidebarGroup>
-        }
-      >
-        <SidebarGroup>
-          <div className="flex flex-col gap-2">
             {isSearching && results.length === 0 ? (
               <p
                 role="status"
@@ -569,7 +562,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
             )}
           </div>
         </SidebarGroup>
-      </SettingsSidebarContent>
+      </SidebarContent>
       <SidebarFooter className="max-md:hidden">
         <PluginSettingsAccount Original={T3ConnectSidebarAccountControls} />
       </SidebarFooter>
@@ -587,23 +580,5 @@ function T3ConnectSidebarAccountControls() {
         <T3ConnectSidebarAvatar />
       </Suspense>
     </>
-  );
-}
-
-function SettingsSidebarContent({
-  search,
-  showSearch,
-  children,
-}: {
-  search: ReactNode;
-  showSearch: boolean;
-  children: ReactNode;
-}) {
-  const fixed = useLayoutToggle("settingsSidebar.fixedSearch");
-  return (
-    <SidebarContent className="overflow-x-hidden" fixedHeader={fixed && showSearch ? search : null}>
-      {!fixed && showSearch && search}
-      {children}
-    </SidebarContent>
   );
 }

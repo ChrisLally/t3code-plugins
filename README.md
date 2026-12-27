@@ -106,6 +106,12 @@ pnpm --dir apps/web run plugins install https://github.com/OWNER/REPO my-dashboa
 
 The installer reuses a checkout for each repository. If several entries share one checkout or you have local edits, ask an agent to review updates and reinstall each changed directory. The installer serves HTML as `page.txt`. Open it from a thread after approval. Keep secrets out of both files.
 
+## Appearance toggles
+
+A JavaScript plugin can contribute `appearanceToggles` with an `id`, `title`, `description`, optional `searchTerms`, a `layout` key and a `css` string. The host shows the same switch in Appearance and plugin settings. It applies the stylesheet only while the plugin and switch are enabled. The saved preference belongs to the installation, plugin ID and toggle ID.
+
+Use the same layout key for mutually exclusive changes. Two enabled plugins cannot claim the same key. CSS applies to the whole document, so scope selectors narrowly. [Interface Extras](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/interface-extras/index.js) targets `[data-slot="settings-sidebar-search"]` when the search field is visible.
+
 ## Interface Extras
 
 [Interface Extras](https://github.com/ChrisLally/t3code-plugin-catalog) is a community plugin maintained by ChrisLally. It adds **Keep settings search visible** under **Settings → Appearance → Interface**. The switch starts off. Search Settings for `sticky` to find it.
