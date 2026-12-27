@@ -1,10 +1,11 @@
+import { temporaryCatalog } from "../../scripts/pluginFixtures";
 import { preparedToPackage } from "./inspectablePackage";
 import { activateSnapshot } from "./loader";
-import { expect, it, vi, afterEach } from "vite-plus/test";
+import { expect, it, vi, afterEach, onTestFinished } from "vite-plus/test";
 import {
   bundledChoice,
   checkPluginUpdate,
-  exampleSource,
+  pluginCatalogUrl,
   folderSource,
   githubSource,
   inspectSource,
@@ -28,8 +29,37 @@ afterEach(() => {
   setDevSourceDiscoveryForTest();
 });
 
-it("stages the bundled marketplace without activating anything", async () => {
-  const choices = await inspectSource(exampleSource);
+function testCatalog() {
+  const { remove, pluginDir, read } = temporaryCatalog();
+  onTestFinished(remove);
+  const sha = "a".repeat(40);
+  const prefix = "https://raw.githubusercontent.com/ChrisLally/t3code-plugin-catalog/" + sha + "/";
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url === "https://api.github.com/repos/ChrisLally/t3code-plugin-catalog/commits/HEAD")
+      return new Response(sha);
+    if (!url.startsWith(prefix)) throw Error("Unexpected URL: " + url);
+    const bytes = read(url.slice(prefix.length));
+    return bytes ? new Response(bytes) : new Response(null, { status: 404 });
+  });
+  return { pluginDir, source: githubSource(pluginCatalogUrl, new AbortController().signal) };
+}
+
+it("keeps existing reviewed copies without switching their update source to GitHub", async () => {
+  const snapshot = {
+    source: "Bundled examples/counter",
+    manifest: JSON.stringify({ id: "counter", apiVersion: 1, format: "html", title: "Counter" }),
+    code: "<p>Existing copy</p>",
+  };
+  const saved = JSON.parse(
+    JSON.stringify({ ...snapshot, origin: { kind: "example", path: "counter" } }),
+  );
+  const prepared = await prepareSnapshot(saved);
+  expect(prepared.snapshot).toEqual(snapshot);
+  expect(prepared.item.revision).toBe((await prepareSnapshot(snapshot)).item.revision);
+});
+
+it("stages the GitHub marketplace without activating anything", async () => {
+  const choices = await inspectSource(await testCatalog().source);
   if (!Array.isArray(choices)) throw Error("Expected examples");
   const packages = await Promise.all(choices.map((choice) => inspectSource(choice.source)));
   expect(packages.map((p) => !Array.isArray(p) && p.item.id)).toEqual([
@@ -61,19 +91,20 @@ it("matches checkout revisions for the same HTML and JavaScript packages", async
   const { inspect } = await vi.importActual<{
     inspect: (dir: string) => Promise<{ revision: string; files: string[] }>;
   }>("../../scripts/plugins.mjs");
-  const choices = await inspectSource(exampleSource);
+  const { pluginDir, source } = testCatalog();
+  const choices = await inspectSource(await source);
   if (!Array.isArray(choices)) throw Error("Expected a catalog");
   for (const choice of choices) {
     const client = await inspectSource(choice.source);
     if (Array.isArray(client)) throw Error("Expected a plugin");
-    const checkout = await inspect(`${import.meta.dirname}/../../examples/${choice.name}`);
+    const checkout = await inspect(pluginDir(choice.name));
     expect(client.item.files).toEqual(checkout.files);
     expect(client.item.revision).toBe(checkout.revision);
   }
 });
 
 it("requires a new revision for README, icon and screenshot changes alone", async () => {
-  const choices = await inspectSource(exampleSource);
+  const choices = await inspectSource(await testCatalog().source);
   if (!Array.isArray(choices)) throw Error("Expected a catalog");
   const source = choices.find((entry) => entry.name === "counter")!.source;
   const current = await inspectSource(source);
@@ -268,8 +299,8 @@ it("binds stored pages to approvals, rejects changes and never overwrites checko
   expect(records.size).toBe(0);
 });
 
-it("activates the bundled Project Notes factory only when requested and cleans up the module", async () => {
-  const entries = await inspectSource(exampleSource);
+it("activates the reviewed JavaScript factory only when requested and cleans up the module", async () => {
+  const entries = await inspectSource(await testCatalog().source);
   if (!Array.isArray(entries)) throw Error("Expected a catalog");
   const notes = await inspectSource(
     entries.find((entry) => entry.name === "project-notes")!.source,
@@ -392,13 +423,17 @@ it("validates screenshot magic bytes, rejects spoofed or missing images, and loa
   ).rejects.toThrow(/image format/);
 });
 
-it("records origin metadata and checks bundled and GitHub sources for updates", async () => {
-  const choices = await inspectSource(exampleSource);
-  if (!Array.isArray(choices)) throw Error("Expected bundled catalog");
+it("records origin metadata and checks catalog and direct GitHub sources for updates", async () => {
+  const choices = await inspectSource(await testCatalog().source);
+  if (!Array.isArray(choices)) throw Error("Expected catalog");
   const counterChoice = choices.find((entry) => entry.name === "counter")!;
   const counter = await inspectSource(counterChoice.source);
   if (Array.isArray(counter)) throw Error("Expected counter");
-  expect(counter.snapshot.origin).toEqual({ kind: "example", path: "counter" });
+  expect(counter.snapshot.origin).toEqual({
+    kind: "github",
+    url: pluginCatalogUrl,
+    entry: "plugins/counter",
+  });
 
   const signal = new AbortController().signal;
   await expect(checkPluginUpdate(counter.item, counter.snapshot, signal)).resolves.toEqual({
@@ -530,19 +565,14 @@ it("matches plugin origins only to corresponding project directories", () => {
     kind: "github" as const,
     url: "https://github.com/ChrisLally/t3code-plugin-catalog/tree/main/plugins/interface-extras",
   };
+  expect(pluginSourceDirectory(github, "/Desktop/chrislally-t3code-plugin-catalog")).toBe(
+    "plugins/interface-extras/",
+  );
+  expect(pluginSourceDirectory(github, "/Desktop/demo-t3code-plugins")).toBeUndefined();
   expect(
-    pluginSourceDirectory(github, "/Desktop/chrislally-t3code-plugin-catalog", undefined),
-  ).toBe("plugins/interface-extras/");
-  expect(pluginSourceDirectory(github, "/Desktop/demo-t3code-plugins", undefined)).toBeUndefined();
-  expect(
-    pluginSourceDirectory({ ...github, entry: "../other" }, "/t3code-plugin-catalog", undefined),
+    pluginSourceDirectory({ ...github, entry: "../other" }, "/t3code-plugin-catalog"),
   ).toBeUndefined();
-  expect(
-    pluginSourceDirectory({ kind: "example", path: "counter" }, "/frontend", "/frontend"),
-  ).toBe("apps/web/examples/counter/");
-  expect(
-    pluginSourceDirectory({ kind: "folder", name: "notes" }, "C:\\work\\notes", undefined),
-  ).toBe("");
+  expect(pluginSourceDirectory({ kind: "folder", name: "notes" }, "C:\\work\\notes")).toBe("");
 });
 
 it("offers a host-module package without installing it and checks its reviewed copy for updates", async () => {

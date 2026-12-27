@@ -1,6 +1,4 @@
 import * as registry from "./registry";
-import counter from "../../examples/counter/index.html?raw";
-import githubPage from "../../examples/github-dashboard/index.html?raw";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";
 import { HtmlPluginFrame } from "./HtmlPluginFrame";
@@ -42,7 +40,7 @@ it("contains the page in two opaque frames and applies the offline policy before
 });
 
 it("keeps duplicate plugin titles distinct from the built-in Browser action", () => {
-  const htmlSurface = { title: "Browser", html: counter, revision: "1", connect: [] };
+  const htmlSurface = { title: "Browser", html: "<p>Offline test</p>", revision: "1", connect: [] };
   const actions = pluginSurfaceActions(
     [
       { id: "first", htmlSurface },
@@ -59,12 +57,15 @@ it("keeps duplicate plugin titles distinct from the built-in Browser action", ()
 it("opens each HTML surface from its launcher action", () => {
   const ids: PluginSurfaceId[] = [];
   const plugins = [
-    { id: "counter", htmlSurface: { title: "Counter", html: counter, revision: "1", connect: [] } },
+    {
+      id: "counter",
+      htmlSurface: { title: "Counter", html: "<p>Offline test</p>", revision: "1", connect: [] },
+    },
     {
       id: "github-dashboard",
       htmlSurface: {
         title: "GitHub",
-        html: githubPage,
+        html: "<p>Online test</p>",
         revision: "2",
         connect: ["https://api.github.com"],
       },
@@ -80,12 +81,12 @@ it("opens each HTML surface from its launcher action", () => {
   expect(render("plugin:github-dashboard", false)).toBe("");
   const active = render("plugin:counter");
   expect(active).toContain('title="Counter"');
-  expect(active).toContain("Data URL fetch");
+  expect(active).toContain("Offline test");
   expect(active).not.toContain("api.github.com");
   const github = render("plugin:github-dashboard");
   expect(github).toContain("connect-src https://api.github.com");
-  expect(github).toContain("Open pull requests");
-  expect(github).not.toContain("Data URL fetch");
+  expect(github).toContain("Online test");
+  expect(github).not.toContain("Offline test");
   mock.mockRestore();
 });
 

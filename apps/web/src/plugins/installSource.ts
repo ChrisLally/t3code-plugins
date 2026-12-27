@@ -10,7 +10,6 @@ import {
   packageFiles,
   pluginMetadata,
 } from "./package";
-import interfaceExtrasLogo from "./interface-extras.png?inline";
 import {
   iconPaths,
   pluginIdPattern,
@@ -24,7 +23,6 @@ export const validPath = /^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/;
 
 export type InstallOrigin =
   | { readonly kind: "bundled"; readonly id: string }
-  | { readonly kind: "example"; readonly path: string }
   | { readonly kind: "github"; readonly url: string; readonly entry?: string }
   | { readonly kind: "folder"; readonly name: string };
 export interface ScreenshotImage {
@@ -129,7 +127,9 @@ function verifyStoredScreenshots(
 const githubUrlPattern =
   /^https:\/\/github\.com\/([\w-]+\/[\w-][\w.-]*)(?:\/tree\/([\w-][\w.-]*)(?:\/(.+?))?)?\/?$/;
 
-function verifyOrigin(origin: InstallOrigin | undefined): InstallOrigin | undefined {
+function verifyOrigin(
+  origin: InstallOrigin | { kind: "example"; path: string } | undefined,
+): InstallOrigin | undefined {
   if (origin === undefined) return undefined;
   if (!origin || typeof origin !== "object") throw Error("Invalid plugin origin.");
   if (origin.kind === "bundled") {
@@ -140,7 +140,8 @@ function verifyOrigin(origin: InstallOrigin | undefined): InstallOrigin | undefi
   if (origin.kind === "example") {
     if (typeof origin.path !== "string" || !validPath.test(origin.path))
       throw Error("Invalid bundled example origin.");
-    return { kind: "example", path: origin.path };
+    // Preserve reviewed snapshots without assigning a new remote source to old installs.
+    return undefined;
   }
   if (origin.kind === "github") {
     if (typeof origin.url !== "string") throw Error("Invalid GitHub origin.");
@@ -169,9 +170,6 @@ function verifyOrigin(origin: InstallOrigin | undefined): InstallOrigin | undefi
 function subOrigin(parent: InstallOrigin | undefined, path: string): InstallOrigin | undefined {
   if (!parent) return undefined;
   if (parent.kind === "bundled") throw Error("Expected a plugin, not a catalog.");
-  if (parent.kind === "example") {
-    return { kind: "example", path: parent.path ? parent.path + "/" + path : path };
-  }
   if (parent.kind === "github") {
     const entry = parent.entry ? parent.entry + "/" + path : path;
     return { kind: "github", url: parent.url, entry };
@@ -433,39 +431,7 @@ export async function githubSource(input: string, signal: AbortSignal): Promise<
   };
 }
 
-// Only the bundled picker can suggest remote code. External catalogs stay relative to their source.
-export const communityExamples = [
-  {
-    name: "interface-extras",
-    logo: { icon: { mask: "assets/mark.png" }, src: interfaceExtrasLogo },
-    description: "Community · ChrisLally on GitHub · Keep Settings search visible while scrolling.",
-    github:
-      "https://github.com/ChrisLally/t3code-plugin-catalog/tree/main/plugins/interface-extras",
-  },
-];
-
-const examples = import.meta.glob<string>(
-  "../../examples/**/{plugin.json,index.html,index.js,marketplace.json,README.md}",
-  { query: "?raw", import: "default" },
-);
-const exampleImages = import.meta.glob<string>("../../examples/**/*.{png,jpg,jpeg,webp}", {
-  query: "?inline",
-  import: "default",
-});
-export const exampleSource: Source = {
-  label: "Bundled examples",
-  origin: { kind: "example", path: "" },
-  read: async (path) => examples["../../examples/" + path]?.(),
-  readBytes: async (path) => {
-    const loader = exampleImages["../../examples/" + path];
-    if (!loader) return undefined;
-    const inline = await loader();
-    const comma = inline.indexOf(",");
-    if (!inline.startsWith("data:") || comma === -1)
-      throw Error("Bundled screenshot could not be decoded: " + path);
-    return base64ToBytes(inline.slice(comma + 1));
-  },
-};
+export const pluginCatalogUrl = "https://github.com/ChrisLally/t3code-plugin-catalog";
 
 function childSource(parent: Source, path: string, origin: InstallOrigin): Source {
   return {
@@ -557,8 +523,6 @@ export async function checkPluginUpdate(
     const item = available.find((entry) => entry.id === origin.id);
     if (!item) throw Error("This frontend no longer includes the plugin.");
     source = bundledChoice(item).source;
-  } else if (origin.kind === "example") {
-    source = childSource(exampleSource, origin.path, origin);
   } else {
     const root = await githubSource(origin.url, signal);
     source = origin.entry ? childSource(root, origin.entry, origin) : root;
@@ -575,17 +539,8 @@ export async function checkPluginUpdate(
 }
 
 // A client installation only records its origin, never a trusted filesystem path.
-export function pluginSourceDirectory(
-  origin: InstallOrigin,
-  projectRoot: string,
-  frontendRoot: string | undefined,
-) {
+export function pluginSourceDirectory(origin: InstallOrigin, projectRoot: string) {
   if (origin.kind === "bundled") return;
-  if (origin.kind === "example") {
-    return projectRoot === frontendRoot && validPath.test(origin.path)
-      ? "apps/web/examples/" + origin.path + "/"
-      : undefined;
-  }
   const name = projectRoot.replaceAll("\\", "/").split("/").filter(Boolean).at(-1)?.toLowerCase();
   if (!name) return;
   if (origin.kind === "folder") {

@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  ArrowUpCircleIcon,
   ChevronRightIcon,
   CodeIcon,
   FolderOpenIcon,
@@ -86,7 +85,6 @@ function formatOrigin(snapshot: Snapshot | undefined) {
   const origin = snapshot?.origin;
   if (!origin) return null;
   if (origin.kind === "bundled") return "Included with this frontend";
-  if (origin.kind === "example") return `Bundled example · ${origin.path}`;
   if (origin.kind === "github")
     return origin.entry ? `${origin.url} (${origin.entry})` : origin.url;
   return `Local folder · ${origin.name}`;
@@ -128,31 +126,6 @@ function useInspectablePackage(row: PluginRow | undefined) {
   if (!row) return { loading: false, pkg: null, error: undefined };
   if (loaded?.key !== key) return { loading: true, pkg: null, error: undefined };
   return { loading: false, pkg: loaded.pkg, error: loaded.error };
-}
-
-function useBundledExampleUpdate(row: PluginRow | undefined, snapshot: Snapshot | undefined) {
-  const [result, setResult] = useState<{ key: string; prepared: Prepared | null }>();
-  const isExample = Boolean(row?.clientInstalled && snapshot?.origin?.kind === "example");
-  const key = isExample && row ? `${row.id}:${row.revision}` : "";
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- checks local bundled examples for updates without network access when opening the dialog
-  useEffect(() => {
-    if (!isExample || !row || !snapshot) return;
-    const controller = new AbortController();
-    void checkPluginUpdate(row, snapshot, controller.signal)
-      .then((check) => {
-        if (!controller.signal.aborted) {
-          setResult({ key, prepared: check.status === "available" ? check.prepared : null });
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setResult({ key, prepared: null });
-      });
-    return () => controller.abort();
-  }, [isExample, key, row, snapshot]);
-
-  if (!isExample || result?.key !== key) return null;
-  return result.prepared;
 }
 
 export function PluginsPanel() {
@@ -213,7 +186,6 @@ export function PluginsPanel() {
   const clientSnapshot = selected?.clientInstalled
     ? pluginManagement.installedCopy(selected.id)
     : undefined;
-  const detectedExampleUpdate = useBundledExampleUpdate(selected, clientSnapshot);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel in-flight update checks if the panel unmounts
   useEffect(() => () => updateController.current?.abort(), []);
@@ -339,8 +311,7 @@ export function PluginsPanel() {
   );
   const sourceEnvironment = checkout?.environmentId;
   const origin = clientSnapshot?.origin;
-  const canCheckRemoteOrExample =
-    origin?.kind === "bundled" || origin?.kind === "example" || origin?.kind === "github";
+  const canCheckForUpdates = origin?.kind === "bundled" || origin?.kind === "github";
   const connectChanged =
     pendingUpdate && selected
       ? JSON.stringify(selected.connect ?? []) !== JSON.stringify(pendingUpdate.item.connect ?? [])
@@ -875,7 +846,6 @@ export function PluginsPanel() {
                     )}
                     <PluginSourceFiles
                       snapshot={selected.development ? undefined : clientSnapshot}
-                      frontendRoot={catalog?.root}
                       root={selected.id}
                       files={inspectable.pkg.files}
                       editing={editingSource}
@@ -910,27 +880,6 @@ export function PluginsPanel() {
                   </>
                 ) : activeDetailTab === "Overview" ? (
                   <div className="mx-auto w-full max-w-3xl space-y-6">
-                    {detectedExampleUpdate && (
-                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3.5">
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <ArrowUpCircleIcon className="size-4 shrink-0 text-primary" aria-hidden />
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium">Update available</p>
-                            <p className="text-xs text-muted-foreground">
-                              A newer version of this bundled example is included in this frontend.
-                            </p>
-                          </div>
-                        </div>
-                        <Button
-                          size="sm"
-                          disabled={disabled}
-                          onClick={() => startUpdateReview(detectedExampleUpdate)}
-                        >
-                          Review update
-                        </Button>
-                      </div>
-                    )}
-
                     <PluginOverview item={selected} pkg={inspectable.pkg} />
                     {selected.development && (
                       <p className="text-sm text-muted-foreground">
@@ -1062,7 +1011,7 @@ export function PluginsPanel() {
                     {selected.clientInstalled && origin && (
                       <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
                         <h3 className="font-medium">Updates</h3>
-                        {canCheckRemoteOrExample && (
+                        {canCheckForUpdates && (
                           <Button
                             size="sm"
                             variant="outline"

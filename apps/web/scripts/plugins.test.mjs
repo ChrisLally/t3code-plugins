@@ -1,3 +1,4 @@
+import { writePluginFixture, writeCatalogFixture } from "./pluginFixtures.ts";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeTest from "node:test";
 import * as NodeAssert from "node:assert/strict";
@@ -15,7 +16,7 @@ NodeTest.test(
     const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "plugin-root-"));
     t.after(() => NodeFS.rmSync(dir, { recursive: true, force: true }));
     const root = NodePath.join(dir, "repo");
-    NodeFS.cpSync(new URL("../examples/project-notes", import.meta.url), root, { recursive: true });
+    writePluginFixture(root);
 
     NodeFS.mkdirSync(NodePath.join(root, ".git"));
     NodeFS.writeFileSync(NodePath.join(root, ".env"), "private");
@@ -59,7 +60,7 @@ NodeTest.test("local dist builds publish additional chunks", async (t) => {
   const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "plugin-build-"));
   t.after(() => NodeFS.rmSync(dir, { recursive: true, force: true }));
   const dist = NodePath.join(dir, "dist");
-  NodeFS.cpSync(new URL("../examples/project-notes", import.meta.url), dist, { recursive: true });
+  writePluginFixture(dist);
   NodeFS.writeFileSync(NodePath.join(dist, "chunk.js"), "export default 1");
   const entry = await inspect(dist);
   const output = NodePath.join(dir, "output");
@@ -91,9 +92,7 @@ NodeTest.test(
     t.after(() => NodeFS.rmSync(dir, { force: true, recursive: true }));
     const source = NodePath.join(dir, "source"),
       output = NodePath.join(dir, "plugins");
-    NodeFS.cpSync(new URL("../examples/project-notes", import.meta.url), source, {
-      recursive: true,
-    });
+    writePluginFixture(source);
     const entry = await inspect(source);
     const state = { installation: "a".repeat(32), items: [{ ...entry, path: "source" }] };
     await publish(dir, state, output);
@@ -144,9 +143,7 @@ NodeTest.test(
       'export default function activate() { return { id: "bundled" }; }\n',
     );
     const source = NodePath.join(web, "sample");
-    NodeFS.cpSync(new URL("../examples/project-notes", import.meta.url), source, {
-      recursive: true,
-    });
+    writePluginFixture(source);
     const server = await createServer({
       configFile: false,
       root: web,
@@ -189,7 +186,7 @@ NodeTest.test(
     run("remove", item.id);
     NodeAssert.equal((await get(url)).status, 404);
     const counter = NodePath.join(web, "counter");
-    NodeFS.cpSync(new URL("../examples/counter", import.meta.url), counter, { recursive: true });
+    writePluginFixture(counter, "counter", true);
     run("install", counter);
     const html = (await catalog()).entries[0];
     NodeAssert.deepEqual(html.files, [
@@ -257,13 +254,12 @@ NodeTest.test(
     const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "html-catalog-"));
     t.after(() => NodeFS.rmSync(dir, { recursive: true, force: true }));
     const checkout = NodePath.join(dir, "repo");
-    const examples = NodePath.join(checkout, "apps/web/examples");
-    NodeFS.cpSync(new URL("../examples", import.meta.url), examples, { recursive: true });
+    writeCatalogFixture(checkout);
     const source = "https://github.com/example/plugins";
     const output = NodePath.join(dir, "output");
     for (const name of ["counter", "github-dashboard"]) {
-      const tree = githubSource(source + "/tree/main/apps/web/examples/" + name);
-      const root = pluginRoot(examples, name);
+      const tree = githubSource(source + "/tree/main/plugins/" + name);
+      const root = pluginRoot(checkout, name);
       NodeAssert.equal(root, NodePath.join(checkout, tree.folder));
       const local = await inspect(root);
       const item = await inspect(root, tree.remote);

@@ -25,9 +25,8 @@ import { preparedToPackage } from "./inspectablePackage";
 import {
   readCatalogLogo,
   type CatalogLogo,
-  communityExamples,
+  pluginCatalogUrl,
   bundledChoice,
-  exampleSource,
   folderSource,
   githubSource,
   type Choice,
@@ -36,7 +35,6 @@ import {
 } from "./installSource";
 import { pluginManagement, usePluginState } from "./registry";
 
-type CatalogEntry = Choice | (typeof communityExamples)[number];
 type SourceTab = "Browse" | "GitHub" | "Local folder";
 
 const sourceTabs: Record<
@@ -49,7 +47,7 @@ const sourceTabs: Record<
   Browse: {
     icon: StoreIcon,
     description:
-      "Browse plugins included with this frontend and community picks. Inspect screenshots and source before installing.",
+      "Browse the ChrisLally plugin catalog on GitHub and local development plugins. Inspect screenshots and source before installing.",
   },
   GitHub: {
     icon: GitBranchIcon,
@@ -63,22 +61,16 @@ const sourceTabs: Record<
   },
 };
 
-function entryLabel(entry: CatalogEntry) {
+function entryLabel(entry: Choice) {
   return pluginDisplayName({ id: entry.name });
 }
 
-function entryKind(entry: CatalogEntry): "community" | "html" | "js" {
-  if ("github" in entry) return "community";
-  if (entry.name === "counter" || entry.name === "github-dashboard") return "html";
-  return "js";
-}
-
-function PluginCardIcon({ entry }: { entry: CatalogEntry }) {
+function PluginCardIcon({ entry }: { entry: Choice }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [loaded, setLoaded] = useState<{ entry: Choice; logo?: CatalogLogo; error?: string }>();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observe the mounted card so large catalogs only fetch visible logos
   useEffect(() => {
-    if ("github" in entry || !ref.current || loaded?.entry === entry) return;
+    if (!ref.current || loaded?.entry === entry) return;
     let active = true;
     const observer = new IntersectionObserver(([card]) => {
       if (!card?.isIntersecting) return;
@@ -101,7 +93,7 @@ function PluginCardIcon({ entry }: { entry: CatalogEntry }) {
       observer.disconnect();
     };
   }, [entry, loaded]);
-  const logo = "github" in entry ? entry.logo : loaded?.entry === entry ? loaded.logo : undefined;
+  const logo = loaded?.entry === entry ? loaded.logo : undefined;
   const artwork = (
     <span
       ref={ref}
@@ -126,13 +118,13 @@ function CatalogCardGrid({
   empty,
   onSelect,
 }: {
-  readonly entries: readonly CatalogEntry[];
+  readonly entries: readonly Choice[];
   readonly filter: string;
   readonly onFilterChange: (value: string) => void;
   readonly installedIds: ReadonlySet<string>;
   readonly disabled: boolean;
   readonly empty: string;
-  readonly onSelect: (entry: CatalogEntry) => void;
+  readonly onSelect: (entry: Choice) => void;
 }) {
   const needle = filter.trim().toLowerCase();
   const matches = entries.filter((entry) =>
@@ -165,7 +157,6 @@ function CatalogCardGrid({
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
           {matches.map((entry) => {
             const installed = installedIds.has(entry.name);
-            const kind = entryKind(entry);
             return (
               <button
                 type="button"
@@ -185,13 +176,7 @@ function CatalogCardGrid({
                     )}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {"github" in entry
-                      ? "Community · GitHub"
-                      : kind === "html"
-                        ? "Bundled example · HTML"
-                        : "source" in entry
-                          ? entry.source.label
-                          : "Plugin"}
+                    {entry.source.origin?.kind === "github" ? "GitHub" : entry.source.label}
                   </span>
                   {entry.description && (
                     <span className="mt-1.5 line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
@@ -212,9 +197,9 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
   const { catalog, rows, busy, available } = usePluginState();
   const [tab, setTab] = useState<SourceTab>("Browse");
   const [url, setUrl] = useState("");
-  const [browseEntries, setBrowseEntries] = useState<readonly CatalogEntry[] | null>(null);
+  const [browseEntries, setBrowseEntries] = useState<readonly Choice[] | null>(null);
   const [browseError, setBrowseError] = useState("");
-  const [choices, setChoices] = useState<readonly CatalogEntry[]>();
+  const [choices, setChoices] = useState<readonly Choice[]>();
   const [filter, setFilter] = useState("");
   const [review, setReview] = useState<Prepared>();
   const [trusted, setTrusted] = useState(false);
@@ -224,32 +209,30 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
   const folder = useRef<HTMLInputElement>(null);
   const controller = useRef<AbortController | null>(null);
 
-  // Load bundled examples once when opening the Browse catalog.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches bundled example catalog asynchronously on dialog mount
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetch the catalog only while the installer is open
   useEffect(() => {
-    let active = true;
-    void pluginManagement
-      .inspect(exampleSource)
+    const request = new AbortController();
+    void githubSource(pluginCatalogUrl, request.signal)
+      .then((source) => pluginManagement.inspect(source))
       .then((result) => {
-        if (!active) return;
-        if (Array.isArray(result)) {
-          setBrowseEntries([
-            ...(available ?? []).map(bundledChoice),
-            ...result,
-            ...communityExamples,
-          ]);
-        } else {
-          setBrowseEntries([...communityExamples]);
-        }
+        if (!Array.isArray(result)) throw Error("Expected a plugin catalog.");
+        if (!request.signal.aborted) setBrowseEntries(result);
       })
       .catch((cause) => {
-        if (active) setBrowseError(cause instanceof Error ? cause.message : String(cause));
+        if (!request.signal.aborted)
+          setBrowseError(cause instanceof Error ? cause.message : String(cause));
       });
     return () => {
-      active = false;
+      request.abort();
       controller.current?.abort();
     };
-  }, [available]);
+  }, []);
+
+  const local = (available ?? []).map(bundledChoice);
+  const entries = [
+    ...local,
+    ...(browseEntries ?? []).filter((entry) => !local.some((item) => item.name === entry.name)),
+  ];
 
   function repository(address = url) {
     controller.current?.abort();
@@ -340,7 +323,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
           <DialogSidebar
             title="Install plugin"
             icon={<BlocksIcon aria-hidden className="size-5 shrink-0" />}
-            description="Browse examples or inspect a GitHub repository or local folder before installing a plugin on this device."
+            description="Browse the catalog or inspect a GitHub repository or local folder before installing a plugin on this device."
           >
             <nav
               aria-label="Plugin sources"
@@ -573,11 +556,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                   installedIds={installedIds}
                   disabled={disabled}
                   empty="No plugins found in this catalog."
-                  onSelect={(entry) =>
-                    void openSource(() =>
-                      "github" in entry ? repository(entry.github) : entry.source,
-                    )
-                  }
+                  onSelect={(entry) => void openSource(() => entry.source)}
                 />
               </div>
             ) : (
@@ -593,30 +572,30 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                 )}
 
                 {tab === "Browse" ? (
-                  browseError ? (
-                    <p role="alert" className="text-destructive">
-                      {browseError}
-                    </p>
-                  ) : browseEntries === null ? (
-                    <div className="flex items-center gap-2 py-8 text-muted-foreground">
-                      <Spinner className="size-4" />
-                      Loading plugins…
-                    </div>
-                  ) : (
-                    <CatalogCardGrid
-                      entries={browseEntries}
-                      filter={filter}
-                      onFilterChange={setFilter}
-                      installedIds={installedIds}
-                      disabled={disabled}
-                      empty="No bundled plugins available."
-                      onSelect={(entry) =>
-                        void openSource(() =>
-                          "github" in entry ? repository(entry.github) : entry.source,
-                        )
-                      }
-                    />
-                  )
+                  <>
+                    {browseError && (
+                      <p role="alert" className="mb-4 text-destructive">
+                        Could not load the GitHub catalog. {browseError}
+                      </p>
+                    )}
+                    {!browseError && browseEntries === null && (
+                      <div className="flex items-center gap-2 py-8 text-muted-foreground">
+                        <Spinner className="size-4" />
+                        Loading plugins…
+                      </div>
+                    )}
+                    {entries.length > 0 && (
+                      <CatalogCardGrid
+                        entries={entries}
+                        filter={filter}
+                        onFilterChange={setFilter}
+                        installedIds={installedIds}
+                        disabled={disabled}
+                        empty="No plugins available."
+                        onSelect={(entry) => void openSource(() => entry.source)}
+                      />
+                    )}
+                  </>
                 ) : tab === "GitHub" ? (
                   <form
                     className="max-w-xl space-y-4"

@@ -25,11 +25,11 @@ JavaScript plugins run with the frontend’s privileges, including access to con
 
 ## Install a plugin in Settings
 
-Open **Settings → Plugins → Install plugin**. Use **Browse** to try bundled examples and community picks, **GitHub** to inspect a public repository, folder or marketplace URL, or **Local folder** to pick a directory on this device.
+Open **Settings → Plugins → Install plugin**. Use **Browse** to load the [plugin catalog](https://github.com/ChrisLally/t3code-plugin-catalog) from GitHub and see local development plugins, **GitHub** to inspect a public repository, folder or marketplace URL, or **Local folder** to pick a directory on this device.
 
 Review the screenshots, `README.md`, syntax-highlighted source files, revision and access before confirming trust and choosing **Install plugin**. Installation enables the reviewed copy on this client. Reload the frontend when prompted to apply changes to root providers. GitHub sources are pinned to the displayed commit. The installer reads `plugin.json` and one self-contained entry file (`index.js` up to 2 MiB or `index.html` up to 1 MiB), plus an optional `README.md`, an optional icon and up to six relative PNG, JPEG or WebP screenshots declared in `plugin.json` (each entry uses either `src` or `light`/`dark` paths with optional `alt`, up to 2 MiB per image; paired `light` and `dark` screenshots follow the active theme with a Light/Dark toggle). For JavaScript, export a named `export default function activate({ React })` factory. Use the checkout workflow for multi-file builds.
 
-The same Overview appears during installation, review and after installation. Expand **Installation details** at the bottom of an installed plugin’s Overview to check its source and revision. Use **Source** to search files by path and preview them without running the plugin. Use the pencil to edit an installed copy, then review and approve the changes. This leaves the original GitHub repository or folder untouched. The editor button opens the original file when a connected T3 environment can verify the source, manifest and selected text file. Bundled examples can be located from the frontend folder without adding it as a project. Edits there require a separate plugin update. In development, Source automatically finds the connected environment serving the checkout. Edit files inline or open them in your preferred editor without adding a T3 project. Set `title`, `author`, `description`, `version` and `icon` in `plugin.json` to introduce your plugin. Use `README.md` for getting started and usage instructions. See the [Project Notes example](apps/web/examples/project-notes/).
+The same Overview appears during installation, review and after installation. Expand **Installation details** at the bottom of an installed plugin’s Overview to check its source and revision. Use **Source** to search files by path and preview them without running the plugin. Use the pencil to edit an installed copy, then review and approve the changes. This leaves the original GitHub repository or folder untouched. The editor button opens the original file when a connected T3 environment can verify the source, manifest and selected text file. In development, Source automatically finds the connected environment serving the checkout. Edit files inline or open them in your preferred editor without adding a T3 project. Set `title`, `author`, `description`, `version` and `icon` in `plugin.json` to introduce your plugin. Use `README.md` for getting started and usage instructions. See the [Project Notes example](https://github.com/ChrisLally/t3code-plugin-catalog/tree/main/plugins/project-notes/).
 
 ### Plugin icons
 
@@ -44,7 +44,7 @@ Set `icon` in `plugin.json` so the logo appears before installation and while th
 
 Use a transparent PNG or WebP for a mask. Its alpha channel defines the shape. Any object form accepts an optional `background` with one opaque `#RRGGBB` color or a pair such as `{"light":"#FFFFFF","dark":"#18181B"}`. With a background, the host adds padding and renders masks in black or white for contrast. Omit it for a transparent tile. The host handles sizing and corner rounding.
 
-The client saves the reviewed copy and its update source in this browser or Desktop profile for this frontend installation. Clearing site data removes it. Open an installed plugin and select **Settings** to check for updates (bundled examples notify automatically; GitHub installs re-check the branch you pulled from; local folders prompt to re-select the folder), inspect the file diff, and apply updates explicitly — or choose **Uninstall plugin** to remove the stored copy without deleting source files. If a checkout already supplies the same ID, manage that plugin in the checkout.
+The client saves the reviewed copy and its update source in this browser or Desktop profile for this frontend installation. Clearing site data removes it. Open an installed plugin and select **Settings** to check for updates (GitHub installs check the selected branch and local folders prompt you to select the folder again), inspect the file diff, and apply updates explicitly — or choose **Uninstall plugin** to remove the stored copy without deleting source files. If a checkout already supplies the same ID, manage that plugin in the checkout.
 
 ## Live development
 
@@ -66,17 +66,17 @@ Use the factory’s `React` argument if your plugin only needs React. For shared
 For a checkout-wide install, use `plugins install` with local directories or GitHub URLs. The commands below run from the repository root. Relative paths resolve from `apps/web`. Neither sample needs a build.
 
 ```sh
-pnpm --dir apps/web run plugins install examples/counter
-pnpm --dir apps/web run plugins install examples/github-dashboard
+pnpm --dir apps/web run plugins install https://github.com/ChrisLally/t3code-plugin-catalog counter
+pnpm --dir apps/web run plugins install https://github.com/ChrisLally/t3code-plugin-catalog github-dashboard
 ```
 
-You can also select a local catalog entry with `pnpm --dir apps/web run plugins install examples counter`.
+You can also select a local catalog entry with `pnpm --dir apps/web run plugins install /absolute/path/to/t3code-plugin-catalog counter`.
 
 In **Settings → Plugins**, refresh and switch on the sample. Check its source, revision and requested API origins before choosing **Trust and enable**. Only enable authors you trust. The sandbox restricts access to the host and common network requests. WebRTC may still connect beyond the listed APIs.
 
 Open a thread’s right panel and pick **Counter** or **GitHub** from **Open a surface** or **+**. Switching tabs keeps the page mounted. Closing it clears the page state. Reinstall edits and refresh to review the new revision. Disabling or replacing a page closes its tabs.
 
-To write a surface, copy [Counter](apps/web/examples/counter/plugin.json) and its [self-contained page](apps/web/examples/counter/index.html). Give the manifest a unique lowercase hyphenated ID and a title. Keep scripts and styles inline. The host sets the color scheme and CSS variables such as `--background` and `--foreground`. Omit `connect` to block fetch and WebSocket requests. The only reviewed API origin is `https://api.github.com`, as shown in the [GitHub manifest](apps/web/examples/github-dashboard/plugin.json). Use public data, omit credentials and reject redirects.
+To write a surface, copy [Counter](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/counter/plugin.json) and its [self-contained page](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/counter/index.html). Give the manifest a unique lowercase hyphenated ID and a title. Keep scripts and styles inline. The host sets the color scheme and CSS variables such as `--background` and `--foreground`. Omit `connect` to block fetch and WebSocket requests. The only reviewed API origin is `https://api.github.com`, as shown in the [GitHub manifest](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/github-dashboard/plugin.json). Use public data, omit credentials and reject redirects.
 
 ### Install your own HTML surface
 
@@ -93,7 +93,7 @@ Put exactly two files in the plugin directory. Use this `plugin.json` alongside 
 
 Run `pnpm --dir apps/web run plugins install /absolute/path/to/my-dashboard` on the computer serving the frontend. Install again after editing either file. Approval follows the file contents, so even an edit with the same version needs review. To uninstall, run `pnpm --dir apps/web run plugins remove my-dashboard` and refresh. This keeps your source files.
 
-For GitHub distribution, put both files in the repository root or a folder on a branch with no slash in its name. To offer several plugins together, add a [marketplace.json](apps/web/examples/marketplace.json) with a local directory for each entry. Choose one install method per plugin. Replace the example repository and paths with your own.
+For GitHub distribution, put both files in the repository root or a folder on a branch with no slash in its name. To offer several plugins together, add a [marketplace.json](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/marketplace.json) with a local directory for each entry. Choose one install method per plugin. Replace the example repository and paths with your own.
 
 ```sh
 # Repository root
@@ -116,7 +116,7 @@ Use the same layout key for mutually exclusive changes. Two enabled plugins cann
 
 [Interface Extras](https://github.com/ChrisLally/t3code-plugin-catalog) is a community plugin maintained by ChrisLally. It adds **Keep settings search visible** under **Settings → Appearance → Interface**. The switch starts off. Search Settings for `sticky` to find it.
 
-Choose **Settings → Plugins → Install plugin → Browse → Interface Extras**. The community entry fetches the plugin from GitHub when selected. To browse the personal catalog directly, enter `https://github.com/ChrisLally/t3code-plugin-catalog` in the installer. You can also select the personal repository’s root with **Local folder** to browse its catalog.
+Choose **Settings → Plugins → Install plugin → Browse → Interface Extras**. Browse loads the catalog and visible icons. Selecting an entry fetches the package at the same commit. To browse the personal catalog directly, enter `https://github.com/ChrisLally/t3code-plugin-catalog` in the installer. You can also select the personal repository’s root with **Local folder** to browse its catalog.
 
 For a checkout-wide install, run this command from the frontend repository root and refresh **Settings → Plugins**.
 
@@ -127,7 +127,7 @@ pnpm --dir apps/web run plugins install https://github.com/ChrisLally/t3code-plu
 ## Try a drop-in without a host rebuild
 
 ```sh
-pnpm --dir apps/web run plugins install examples/project-notes
+pnpm --dir apps/web run plugins install https://github.com/ChrisLally/t3code-plugin-catalog project-notes
 ```
 
 In **Settings → Plugins**, click **Refresh**, then enable **project-notes**. Open **Settings → Tools → Notes**. Its scratch text lasts only while the tab stays mounted. Remove the sample with `pnpm --dir apps/web run plugins remove project-notes` and refresh.

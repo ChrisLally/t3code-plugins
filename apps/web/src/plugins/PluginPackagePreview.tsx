@@ -308,7 +308,6 @@ export function ScreenshotGallery({
 
 export function PluginSourceFiles({
   snapshot,
-  frontendRoot,
   files,
   root,
   checkout,
@@ -319,7 +318,6 @@ export function PluginSourceFiles({
   files: readonly InspectableFile[];
   root: string;
   snapshot?: Snapshot | undefined;
-  frontendRoot?: string | undefined;
   checkout?:
     | {
         environmentId: EnvironmentId;
@@ -333,7 +331,7 @@ export function PluginSourceFiles({
 }) {
   const [path, setPath] = useState<string>();
   const file = files.find((item) => item.path === path);
-  const external = usePluginSourceLocation(snapshot, file, frontendRoot);
+  const external = usePluginSourceLocation(snapshot, file);
   const location =
     checkout && file
       ? {

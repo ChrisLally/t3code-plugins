@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import { isSameOrInsideProjectPath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
+import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { projectEnvironment } from "~/state/projects";
-import { useProjects, useServerConfigs } from "~/state/entities";
+import { useProjects } from "~/state/entities";
 import { useConnectedEnvironmentIds } from "~/state/environments";
 import type { SourceLocation } from "./SourceFileHeader";
 import type { InspectableFile } from "./inspectablePackage";
@@ -12,10 +12,8 @@ import { pluginSourceDirectory, type Snapshot } from "./installSource";
 export function usePluginSourceLocation(
   snapshot: Snapshot | undefined,
   file: InspectableFile | undefined,
-  frontendRoot: string | undefined,
 ) {
   const projects = useProjects();
-  const configs = useServerConfigs();
   const connected = useConnectedEnvironmentIds();
   const [result, setResult] = useState<{
     file: InspectableFile;
@@ -29,19 +27,9 @@ export function usePluginSourceLocation(
     const origin = snapshot.origin;
     const candidates = projects.flatMap(({ workspaceRoot, environmentId }) => {
       if (!origin || !connected.includes(environmentId)) return [];
-      const dir = pluginSourceDirectory(origin, workspaceRoot, frontendRoot);
+      const dir = pluginSourceDirectory(origin, workspaceRoot);
       return dir === undefined ? [] : [{ environmentId, cwd: workspaceRoot, dir }];
     });
-    // Bundled examples have a known source root. Reading it needs no registered project.
-    if (!candidates.length && origin?.kind === "example" && frontendRoot) {
-      const dir = pluginSourceDirectory(origin, frontendRoot, frontendRoot);
-      if (dir)
-        for (const environmentId of connected) {
-          const home = configs.get(environmentId)?.homeDirectory;
-          if (home && isSameOrInsideProjectPath(home, frontendRoot))
-            candidates.push({ environmentId, cwd: frontendRoot, dir });
-        }
-    }
     const report = (message: string) => setResult({ file, snapshot, message });
     const candidate = candidates[0];
     if (!candidate || candidates.length !== 1) {
@@ -82,6 +70,6 @@ export function usePluginSourceLocation(
     return () => {
       active = false;
     };
-  }, [projects, connected, configs, snapshot, file, frontendRoot]);
+  }, [projects, connected, snapshot, file]);
   return result && result.file === file && result.snapshot === snapshot ? result : undefined;
 }
