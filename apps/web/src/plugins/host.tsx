@@ -1,9 +1,8 @@
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
-import { Component, Suspense, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { Component, useRef, useState, type ComponentType, type ReactNode } from "react";
 
 import type { T3ConnectAccountPageUrl } from "~/components/clerk/T3ConnectAccountPages";
 import { RenderErrorBoundary } from "~/components/RenderErrorBoundary";
-import { StandalonePage } from "~/components/ui/standalone-page";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { reportClientError } from "~/lib/clientErrorReporting";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
@@ -172,42 +171,6 @@ function PluginAccountDialog({
         onClose={onClose}
         onReadyChange={onReadyChange}
       />
-    </RenderErrorBoundary>
-  );
-}
-
-export function PluginDeviceApprovalPage({
-  plugins: supplied,
-}: {
-  readonly plugins?: readonly FrontendPlugin[];
-}) {
-  const plugins = usePlugins(supplied);
-  const owner = plugins.find((plugin) => plugin.replace?.deviceApprovalPage);
-  const Page = owner?.replace?.deviceApprovalPage;
-  if (!Page) {
-    return (
-      <StandalonePage>
-        <h1 className="text-xl font-semibold">Device approval unavailable</h1>
-        <p className="mt-4 text-sm text-muted-foreground">
-          No plugin in this build handles device approval requests.
-        </p>
-      </StandalonePage>
-    );
-  }
-  return (
-    <RenderErrorBoundary
-      fallback={
-        <StandalonePage>
-          <h1 className="text-xl font-semibold">Device approval unavailable</h1>
-          <p role="alert" className="mt-4 text-sm text-muted-foreground">
-            Could not load the device approval page. Reload or retry from the desktop app.
-          </p>
-        </StandalonePage>
-      }
-    >
-      <Suspense fallback={null}>
-        <Page />
-      </Suspense>
     </RenderErrorBoundary>
   );
 }

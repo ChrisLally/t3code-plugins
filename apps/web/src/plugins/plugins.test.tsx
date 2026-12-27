@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { checkDesktopStorage } from "~/lib/desktopCompatibility";
 import {
-  PluginDeviceApprovalPage,
   PluginProviders,
   PluginSettingsAccount,
   PluginSidebarFooter,
@@ -52,7 +51,6 @@ const workspacePlugin: FrontendPlugin = {
   replace: {
     settingsAccount: ({ Original }) => <Original />,
     accountDialog: () => null,
-    deviceApprovalPage: () => null,
     toolsMcpPanel: {
       Component: () => null,
       hashSegments: ["servers"],
@@ -146,16 +144,6 @@ describe("validatePlugins", () => {
     };
     expect(() => validatePlugins([workspacePlugin, competingAccount])).toThrow(
       /replace\.settingsAccount has multiple owners: "workspace" and "other"/,
-    );
-
-    const competingApproval: FrontendPlugin = {
-      id: "other",
-      replace: {
-        deviceApprovalPage: () => null,
-      },
-    };
-    expect(() => validatePlugins([workspacePlugin, competingApproval])).toThrow(
-      /replace\.deviceApprovalPage has multiple owners: "workspace" and "other"/,
     );
   });
 
@@ -286,20 +274,6 @@ describe("host composition and isolation", () => {
     expect(nextState).toEqual({ failed: true });
     boundary.state = nextState;
     expect(renderToStaticMarkup(<>{boundary.render()}</>)).toBe("<div>Healthy T3 router</div>");
-  });
-
-  it("renders unavailable device approval page when no plugin handles it", () => {
-    const disabledHtml = renderToStaticMarkup(<PluginDeviceApprovalPage plugins={[]} />);
-    expect(disabledHtml).toContain("Device approval unavailable");
-
-    const customExt: FrontendPlugin = {
-      id: "custom",
-      replace: {
-        deviceApprovalPage: () => <div>Custom approval UI</div>,
-      },
-    };
-    const enabledHtml = renderToStaticMarkup(<PluginDeviceApprovalPage plugins={[customExt]} />);
-    expect(enabledHtml).toContain("Custom approval UI");
   });
 
   it("renders additive sidebar contributions in registration order", () => {

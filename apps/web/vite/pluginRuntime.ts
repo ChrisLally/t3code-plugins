@@ -302,7 +302,6 @@ export const pluginHostImports = new Map<string, string[]>([
   ["~/components/ui/sidebar", ["SidebarMenu", "SidebarMenuButton", "SidebarMenuItem"]],
   ["~/components/ui/skeleton", ["Skeleton"]],
   ["~/components/ui/spinner", ["Spinner"]],
-  ["~/components/ui/standalone-page", ["StandalonePage"]],
   ["~/components/ui/switch", ["Switch"]],
   ["~/components/ui/textarea", ["Textarea"]],
   ["~/components/ui/toast", ["stackedThreadToast", "toastManager"]],

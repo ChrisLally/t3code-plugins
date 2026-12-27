@@ -109,6 +109,5 @@ export interface FrontendPlugin {
     readonly settingsAccount?: ComponentType<SettingsAccountReplacementProps>;
     readonly accountDialog?: ComponentType<AccountDialogReplacementProps>;
     readonly toolsMcpPanel?: PluginToolsMcpReplacement;
-    readonly deviceApprovalPage?: ComponentType;
   };
 }

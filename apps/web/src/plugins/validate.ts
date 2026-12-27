@@ -135,9 +135,6 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
     if (plugin.replace?.accountDialog) {
       claimReplacement("accountDialog", plugin.id);
     }
-    if (plugin.replace?.deviceApprovalPage) {
-      claimReplacement("deviceApprovalPage", plugin.id);
-    }
     if (plugin.replace?.toolsMcpPanel) {
       claimReplacement("toolsMcpPanel", plugin.id);
       for (const segment of plugin.replace.toolsMcpPanel.hashSegments ?? []) {
