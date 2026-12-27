@@ -1,6 +1,7 @@
 import type { McpServerConfig } from "@t3tools/contracts/agentTools";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettingsPatch } from "@t3tools/contracts/settings";
+import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -163,6 +164,42 @@ describe("MCP server form", () => {
     });
     expect(removed.result).toBeNull();
     expect(steps).toEqual([]);
+  });
+
+  it("adds only the chosen project's server without replacing concurrent settings", async () => {
+    const projectId = ProjectId.make("project");
+    const other = ProjectId.make("other");
+    const server = {
+      enabled: true,
+      transport: { type: "http" as const, url: "https://example.test/mcp", headers: [] },
+    };
+    const current = {
+      ...DEFAULT_SERVER_SETTINGS,
+      projectSettingsOverrides: {
+        [projectId]: { mcpServers: { inherited: { enabled: false }, concurrent: server } },
+        [other]: { mcpServers: { existing: server } },
+      },
+    };
+    const draft = draftOf("new", server.transport);
+    const save = vi.fn(async (_patch: ServerSettingsPatch) => AsyncResult.success(undefined));
+    const commands = {
+      save,
+      signOut: async () => AsyncResult.success(undefined),
+      hasServer: () => false,
+      canSetStartup: true,
+    };
+    await saveServerDraft({ kind: "add", projectId }, draft, commands);
+    expect(save).toHaveBeenCalledWith({ setProjectMcpServer: { projectId, name: "new", server } });
+    const updated = applyServerSettingsPatch(current, save.mock.calls[0]![0]);
+    expect(updated.mcpServers).toEqual(current.mcpServers);
+    expect(updated.projectSettingsOverrides).toEqual({
+      [projectId]: {
+        mcpServers: { ...current.projectSettingsOverrides[projectId]!.mcpServers, new: server },
+      },
+      [other]: current.projectSettingsOverrides[other],
+    });
+    await saveServerDraft({ kind: "add" }, draft, commands);
+    expect(save).toHaveBeenLastCalledWith({ mcpServers: { new: server } });
   });
 
   it("saves how a command server starts with the server, unless a policy decides it", async () => {

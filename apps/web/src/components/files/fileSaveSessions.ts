@@ -37,7 +37,11 @@ export interface FileSaveTarget {
   readonly relativePath: string;
 }
 
-export type FilePendingListener = (relativePath: string, pending: boolean) => void;
+export type FilePendingListener = (
+  relativePath: string,
+  pending: boolean,
+  failed?: boolean,
+) => void;
 
 export interface FileSaveSessionDeps {
   readonly debounceMs: number;
@@ -63,6 +67,7 @@ export interface FileSaveSessionDeps {
 
 interface FileSaveSession {
   readonly coordinator: FileSaveCoordinator;
+  failed: boolean;
   /** Lease count per listener; surfaces may share one listener. */
   readonly listeners: Map<FilePendingListener, number>;
   readonly unsubscribeWritable: () => void;
@@ -96,6 +101,7 @@ export function createFileSaveSessions(deps: FileSaveSessionDeps) {
       // The last surface's listeners outlive it: a flush that settles after
       // the session is released still has to clear the pending marker.
       onPendingChange: (pending) => {
+        session.failed = false;
         for (const listener of listeners.keys()) listener(target.relativePath, pending);
       },
       persist: (contents) => deps.persist(target, contents),
@@ -117,6 +123,14 @@ export function createFileSaveSessions(deps: FileSaveSessionDeps) {
         visibleFailures.set(key, dismiss);
       },
       onSettled: () => {
+        if (
+          coordinator.unconfirmedContents !== null &&
+          session.leases > 0 &&
+          deps.canPersist(target)
+        ) {
+          session.failed = true;
+          for (const listener of listeners.keys()) listener(target.relativePath, true, true);
+        }
         if (!session.flushingOnRelease) return;
         session.flushingOnRelease = false;
         if (session.leases === 0) {
@@ -130,6 +144,7 @@ export function createFileSaveSessions(deps: FileSaveSessionDeps) {
     });
     const unsubscribeWritable = deps.subscribeWritable(target, () => recover(target, coordinator));
     const session: FileSaveSession = {
+      failed: false,
       coordinator,
       listeners,
       unsubscribeWritable,
@@ -148,7 +163,8 @@ export function createFileSaveSessions(deps: FileSaveSessionDeps) {
     session.listeners.set(onPendingChange, (session.listeners.get(onPendingChange) ?? 0) + 1);
     if (!existing) recover(target, session.coordinator);
     else if (session.coordinator.unconfirmedContents !== null) {
-      onPendingChange(target.relativePath, true);
+      if (existing.failed) onPendingChange(target.relativePath, true, true);
+      else onPendingChange(target.relativePath, true);
     }
 
     let released = false;
