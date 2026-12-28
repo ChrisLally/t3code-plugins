@@ -1,6 +1,6 @@
 {
   "name": "t3code-plugins",
-  "version": "0.1.0",
+  "version": "0.0.0-20261228.1",
   "description": "Install and update a community frontend for T3 Code Desktop",
   "license": "MIT",
   "repository": {
