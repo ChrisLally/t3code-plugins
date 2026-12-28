@@ -18,11 +18,13 @@ If npm asks to install the package, check that it lists `t3code-plugins` and pro
 2. Extract the archive and move the `t3code-plugins` folder somewhere permanent. Keep all its files together.
 3. Save unfinished work. In **View → Use Custom Frontend…**, select the folder containing `index.html`. Choose **Trust and Use** only if you trust the release. The window reloads.
 
-For a development checkout or before the first release, [build from source](https://github.com/ChrisLally/t3code-plugins#try-the-github-checkout). Checkout builds and releases have separate plugin installations.
+For a development checkout, [build from source](https://github.com/ChrisLally/t3code-plugins#try-the-github-checkout). Checkout builds and releases have separate plugin installations.
 
 ## Update the frontend
 
-For an installer-managed frontend, save your work and run `npx t3code-plugins@latest` again. Desktop may reload after the update. To restore the previous build, run `npx t3code-plugins@latest --rollback` and confirm. The installer and frontend have separate version numbers.
+For an installer-managed frontend, save your work and run `npx t3code-plugins@latest` again. Desktop may reload after the update. To restore the previous build, run `npx t3code-plugins@latest --rollback` and confirm. The command gets the installer from npm and checks GitHub Releases for the latest frontend. They ship independently, so their version numbers can differ.
+
+If you previously selected an extracted ZIP or an older installation folder, the installer leaves it in place. Select the new folder once in **View → Use Custom Frontend…** to switch to managed updates.
 
 ### Update a ZIP installation
 

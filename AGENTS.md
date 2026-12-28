@@ -32,7 +32,12 @@ When explicitly authorized to publish, run **Actions → Release plugins fronten
 
 ## Updating an installed frontend
 
-For a prebuilt ZIP follow [Update the frontend](docs/user/plugins.md#update-the-frontend). The steps below apply to source checkouts.
+Identify how the selected frontend was installed before updating it. Follow [Update the frontend](docs/user/plugins.md#update-the-frontend) for installer-managed builds and manual ZIPs.
+
+- For a managed install, run `npx t3code-plugins@latest` only for an approved update in an interactive terminal on the computer running Desktop. Leave npm and installer confirmations to the user. If the environment is remote or uncertain, give the user the command instead. A version check alone should compare the installed `VERSION.txt` with the latest GitHub release without running the installer.
+- The npm package and GitHub frontend release ship independently. Publish the CLI only when the installer package changes, with explicit approval.
+
+The steps below apply to source checkouts.
 
 - Work in the checkout that produced the selected build. Inspect `git status --short --branch`, `git rev-parse HEAD`, and the current tracking branch. For a requested check, fetch that remote and report `git log --left-right --oneline HEAD...@{upstream}`. Do not pull, build or alter local files during a check.
 - For an approved update record the working commit. On a clean, behind-only branch use `git merge --ff-only @{upstream}` after fetching. If customized, inspect the changes with the user and resolve them deliberately. Never auto-reset, stash, discard untracked work or switch branches.
