@@ -162,6 +162,10 @@ async function recover(live, previous, parked, signal) {
   } else if (!current && backup) await NodeFSP.rename(previous, live);
 }
 
+export function frontendPath(root) {
+  return NodePath.join(root, "current");
+}
+
 export async function install(
   root,
   { rollback = false, getLatest = latest, getArchive = download } = {},
@@ -184,7 +188,7 @@ export async function install(
         cause: error,
       });
     });
-  const live = NodePath.join(root, "frontend");
+  const live = frontendPath(root);
   const previous = NodePath.join(root, "previous");
   const parked = NodePath.join(root, "outgoing");
   let temp;
