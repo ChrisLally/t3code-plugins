@@ -25,6 +25,10 @@ jobs:
         run: |
           npm install --global "$(node -p 'require("./package.json").packageManager')"
           pnpm install --frozen-lockfile
+      - name: Test plugin runtime, installers and Desktop storage compatibility
+        run: |
+          pnpm --dir apps/web exec vp test run --project unit src/plugins/ src/lib/desktopCompatibility.test.ts
+          node --test apps/web/scripts/plugins.test.mjs
       - name: Build standalone frontend
         env:
           T3CODE_WEB_SOURCEMAP: "0"
@@ -33,21 +37,52 @@ jobs:
       - name: Package frontend
         working-directory: ${{ runner.temp }}
         run: |
-          test -s t3code-plugins/index.html
-          test -s t3code-plugins/third-party-licenses.json
           # Settings keys installed snapshots and approvals by installation.
           # Keep this release namespace stable and omit checkout paths and plugins.
           mkdir t3code-plugins/plugins
           echo '{"installation":"42d30981c4e34beb9a059d59c145a073","entries":[]}' > t3code-plugins/plugins/registry.json
-          echo "0.0.0-$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER" > t3code-plugins/VERSION.txt
+          version="0.0.0-$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER"
+          echo "$version" > t3code-plugins/VERSION.txt
+          echo "FRONTEND_VERSION=$version" >> "$GITHUB_ENV"
           python3 -m zipfile -c t3code-plugins.zip t3code-plugins
           sha256sum t3code-plugins.zip > t3code-plugins.zip.sha256
+      - name: Verify release archive
+        working-directory: ${{ runner.temp }}
+        run: |
+          sha256sum --check t3code-plugins.zip.sha256
+          python3 - <<'PY'
+          import json, os, re, zipfile
+
+          with zipfile.ZipFile("t3code-plugins.zip") as archive:
+              bad = archive.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP entry: {bad}")
+
+              def read(path):
+                  data = archive.read("t3code-plugins/" + path)
+                  if not data:
+                      raise SystemExit(f"Empty file: {path}")
+                  return data
+
+              if read("VERSION.txt").decode().strip() != os.environ["FRONTEND_VERSION"]:
+                  raise SystemExit("Frontend version does not match release tag")
+              if not json.loads(read("third-party-licenses.json"))["entries"]:
+                  raise SystemExit("Missing third-party notices")
+              if json.loads(read("plugins/registry.json")) != {
+                  "installation": "42d30981c4e34beb9a059d59c145a073", "entries": []
+              }:
+                  raise SystemExit("Release must preserve the installation ID and ship no plugins")
+              scripts = re.findall(r'<script\b[^>]*\bsrc="([^"]+)"', read("index.html").decode())
+              if not scripts:
+                  raise SystemExit("Missing frontend entry script")
+              for script in scripts:
+                  read(script.removeprefix("/"))
+          PY
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(cat "$RUNNER_TEMP/t3code-plugins/VERSION.txt")
-          gh release create "v$version" --target "$GITHUB_SHA" --latest \
-            --title "Plugins for T3 Code Desktop · $version" \
+          gh release create "v$FRONTEND_VERSION" --target "$GITHUB_SHA" --latest \
+            --title "Plugins for T3 Code Desktop · $FRONTEND_VERSION" \
             --notes "Upgrading from the original plugin format? Save client-only edits before upgrading, then reinstall plugins from the updated catalog and review their new revisions. Download **t3code-plugins.zip** below. [Installation and updates]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/user/plugins.md)." \
             "$RUNNER_TEMP/t3code-plugins.zip" "$RUNNER_TEMP/t3code-plugins.zip.sha256"
