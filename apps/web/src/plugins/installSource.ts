@@ -1,3 +1,5 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isAbsolutePath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import {
   checked,
   expectedMime,
@@ -21,7 +23,18 @@ import {
 
 export const validPath = /^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/;
 
+export type EnvironmentOrigin = {
+  readonly kind: "environment";
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly path: string;
+  readonly entry?: string;
+};
+export function environmentDirectory(origin: EnvironmentOrigin) {
+  return origin.entry ? resolveWorkspaceFilePath(origin.entry, origin.path) : origin.path;
+}
 export type InstallOrigin =
+  | EnvironmentOrigin
   | { readonly kind: "bundled"; readonly id: string }
   | { readonly kind: "github"; readonly url: string; readonly entry?: string }
   | { readonly kind: "folder"; readonly name: string };
@@ -50,8 +63,8 @@ export type Prepared = { item: Installed; snapshot: Snapshot };
 export type Source = {
   label: string;
   origin?: InstallOrigin;
-  read: (path: string) => Promise<string | undefined>;
-  readBytes?: (path: string) => Promise<Uint8Array | undefined>;
+  read: (path: string, signal?: AbortSignal) => Promise<string | undefined>;
+  readBytes?: (path: string, signal?: AbortSignal) => Promise<Uint8Array | undefined>;
 };
 export type Choice = { name: string; description?: string; source: Source };
 
@@ -127,7 +140,7 @@ function verifyStoredScreenshots(
 const githubUrlPattern =
   /^https:\/\/github\.com\/([\w-]+\/[\w-][\w.-]*)(?:\/tree\/([\w-][\w.-]*)(?:\/(.+?))?)?\/?$/;
 
-function verifyOrigin(
+export function verifyOrigin(
   origin: InstallOrigin | { kind: "example"; path: string } | undefined,
 ): InstallOrigin | undefined {
   if (origin === undefined) return undefined;
@@ -136,6 +149,22 @@ function verifyOrigin(
     if (typeof origin.id !== "string" || !pluginIdPattern.test(origin.id))
       throw Error("Invalid bundled plugin ID.");
     return { kind: "bundled", id: origin.id };
+  }
+  if (origin.kind === "environment") {
+    if (
+      typeof origin.environmentId !== "string" ||
+      !origin.environmentId.trim() ||
+      typeof origin.label !== "string" ||
+      !origin.label.trim() ||
+      typeof origin.path !== "string" ||
+      !isAbsolutePath(origin.path) ||
+      origin.path.split(/[\\/]/).includes("..") ||
+      (origin.entry !== undefined &&
+        (typeof origin.entry !== "string" || !validPath.test(origin.entry))) ||
+      origin.path.includes("\0")
+    )
+      throw Error("Invalid environment plugin source.");
+    return origin;
   }
   if (origin.kind === "example") {
     if (typeof origin.path !== "string" || !validPath.test(origin.path))
@@ -170,10 +199,8 @@ function verifyOrigin(
 function subOrigin(parent: InstallOrigin | undefined, path: string): InstallOrigin | undefined {
   if (!parent) return undefined;
   if (parent.kind === "bundled") throw Error("Expected a plugin, not a catalog.");
-  if (parent.kind === "github") {
-    const entry = parent.entry ? parent.entry + "/" + path : path;
-    return { kind: "github", url: parent.url, entry };
-  }
+  if (parent.kind === "environment" || parent.kind === "github")
+    return { ...parent, entry: parent.entry ? parent.entry + "/" + path : path };
   return { kind: "folder", name: parent.name + "/" + path };
 }
 
@@ -223,10 +250,11 @@ export async function prepareSnapshot(snapshot: Snapshot): Promise<Prepared> {
 export async function loadPresentationImages(
   meta: Pick<Installed, "icon" | "screenshots">,
   readBytes: Source["readBytes"],
+  signal?: AbortSignal,
 ) {
   let screenshots: SnapshotScreenshot[] | undefined;
   const loadImage = async (path: string) => {
-    const bytes = await readBytes?.(path);
+    const bytes = await readBytes?.(path, signal);
     if (!bytes) throw Error("Missing screenshot or icon declared in plugin.json: " + path);
     return encodeScreenshotImage(path, bytes);
   };
@@ -272,17 +300,20 @@ export async function readCatalogLogo(source: Source): Promise<CatalogLogo | und
   };
 }
 
-export async function inspectSource(source: Source): Promise<Prepared | Choice[]> {
-  const manifest = await source.read("plugin.json");
+export async function inspectSource(
+  source: Source,
+  signal?: AbortSignal,
+): Promise<Prepared | Choice[]> {
+  const manifest = await source.read("plugin.json", signal);
   if (manifest !== undefined) {
     const meta = pluginMetadata(manifest);
     if (source.origin?.kind === "bundled" && source.origin.id !== meta.id)
       throw Error("Bundled plugin ID does not match its manifest.");
     const entry = "format" in meta ? "index.html" : "index.js";
-    const code = await source.read(entry);
+    const code = await source.read(entry, signal);
     if (code === undefined) throw Error("Missing " + entry + " next to plugin.json.");
-    const readme = await source.read("README.md");
-    const images = await loadPresentationImages(meta, source.readBytes);
+    const readme = await source.read("README.md", signal);
+    const images = await loadPresentationImages(meta, source.readBytes, signal);
     return prepareSnapshot({
       source: source.label,
       ...(source.origin ? { origin: source.origin } : {}),
@@ -292,11 +323,15 @@ export async function inspectSource(source: Source): Promise<Prepared | Choice[]
       ...images,
     });
   }
-  const text = await source.read("marketplace.json");
+  const text = await source.read("marketplace.json", signal);
   if (text === undefined)
     throw Error(
       "No plugin.json or marketplace.json found. Select the plugin folder or catalog root.",
     );
+  return marketplaceEntries(source, text);
+}
+
+export function marketplaceEntries(source: Source, text: string): Choice[] {
   const { plugins } = JSON.parse(checked(text));
   if (!Array.isArray(plugins) || !plugins.length || plugins.length > 1000)
     throw Error("Expected a catalog with 1–1,000 entries.");
@@ -312,20 +347,62 @@ export async function inspectSource(source: Source): Promise<Prepared | Choice[]
     )
       throw Error("Invalid or duplicate marketplace entry.");
     names.add(plugin.name);
-    const childOrigin = subOrigin(source.origin, path);
     return {
       name: plugin.name,
       description: plugin.description,
-      source: {
-        label: source.label + "/" + path,
-        ...(childOrigin ? { origin: childOrigin } : {}),
-        read: (file: string) => source.read(path + "/" + file),
-        ...(source.readBytes
-          ? { readBytes: (file: string) => source.readBytes!(path + "/" + file) }
-          : {}),
-      },
+      source: childSource(source, path),
     };
   });
+}
+
+export async function discoverCatalog(source: Source, directories?: () => Promise<string[]>) {
+  const text = await source.read("marketplace.json");
+  if (text !== undefined)
+    return { entries: marketplaceEntries(source, text), errors: [] as string[] };
+  if (!directories) throw Error("Choose a GitHub folder containing marketplace.json.");
+  if ((await source.read("plugin.json")) !== undefined)
+    throw Error(
+      "This folder contains one plugin. Choose its parent as the source or install it directly.",
+    );
+  const errors: string[] = [];
+  const folders = (await directories()).filter((path) => {
+    if (path === "node_modules" || (path.startsWith(".") && !path.includes("/"))) return false;
+    if (validPath.test(path) && !path.includes("/")) return true;
+    errors.push(
+      "Skipped " +
+        path +
+        ". Use a folder name with letters, numbers, dots, underscores or hyphens.",
+    );
+    return false;
+  });
+  if (folders.length > 100)
+    throw Error("Choose a smaller folder or add marketplace.json for more than 100 folders.");
+  const entries: Choice[] = [];
+  for (let i = 0; i < folders.length; i += 4) {
+    const batch = await Promise.allSettled(
+      folders.slice(i, i + 4).map(async (path) => {
+        const child = childSource(source, path);
+        const manifest = await child.read("plugin.json");
+        if (manifest === undefined) return;
+        const meta = pluginMetadata(manifest);
+        if (meta.description !== undefined && typeof meta.description !== "string")
+          throw Error("Expected a text description.");
+        return {
+          name: meta.id,
+          ...(meta.description ? { description: meta.description } : {}),
+          source: child,
+        };
+      }),
+    );
+    for (const [offset, result] of batch.entries()) {
+      if (result.status === "rejected") {
+        if (result.reason instanceof DOMException && result.reason.name === "AbortError")
+          throw result.reason;
+        errors.push(folders[i + offset] + ": " + String(result.reason));
+      } else if (result.value) entries.push(result.value);
+    }
+  }
+  return { entries, errors };
 }
 
 export function folderSource(files: File[]): Source {
@@ -353,11 +430,12 @@ export function folderSource(files: File[]): Source {
   };
 }
 
-async function downloadBytes(
+export async function downloadBytes(
   url: string,
   signal: AbortSignal,
   maxBytes: number,
   accept = "*/*",
+  service = "GitHub",
 ): Promise<Uint8Array | undefined> {
   const response = await fetch(url, {
     signal,
@@ -369,7 +447,9 @@ async function downloadBytes(
   if (response.status === 404) return undefined;
   if (!response.ok || !response.body)
     throw Error(
-      "GitHub request failed (" + response.status + "). Check the URL and GitHub rate limits.",
+      service === "GitHub"
+        ? "GitHub request failed (" + response.status + "). Check the URL and GitHub rate limits."
+        : "Environment download failed (" + response.status + ").",
     );
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -380,7 +460,7 @@ async function downloadBytes(
       if (done) break;
       size += value.byteLength;
       if (size > maxBytes)
-        throw Error(`GitHub response exceeds ${maxBytes === imageLimit ? "2 MiB" : "1 MiB"}.`);
+        throw Error(`${service} response exceeds ${maxBytes === imageLimit ? "2 MiB" : "1 MiB"}.`);
       chunks.push(value);
     }
   } finally {
@@ -425,20 +505,27 @@ export async function githubSource(input: string, signal: AbortSignal): Promise<
   return {
     label: "https://github.com/" + repo + "/tree/" + sha + (folder ? "/" + folder : ""),
     origin: { kind: "github", url: normalized },
-    read: (file) => download("https://raw.githubusercontent.com/" + path + "/" + file, signal),
-    readBytes: (file) =>
-      downloadBytes("https://raw.githubusercontent.com/" + path + "/" + file, signal, imageLimit),
+    read: (file, request = signal) =>
+      download("https://raw.githubusercontent.com/" + path + "/" + file, request),
+    readBytes: (file, request = signal) =>
+      downloadBytes("https://raw.githubusercontent.com/" + path + "/" + file, request, imageLimit),
   };
 }
 
 export const pluginCatalogUrl = "https://github.com/ChrisLally/t3code-plugin-catalog";
 
-function childSource(parent: Source, path: string, origin: InstallOrigin): Source {
+function childSource(
+  parent: Source,
+  path: string,
+  origin = subOrigin(parent.origin, path),
+): Source {
   return {
     label: parent.label + "/" + path,
-    origin,
-    read: (file) => parent.read(path + "/" + file),
-    ...(parent.readBytes ? { readBytes: (file) => parent.readBytes!(path + "/" + file) } : {}),
+    ...(origin ? { origin } : {}),
+    read: (file, signal) => parent.read(path + "/" + file, signal),
+    ...(parent.readBytes
+      ? { readBytes: (file, signal) => parent.readBytes!(path + "/" + file, signal) }
+      : {}),
   };
 }
 
@@ -523,6 +610,9 @@ export async function checkPluginUpdate(
     const item = available.find((entry) => entry.id === origin.id);
     if (!item) throw Error("This frontend no longer includes the plugin.");
     source = bundledChoice(item).source;
+  } else if (origin.kind === "environment") {
+    const { environmentSource } = await import("./environmentSource");
+    source = environmentSource(origin, signal);
   } else {
     const root = await githubSource(origin.url, signal);
     source = origin.entry ? childSource(root, origin.entry, origin) : root;
@@ -540,7 +630,7 @@ export async function checkPluginUpdate(
 
 // A client installation only records its origin, never a trusted filesystem path.
 export function pluginSourceDirectory(origin: InstallOrigin, projectRoot: string) {
-  if (origin.kind === "bundled") return;
+  if (origin.kind === "bundled" || origin.kind === "environment") return;
   const name = projectRoot.replaceAll("\\", "/").split("/").filter(Boolean).at(-1)?.toLowerCase();
   if (!name) return;
   if (origin.kind === "folder") {

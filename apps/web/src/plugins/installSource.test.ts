@@ -72,8 +72,8 @@ it("stages the GitHub marketplace without activating anything", async () => {
     const readBytes = vi.fn(choice.source.readBytes!);
     const logo = await readCatalogLogo({ ...choice.source, read, readBytes });
     expect(logo?.src).toMatch(/^data:image\/png;base64,/);
-    expect(read.mock.calls).toEqual([["plugin.json"]]);
-    expect(readBytes.mock.calls).toEqual([["mark.png"]]);
+    expect(read.mock.calls.map(([path]) => path)).toEqual(["plugin.json"]);
+    expect(readBytes.mock.calls.map(([path]) => path)).toEqual(["mark.png"]);
   }
   const counter = packages[0];
   if (!counter || Array.isArray(counter)) throw Error("Expected counter");

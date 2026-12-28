@@ -1,3 +1,4 @@
+import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { useAtomValue } from "@effect/atom-react";
 import {
   ChevronRightIcon,
@@ -61,7 +62,13 @@ import { pluginDisplayName as displayName } from "./catalog";
 import { preparedToPackage, type InspectablePackage } from "./inspectablePackage";
 import { PluginLogo } from "./PluginLogo";
 import { InstallPluginDialog } from "./InstallPlugin";
-import { checkPluginUpdate, folderSource, type Prepared, type Snapshot } from "./installSource";
+import {
+  environmentDirectory,
+  checkPluginUpdate,
+  folderSource,
+  type Prepared,
+  type Snapshot,
+} from "./installSource";
 import { pluginManagement, runningPlugin, usePlugins, usePluginState } from "./registry";
 
 const PluginDiffView = lazy(() => import("./PluginDiffView"));
@@ -85,6 +92,7 @@ function formatOrigin(snapshot: Snapshot | undefined) {
   const origin = snapshot?.origin;
   if (!origin) return null;
   if (origin.kind === "bundled") return "Included with this frontend";
+  if (origin.kind === "environment") return origin.label + " · " + environmentDirectory(origin);
   if (origin.kind === "github")
     return origin.entry ? `${origin.url} (${origin.entry})` : origin.url;
   return `Local folder · ${origin.name}`;
@@ -308,7 +316,18 @@ export function PluginsPanel() {
   );
   const sourceEnvironment = checkout?.environmentId;
   const origin = clientSnapshot?.origin;
-  const canCheckForUpdates = origin?.kind === "bundled" || origin?.kind === "github";
+  const remote = origin?.kind === "environment" ? origin : null;
+  const remoteConnected = useEnvironmentConnectedWithConfig(remote?.environmentId ?? null);
+  const remoteProject =
+    remote &&
+    projects
+      .filter(
+        (p) =>
+          p.environmentId === remote.environmentId &&
+          workspaceRelativeFilePath(environmentDirectory(remote), p.workspaceRoot) !== null,
+      )
+      .sort((a, b) => b.workspaceRoot.length - a.workspaceRoot.length)[0];
+  const canCheckForUpdates = !!remote || origin?.kind === "bundled" || origin?.kind === "github";
   const connectChanged =
     pendingUpdate && selected
       ? JSON.stringify(selected.connect ?? []) !== JSON.stringify(pendingUpdate.item.connect ?? [])
@@ -563,23 +582,37 @@ export function PluginsPanel() {
                 {task ? (
                   <div className="mx-auto w-full max-w-2xl space-y-4">
                     <p className="text-xs text-muted-foreground">
-                      Review the task before sending it. Refresh plugins after the agent finishes.
+                      {remote
+                        ? "Review the draft before sending. Check for updates after the agent finishes."
+                        : "Review the task before sending it. Refresh plugins after the agent finishes."}
                     </p>
                     <div className="space-y-3 rounded-xl border p-4">
                       <p className="wrap-anywhere">{task}</p>
                       <p className="break-all text-xs text-muted-foreground">
-                        {connected
-                          ? catalog?.root
-                          : "Local environment unavailable. Copy this task to the agent on the desktop."}
+                        {remote
+                          ? remote.label + " · " + environmentDirectory(remote)
+                          : connected
+                            ? catalog?.root
+                            : "Local environment unavailable. Copy this task to the agent on the desktop."}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         <Button
                           size="sm"
-                          disabled={disabled || !catalog || !connected}
+                          disabled={
+                            disabled ||
+                            (remote ? !remoteConnected || !remoteProject : !catalog || !connected)
+                          }
                           onClick={() =>
                             void run(async () => {
                               if (!catalog) return;
-                              const project = await checkoutProject(catalog, !registered);
+                              const project = remote
+                                ? remoteProject && {
+                                    environmentId: remote.environmentId,
+                                    projectId: remoteProject.id,
+                                  }
+                                : await checkoutProject(catalog, !registered);
+                              if (!project)
+                                throw Error("Open the source folder as a T3 project first.");
                               if (
                                 !(await open(project, {
                                   prompt: task,
@@ -594,7 +627,9 @@ export function PluginsPanel() {
                             })
                           }
                         >
-                          {registered ? "Open agent draft" : "Add local project and open draft"}
+                          {remote || registered
+                            ? "Open agent draft"
+                            : "Add local project and open draft"}
                         </Button>
                         <Button
                           size="sm"
@@ -1007,7 +1042,7 @@ export function PluginsPanel() {
                           <Button
                             size="sm"
                             variant="outline"
-                            disabled={disabled}
+                            disabled={disabled || (!!remote && !remoteConnected)}
                             onClick={() => void checkForUpdates()}
                           >
                             <RefreshCwIcon
@@ -1062,6 +1097,38 @@ export function PluginsPanel() {
                       </div>
                     )}
 
+                    {remote && (
+                      <div className="space-y-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={disabled}
+                          onClick={() =>
+                            setTask(
+                              "Customize the " +
+                                selected.id +
+                                " plugin in " +
+                                JSON.stringify(environmentDirectory(remote)) +
+                                " on " +
+                                remote.label +
+                                ". Inspect the existing files and ask what changes I want. Preserve local edits, rebuild if needed and leave installation to me.",
+                            )
+                          }
+                        >
+                          Customize with agent…
+                        </Button>
+                        {!remoteConnected ? (
+                          <p>Reconnect to the source environment to update or open a draft.</p>
+                        ) : (
+                          !remoteProject && (
+                            <p>
+                              Open the source folder as a T3 project to start a draft, or copy the
+                              task.
+                            </p>
+                          )
+                        )}
+                      </div>
+                    )}
                     {!selected.clientInstalled && (
                       <div className="space-y-2 border-t border-border/50 pt-4">
                         <h3 className="font-medium">Manage with an agent</h3>

@@ -1,3 +1,4 @@
+import { environmentSource } from "./environmentSource";
 import { useEffect, useState } from "react";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
@@ -7,7 +8,7 @@ import { useProjects } from "~/state/entities";
 import { useConnectedEnvironmentIds } from "~/state/environments";
 import type { SourceLocation } from "./SourceFileHeader";
 import type { InspectableFile } from "./inspectablePackage";
-import { pluginSourceDirectory, type Snapshot } from "./installSource";
+import { environmentDirectory, pluginSourceDirectory, type Snapshot } from "./installSource";
 
 export function usePluginSourceLocation(
   snapshot: Snapshot | undefined,
@@ -25,24 +26,35 @@ export function usePluginSourceLocation(
   useEffect(() => {
     if (!snapshot || !file || !("contents" in file)) return;
     const origin = snapshot.origin;
-    const candidates = projects.flatMap(({ workspaceRoot, environmentId }) => {
-      if (!origin || !connected.includes(environmentId)) return [];
-      const dir = pluginSourceDirectory(origin, workspaceRoot);
-      return dir === undefined ? [] : [{ environmentId, cwd: workspaceRoot, dir }];
-    });
+    const candidates =
+      origin?.kind === "environment"
+        ? connected.includes(origin.environmentId)
+          ? [{ environmentId: origin.environmentId, cwd: environmentDirectory(origin), dir: "" }]
+          : []
+        : projects.flatMap(({ workspaceRoot, environmentId }) => {
+            if (!origin || !connected.includes(environmentId)) return [];
+            const dir = pluginSourceDirectory(origin, workspaceRoot);
+            return dir === undefined ? [] : [{ environmentId, cwd: workspaceRoot, dir }];
+          });
     const report = (message: string) => setResult({ file, snapshot, message });
     const candidate = candidates[0];
     if (!candidate || candidates.length !== 1) {
       report(
         candidates.length
           ? "More than one source folder matches this plugin."
-          : "No matching file on disk.",
+          : origin?.kind === "environment"
+            ? "Reconnect to the source environment."
+            : "No matching file on disk.",
       );
       return;
     }
+    const controller = new AbortController();
+    const remote =
+      origin?.kind === "environment" ? environmentSource(origin, controller.signal) : null;
     let active = true;
     const { environmentId, cwd, dir } = candidate;
     async function matches(path: string, contents: string) {
+      if (remote) return (await remote.read(path)) === contents;
       const read = await executeAtomQuery(
         appAtomRegistry,
         projectEnvironment.readFile({ environmentId, input: { cwd, relativePath: dir + path } }),
@@ -69,6 +81,7 @@ export function usePluginSourceLocation(
     });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [projects, connected, snapshot, file]);
   return result && result.file === file && result.snapshot === snapshot ? result : undefined;
