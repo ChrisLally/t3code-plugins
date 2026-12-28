@@ -85,6 +85,18 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 - [Keybindings](./keybindings.md) — Shortcuts, `keybindings.json` syntax, `when` conditions, and hardware keyboards.
 - [Keyboard focus](./keyboard-focus.md) — Full keyboard workspace navigation (`F6`, sidebar, and settings).
 
+### Plugins (community frontend)
+
+- [Plugins overview](./plugins.md)
+- [Install and manage plugins](./plugins-install.md)
+- [Plugin catalog](./plugins-catalog.md)
+- [Build your first plugin](./plugins-first.md)
+- [HTML plugins](./plugins-html.md)
+- [JavaScript plugins](./plugins-javascript.md)
+- [Plugin API](./plugins-api.md)
+- [Development and hot reload](./plugins-development.md)
+- [Security and permissions](./plugins-security.md)
+
 ### Providers
 
 - [Codex](./providers-codex.md) — ChatGPT sign-in, multiple CLI accounts, image generation, async questions, Daybreak.

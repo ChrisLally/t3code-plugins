@@ -1,0 +1,47 @@
+# Build your first plugin
+
+Create a folder named `my-dashboard` on the computer running Desktop. Add these two files.
+
+## plugin.json
+
+```json
+{
+  "format": "html",
+  "id": "my-dashboard",
+  "title": "My dashboard",
+  "apiVersion": 1
+}
+```
+
+## index.html
+
+```html
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>My dashboard</title>
+  <style>
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font: 1rem system-ui;
+    }
+  </style>
+  <h1>My dashboard</h1>
+  <button type="button">Show local time</button>
+  <output></output>
+  <script>
+    document.querySelector("button").onclick = () => {
+      document.querySelector("output").textContent = new Date().toLocaleTimeString();
+    };
+  </script>
+</html>
+```
+
+## Try it
+
+1. In **Settings → Plugins → Install plugin → Local folder**, select `my-dashboard`. Review both files and install.
+2. Open a thread’s right panel, choose **+** or **Open a surface**, then **My dashboard**. Click **Show local time**.
+3. Change the button label in your original file. In the plugin’s **Settings**, check for updates, select the folder again, review the diff and apply it. Reopen the surface to see the new label.
+
+The installed copy stays unchanged until you approve the update. See [HTML plugins](./plugins-html.md) for themes and network access.
