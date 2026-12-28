@@ -46,7 +46,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(cat t3code-plugins/VERSION.txt)
+          version=$(cat "$RUNNER_TEMP/t3code-plugins/VERSION.txt")
           gh release create "v$version" --target "$GITHUB_SHA" --latest \
             --title "Plugins for T3 Code Desktop · $version" \
             --notes "Upgrading from the original plugin format? Save client-only edits before upgrading, then reinstall plugins from the updated catalog and review their new revisions. Download **t3code-plugins.zip** below. [Installation and updates]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/user/plugins.md)." \
