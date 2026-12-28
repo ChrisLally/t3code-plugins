@@ -531,6 +531,8 @@ function childSource(
   };
 }
 
+export const clientEditSource = "Edited on this client";
+
 export async function prepareLocalEdit(current: Snapshot, path: string, contents: string) {
   const before = pluginMetadata(current.manifest);
   const html = "format" in before;
@@ -539,7 +541,7 @@ export async function prepareLocalEdit(current: Snapshot, path: string, contents
     throw Error("Only plugin text files can be edited.");
   const next = await prepareSnapshot({
     ...current,
-    source: "Edited on this client",
+    source: clientEditSource,
     ...(path === entry
       ? { code: contents }
       : path === "plugin.json"

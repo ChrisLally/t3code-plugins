@@ -1,3 +1,5 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { developmentAction } from "./development";
 import { jsEntry, htmlEntry, pluginNamespace } from "./catalog";
 import { fixtureManifest, temporaryCatalog } from "../../scripts/pluginFixtures";
 import { preparedToPackage } from "./inspectablePackage";
@@ -16,7 +18,12 @@ import {
   pluginSourceDirectory,
 } from "./installSource";
 import { clientStore, type ClientRecord } from "./clientStore";
-import { pluginSnapshot, pluginManagement, getRegisteredPlugins } from "./registry";
+import {
+  developmentScope,
+  pluginSnapshot,
+  pluginManagement,
+  getRegisteredPlugins,
+} from "./registry";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -615,4 +622,70 @@ it.each([
   );
   await expect(inspectSource({ label: "test", read })).rejects.toThrow();
   expect(read).toHaveBeenCalledTimes(1);
+});
+
+it("binds development mode to the environment package and stops on edits and opt-out", async () => {
+  const { records } = mockClientStorage();
+  vi.stubGlobal("fetch", async () => Response.json({ entries: [], installation: "e".repeat(32) }));
+  await pluginManagement.refresh();
+  const origin = {
+    kind: "environment" as const,
+    environmentId: EnvironmentId.make("test"),
+    path: "/plugins/demo",
+    label: "VM",
+  };
+  const manifest = JSON.stringify(
+    fixtureManifest({ id: "demo", apiVersion: 1, format: "html", title: "Demo" }),
+  );
+  const first = await prepareSnapshot({ source: "VM", origin, manifest, code: "first" });
+  await pluginManagement.install(first);
+  const row = () => pluginSnapshot().rows[0]!;
+  expect(row().development).toBeUndefined();
+  await pluginManagement.setDevelopment(row(), true);
+  const enabled = row();
+  const second = await prepareSnapshot({ ...first.snapshot, code: "second" });
+  expect(developmentAction(enabled, second)).toBe("apply");
+  const js = await prepareSnapshot({
+    ...first.snapshot,
+    manifest: JSON.stringify(fixtureManifest({ id: "demo", apiVersion: 1 })),
+    code: "export default function activate() {}",
+  });
+  expect(developmentAction(enabled, js)).toBe("review");
+  const jsRow = { ...js.item, enabled: true, development: developmentScope(js)! };
+  expect(developmentAction(jsRow, js)).toBe("reload");
+  for (const candidate of [
+    { ...first.snapshot, origin: { ...origin, path: "/different" } },
+    { ...first.snapshot, origin: { ...origin, environmentId: EnvironmentId.make("other") } },
+    {
+      ...first.snapshot,
+      manifest: JSON.stringify(
+        fixtureManifest({
+          id: "demo",
+          apiVersion: 1,
+          format: "html",
+          title: "Demo",
+          connect: ["https://api.github.com"],
+        }),
+      ),
+    },
+  ]) {
+    const next = await prepareSnapshot(candidate);
+    expect(developmentAction(enabled, next)).toBe("review");
+    await expect(pluginManagement.install(next, enabled.revision, enabled)).rejects.toThrow(
+      /approval changed/,
+    );
+  }
+  expect(records.get("demo")?.snapshot.code).toBe("first");
+  await pluginManagement.setDevelopment(enabled, false);
+  await expect(pluginManagement.install(second, enabled.revision, enabled)).rejects.toThrow(
+    /approval changed/,
+  );
+  await pluginManagement.setDevelopment(row(), true);
+  await pluginManagement.install(second, row().revision, row());
+  expect(getRegisteredPlugins()[0]?.htmlSurface?.html).toBe("second");
+  expect(row().development).toBe(enabled.development);
+  const edit = await pluginManagement.proposeEdit("demo", row().revision, htmlEntry, "mine");
+  await pluginManagement.install(edit, row().revision);
+  expect(row().development).toBeUndefined();
+  await pluginManagement.remove("demo");
 });

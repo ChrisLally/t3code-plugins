@@ -60,9 +60,11 @@ import {
 } from "./PluginPackagePreview";
 import { pluginDisplayName as displayName } from "./catalog";
 import { preparedToPackage, type InspectablePackage } from "./inspectablePackage";
+import { DevelopmentSetting, useDevelopmentReview } from "./PluginDevelopment";
 import { PluginLogo } from "./PluginLogo";
 import { InstallPluginDialog } from "./InstallPlugin";
 import {
+  clientEditSource,
   environmentDirectory,
   checkPluginUpdate,
   type Prepared,
@@ -299,6 +301,16 @@ export function PluginsPanel() {
     setUpdateTrusted(false);
     setPendingUpdate({ ...prepared, baseRevision: row.revision });
   };
+
+  useDevelopmentReview(
+    editingSource || pendingUpdate || checkingUpdate || saving || removal || task || confirming
+      ? (selected?.id ?? checkingUpdate ?? "*")
+      : null,
+    (row, next) => {
+      show({ id: row.id });
+      startUpdateReview(row, next);
+    },
+  );
 
   const checkForUpdates = async (row: PluginRow, files?: File[]) => {
     const snapshot = pluginManagement.installedCopy(row.id);
@@ -1027,6 +1039,18 @@ export function PluginsPanel() {
                       </RenderErrorBoundary>
                     )}
 
+                    {remote && clientSnapshot?.source !== clientEditSource && (
+                      <DevelopmentSetting
+                        key={selected.id}
+                        row={selected}
+                        origin={remote}
+                        connected={remoteConnected}
+                        disabled={disabled}
+                        onChange={(value) =>
+                          void run(() => pluginManagement.setDevelopment(selected, value))
+                        }
+                      />
+                    )}
                     {selected.clientInstalled && clientSnapshot && (
                       <div className="space-y-3 border-t border-border/50 pt-4">
                         {!origin && (

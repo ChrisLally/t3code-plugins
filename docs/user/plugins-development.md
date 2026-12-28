@@ -4,6 +4,17 @@ The development frontend uses the same plugin catalog and runs the same reviewed
 
 After editing the source, rebuild if needed. In **Settings → Plugins**, use the [update button](./plugins-install.md#update-or-remove) beside the plugin’s switch to review the new package. Reload the frontend when prompted to switch to a new JavaScript revision.
 
+## Development mode
+
+Install through **Environment** on a connected local computer or VM. Open **Settings → Plugins**, select the installed plugin, open **Settings** and turn on **Development mode**. This is optional and off by default. A catalog is optional too.
+
+Keep editing the original folder. Rebuild compiled plugins there. The client checks the package when you enable the mode, return to the window, reconnect to the environment or complete an agent run in the relevant project. If the folder has no matching T3 project, any completed run on that environment can trigger a check. There is no polling. If a background build finishes later, use the manual update button.
+
+- **HTML** requires explicit trust in the source folder. Anyone who can write there can change the running page. Updates reset page state. A change to the format or requested API origins requires review.
+- **JavaScript** stays on the running revision until you act. Choose **View changes** to inspect the diff. If you trust the build, save your work and choose **Update and reload** to replace the installed copy and reload the frontend. Changes to host module access require review.
+
+Checks pause while the plugin is disabled or disconnected. If the package fails inspection, fix the files and check again. Turning off development mode keeps the installed copy. Changing the source, accepting new permissions, or applying a client-only edit clears development mode. Use a manual update to return an edited copy to the source version before enabling it again.
+
 ## Checkout installations
 
 For a checkout-wide install, use `plugins install` with local directories or GitHub URLs. The commands below run from the repository root. Relative paths resolve from `apps/web`. Neither sample needs a build.

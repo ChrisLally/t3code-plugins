@@ -1,5 +1,6 @@
-import { clientStore } from "./clientStore";
+import { clientStore, type ClientRecord } from "./clientStore";
 import {
+  clientEditSource,
   loadPresentationImages,
   prepareSnapshot,
   prepareLocalEdit,
@@ -27,7 +28,8 @@ import {
   type Catalog,
 } from "./catalog";
 
-type Row = Installed & {
+export type Row = Installed & {
+  development?: string;
   clientInstalled?: boolean;
   enabled: boolean;
   running?: string;
@@ -156,6 +158,7 @@ export async function refreshPlugins() {
     if (runtime.state.catalog && runtime.state.catalog.installation !== catalog.installation)
       throw Error("Installation changed. Reload the frontend.");
     const local = new Map<string, Prepared>();
+    const development = new Map<string, string>();
     const rejected: string[] = [];
     for (const record of records) {
       try {
@@ -164,6 +167,8 @@ export async function refreshPlugins() {
           throw Error("Stored files changed. Reinstall the plugin.");
         if (catalog.entries.some((entry) => entry.id === record.id))
           throw Error("ID reserved by the checkout. Remove the conflicting installation.");
+        if (record.development && record.development === developmentScope(prepared))
+          development.set(record.id, record.development);
         local.set(record.id, prepared);
       } catch (e) {
         rejected.push(record.id);
@@ -175,7 +180,12 @@ export async function refreshPlugins() {
       const client = local.get(item.id);
       const row = { ...item, clientInstalled: !!client };
       const choice = localStorage.getItem(key(catalog.installation, row));
-      return { ...row, enabled: choice === approval(row) };
+      const scope = development.get(item.id);
+      return {
+        ...row,
+        enabled: choice === approval(row),
+        ...(scope ? { development: scope } : {}),
+      };
     });
     for (const old of runtime.state.rows)
       if (
@@ -214,14 +224,76 @@ export async function refreshPlugins() {
     publish({ ...runtime.state, error: message(e), busy: false });
   }
 }
-async function installOnClient(prepared: Prepared, expectedRevision?: string) {
+export function developmentScope({ item, snapshot }: Prepared) {
+  const origin = snapshot.origin;
+  if (origin?.kind !== "environment" || snapshot.source === clientEditSource) return;
+  return JSON.stringify([
+    item.id,
+    origin.environmentId,
+    origin.path,
+    origin.entry,
+    item.format,
+    item.connect,
+    !!item.hostModules,
+  ]);
+}
+
+function savedRecord(row: Row): ClientRecord {
+  const snapshot = requireClientCopy(row.id, row.revision);
+  return {
+    id: row.id,
+    revision: row.revision,
+    snapshot,
+    ...(row.development ? { development: row.development } : {}),
+  };
+}
+
+async function setDevelopment(row: Row, enabled: boolean) {
+  const { catalog, busy, rows } = runtime.state;
+  if (!catalog || busy || !rows.includes(row)) throw Error("Refresh plugins and try again.");
+  const before = savedRecord(row);
+  const scope = developmentScope({ item: row, snapshot: before.snapshot });
+  if (!scope) throw Error("Install from an environment before enabling development mode.");
+  const { id, revision, snapshot } = before;
+  await clientStore.save(
+    catalog.installation,
+    { id, revision, snapshot, ...(enabled ? { development: scope } : {}) },
+    before,
+  );
+  await refreshPlugins();
+}
+
+async function installOnClient(
+  prepared: Prepared,
+  expectedRevision?: string,
+  developmentRow?: Row,
+) {
   const { catalog, rows, busy } = runtime.state;
   if (!catalog || busy) throw Error("Wait for the plugin list to refresh.");
   const { item, snapshot } = prepared;
   if (rows.some((row) => row.id === item.id && !row.clientInstalled))
     throw Error("This plugin ID belongs to the checkout. Manage it from there.");
+  const prior = rows.find((entry) => entry.id === item.id && entry.clientInstalled);
   if (expectedRevision !== undefined) requireClientCopy(item.id, expectedRevision);
-  await clientStore.save(catalog.installation, { id: item.id, revision: item.revision, snapshot });
+  const development =
+    prior?.development && prior.development === developmentScope(prepared)
+      ? prior.development
+      : undefined;
+  if (
+    developmentRow &&
+    (!development ||
+      !prior?.enabled ||
+      prior.pending ||
+      prior.error ||
+      prior.development !== developmentRow.development ||
+      localStorage.getItem(key(catalog.installation, prior)) !== approval(prior))
+  )
+    throw Error("Development mode or plugin approval changed. Check for updates again.");
+  await clientStore.save(
+    catalog.installation,
+    { id: item.id, revision: item.revision, snapshot, ...(development ? { development } : {}) },
+    prior ? savedRecord(prior) : undefined,
+  );
   const row = { ...item, clientInstalled: true };
   localStorage.setItem(key(catalog.installation, row), approval(row));
   await refreshPlugins();
@@ -275,6 +347,7 @@ export const pluginManagement = {
   async proposeEdit(id: string, revision: string, path: string, text: string) {
     return prepareLocalEdit(requireClientCopy(id, revision), path, text);
   },
+  setDevelopment,
   install: installOnClient,
   remove: removeFromClient,
   toggle: togglePlugin,

@@ -14,7 +14,7 @@ Use this when an agent built the plugin on another computer. The environment mus
 2. Paste an absolute folder path or choose **Browse folders**. Start with an empty path to browse from the home folder. Select the directory containing `plugin.json` and the `com.christopherlally.t3code-plugins/` folder, or a catalog containing `marketplace.json`.
 3. Choose **Inspect source**. For a catalog, select an entry. Review the files and permissions before installing. JavaScript runs with the privileges of your Desktop frontend, even when the original files live elsewhere.
 
-Desktop keeps the reviewed copy on this client. Disconnecting the source environment does not disable the plugin. Reconnect and choose **Check for updates** beside the plugin’s switch to review changes to the original. Uninstalling leaves those files intact.
+Desktop keeps the reviewed copy on this client. Disconnecting the source environment does not disable the plugin. Reconnect and choose **Check for updates** beside the plugin’s switch to review changes to the original. Uninstalling leaves those files intact. When developing your own plugin, you can opt into [development mode](./plugins-development.md#development-mode) for checks after agent runs, reconnects and window focus.
 
 **Source** offers an external editor when the environment supports it and the selected file and manifest still match. The pencil edits the installed copy. To change the original with an agent, choose **Customize with agent**. Open the draft in a T3 project containing the folder on that environment, or copy the task to an agent there. After rebuilding the plugin, check for updates.
 

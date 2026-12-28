@@ -8,4 +8,4 @@ A JavaScript plugin can run code as soon as it loads. Only install code you trus
 
 ## HTML sandbox
 
-HTML pages run in a sandboxed frame without direct access to the parent document, desktop bridge or host modules. Review the requested API origins. The policy restricts common requests such as fetch, but WebRTC may still connect beyond the listed APIs. Keep credentials and sensitive data out of HTML plugins.
+HTML pages run in a sandboxed frame without direct access to the parent document, desktop bridge or host modules. Review the requested API origins. The policy restricts common requests such as fetch, but WebRTC may still connect beyond the listed APIs. Keep credentials and sensitive data out of HTML plugins. Only enable [development mode](./plugins-development.md#development-mode) for an HTML folder if you trust everyone and every agent that can write to it. They can replace the page without another prompt while the requested access stays the same.

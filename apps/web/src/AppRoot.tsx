@@ -16,6 +16,7 @@ import { appAtomRegistry } from "./rpc/atomRegistry";
 
 import { ElectronBrowserHost } from "./browser/ElectronBrowserHost";
 import { PluginRuntimes } from "./plugins/host";
+import { PluginDevelopment } from "./plugins/PluginDevelopment";
 import { QuitHoldOverlay } from "./components/QuitHoldOverlay";
 import { Alert, AlertTitle } from "./components/ui/alert";
 import { Kbd } from "./components/ui/kbd";
@@ -96,6 +97,7 @@ export function AppRoot({ router }: { readonly router: AppRouter }) {
     <I18nProvider>
       <AppAtomRegistryProvider>
         <PluginRuntimes />
+        <PluginDevelopment router={router} />
         <AppNotifications router={router} />
         <RouterProvider router={router} />
         <ElectronBrowserHost />
