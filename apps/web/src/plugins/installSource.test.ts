@@ -4,7 +4,6 @@ import { preparedToPackage } from "./inspectablePackage";
 import { activateSnapshot } from "./loader";
 import { expect, it, vi, afterEach, onTestFinished } from "vite-plus/test";
 import {
-  bundledChoice,
   checkPluginUpdate,
   pluginCatalogUrl,
   folderSource,
@@ -17,17 +16,11 @@ import {
   pluginSourceDirectory,
 } from "./installSource";
 import { clientStore, type ClientRecord } from "./clientStore";
-import {
-  pluginSnapshot,
-  pluginManagement,
-  getRegisteredPlugins,
-  setDevSourceDiscoveryForTest,
-} from "./registry";
+import { pluginSnapshot, pluginManagement, getRegisteredPlugins } from "./registry";
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  setDevSourceDiscoveryForTest();
 });
 
 function testCatalog() {
@@ -244,9 +237,11 @@ function mockClientStorage() {
 it("binds stored pages to approvals, rejects changes and never overwrites checkout packages", async () => {
   const { records, choices } = mockClientStorage();
   vi.stubGlobal("fetch", async () =>
-    Response.json({ entries: [], installation: "e".repeat(32), removed: ["demo"] }),
+    Response.json({
+      entries: [{ id: "demo", revision: "a".repeat(64), apiVersion: 1, files: [jsEntry] }],
+      installation: "e".repeat(32),
+    }),
   );
-  setDevSourceDiscoveryForTest(async () => []);
   await pluginManagement.refresh();
   const entry = await prepareSnapshot({
     source: "folder",
@@ -266,10 +261,10 @@ it("binds stored pages to approvals, rejects changes and never overwrites checko
   ).rejects.toThrow(/checkout/);
   await pluginManagement.install(entry);
   expect(getRegisteredPlugins()[0]?.htmlSurface?.html).toBe(entry.snapshot.code);
-  await pluginManagement.toggle(pluginSnapshot().rows[0]!);
+  await pluginManagement.toggle(pluginSnapshot().rows[1]!);
   expect(getRegisteredPlugins()).toHaveLength(0);
-  await pluginManagement.toggle(pluginSnapshot().rows[0]!);
-  expect(pluginSnapshot().rows.map((row) => row.id)).toEqual(["sample"]);
+  await pluginManagement.toggle(pluginSnapshot().rows[1]!);
+  expect(pluginSnapshot().rows.map((row) => row.id)).toEqual(["demo", "sample"]);
   const changed = await pluginManagement.proposeEdit(
     "sample",
     entry.item.revision,
@@ -567,80 +562,6 @@ it("matches plugin origins only to corresponding project directories", () => {
     pluginSourceDirectory({ ...github, entry: "../other" }, "/t3code-plugin-catalog"),
   ).toBeUndefined();
   expect(pluginSourceDirectory({ kind: "folder", name: "notes" }, "C:\\work\\notes")).toBe("");
-});
-
-it("offers a host-module package without installing it and checks its reviewed copy for updates", async () => {
-  const files = new Map([
-    [
-      "plugin.json",
-      JSON.stringify(fixtureManifest({ id: "demo", apiVersion: 1, hostModules: true })),
-    ],
-    [jsEntry, "export default function activate(){return {id:'demo'}}" + " ".repeat(1024 * 1024)],
-  ]);
-  const item = {
-    id: "demo",
-    apiVersion: 1,
-    hostModules: true,
-    optional: true,
-    files: [...files.keys()],
-    revision: "b".repeat(64),
-  };
-  const { records } = mockClientStorage();
-  const fetch = vi.fn(async (url: string) => {
-    if (url === "/plugins/registry.json")
-      return Response.json({ entries: [item], installation: "e".repeat(32) });
-    const text = files.get(url.slice(("/plugins/" + item.id + "/" + item.revision + "/").length));
-    if (!text) throw Error("Unexpected package fetch");
-    return new Response(text);
-  });
-  vi.stubGlobal("fetch", fetch);
-  const live = vi.fn(async () => ({ id: "demo" }));
-  const discover = async () => [{ manifest: { id: "demo", apiVersion: 1 }, activate: live }];
-  setDevSourceDiscoveryForTest(discover);
-  await pluginManagement.refresh();
-  expect(pluginSnapshot().rows).toEqual([]);
-  expect(fetch).toHaveBeenCalledTimes(1);
-  const choice = bundledChoice(pluginSnapshot().available![0]!);
-  const prepared = await inspectSource(choice.source);
-  if (Array.isArray(prepared)) throw Error("Expected package");
-  expect(prepared.item.hostModules).toBe(true);
-  expect(records.size).toBe(0);
-  expect(live).not.toHaveBeenCalled();
-  setDevSourceDiscoveryForTest(async () => []);
-  await pluginManagement.refresh();
-  const activate = vi
-    .spyOn(await import("./loader"), "activateSnapshot")
-    .mockResolvedValue({ id: "demo" });
-  await pluginManagement.install(prepared);
-  expect(activate).toHaveBeenCalledWith(
-    expect.objectContaining({ hostModules: true }),
-    files.get(jsEntry),
-    expect.any(AbortSignal),
-  );
-  expect(records.get("demo")?.snapshot.code).toBe(files.get(jsEntry));
-  const check = () =>
-    checkPluginUpdate(prepared.item, prepared.snapshot, new AbortController().signal, [item]);
-  expect((await check()).status).toBe("up-to-date");
-  files.set(jsEntry, files.get(jsEntry) + " // changed");
-  expect((await check()).status).toBe("available");
-  await pluginManagement.remove("demo");
-  expect(pluginSnapshot().rows).toEqual([]);
-  expect(pluginSnapshot().available?.[0]?.id).toBe("demo");
-  expect(records.size).toBe(0);
-
-  setDevSourceDiscoveryForTest(discover);
-  await pluginManagement.refresh();
-  expect(pluginSnapshot().rows).toEqual([]);
-  expect(live).not.toHaveBeenCalled();
-  const other = await prepareSnapshot({
-    ...prepared.snapshot,
-    source: "Local folder",
-    origin: { kind: "folder", name: "demo" },
-  });
-  await pluginManagement.install(other);
-  expect(pluginSnapshot().rows[0]?.development).toBeUndefined();
-  expect(live).not.toHaveBeenCalled();
-  await pluginManagement.remove("demo");
 });
 
 it("reads only the T3 namespace and reports unsupported top-level fields", async () => {

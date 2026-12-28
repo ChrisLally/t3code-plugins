@@ -175,7 +175,7 @@ export function SourcePreview({
   location,
   notice,
   installedCopy,
-  edit,
+  onReview,
   onEditing,
 }: {
   file: InspectableFile;
@@ -184,15 +184,9 @@ export function SourcePreview({
   installedCopy?: boolean;
   location?: SourceLocation | undefined;
   onEditing?: ((value: boolean) => void) | undefined;
-  edit?:
-    | {
-        label: string;
-        save: (previous: string, text: string) => Promise<void>;
-      }
-    | undefined;
+  onReview?: ((text: string) => Promise<void>) | undefined;
 }) {
   const [draft, setDraft] = useState<string>();
-  const [saved, setSaved] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const editing = draft !== undefined;
@@ -220,8 +214,7 @@ export function SourcePreview({
     };
   }, [load]);
   const original =
-    saved ??
-    ("contents" in file ? file.contents : result && "text" in result ? result.text : undefined);
+    "contents" in file ? file.contents : result && "text" in result ? result.text : undefined;
   const contents = draft ?? original;
   const finish = () => {
     setDraft(undefined);
@@ -229,11 +222,10 @@ export function SourcePreview({
     onEditing?.(false);
   };
   const save = async () => {
-    if (!edit || draft === undefined || original === undefined || saving) return;
+    if (!onReview || draft === undefined || original === undefined || saving) return;
     setSaving(true);
     try {
-      await edit.save(original, draft);
-      setSaved(draft);
+      await onReview(draft);
       finish();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -258,7 +250,7 @@ export function SourcePreview({
           markdown && original !== undefined && !editing ? () => setRendered((v) => !v) : undefined
         }
       >
-        {(editing || edit) &&
+        {(editing || onReview) &&
           contents !== undefined &&
           (editing ? (
             <>
@@ -267,10 +259,10 @@ export function SourcePreview({
               </Button>
               <Button
                 size="xs"
-                disabled={!edit || saving || draft === original}
+                disabled={!onReview || saving || draft === original}
                 onClick={() => void save()}
               >
-                {saving ? "Saving…" : (edit?.label ?? "Save")}
+                {saving ? "Preparing review…" : "Review changes"}
               </Button>
             </>
           ) : (

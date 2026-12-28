@@ -10,33 +10,11 @@ import {
   pluginMetadata,
   packageFiles,
   limit,
-  jsLimit,
   imageLimit,
 } from "../src/plugins/package.ts";
 
 const web = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
 const local = NodePath.join(web, ".plugins");
-const workspacePluginsDir = process.env.T3_PLUGIN_DIR;
-
-function discoverBundledPlugins() {
-  if (!workspacePluginsDir) return [];
-  if (!NodePath.isAbsolute(workspacePluginsDir))
-    throw Error("T3_PLUGIN_DIR must be an absolute path.");
-  const result = [];
-  for (const entry of NodeFS.readdirSync(workspacePluginsDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const dir = NodePath.join(workspacePluginsDir, entry.name);
-    const manifestPath = NodePath.join(dir, "plugin.json");
-    const entryPath = NodePath.join(dir, "src/entry.ts");
-    if (!NodeFS.existsSync(manifestPath) || !NodeFS.existsSync(entryPath)) continue;
-    const manifest = pluginMetadata(NodeFS.readFileSync(manifestPath, "utf8"));
-    if (!NodeFS.existsSync(NodePath.join(dir, jsEntry)))
-      throw Error("Build the plugin before starting development: " + dir);
-    result.push({ id: manifest.id, dir });
-  }
-  return result.sort((a, b) => a.id.localeCompare(b.id));
-}
-
 const settings = NodePath.join(local, "installed.json");
 const git = (cwd, ...args) =>
   NodeChildProcess.execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -140,7 +118,7 @@ export async function publish(dir, state, output) {
             item.id +
             ". Review the changes and run plugins install on that directory again.",
         );
-      return item.optional ? { ...entry, optional: true } : entry;
+      return entry;
     }),
   );
   const catalog = parseCatalog({ installation: state.installation, entries });
@@ -161,11 +139,8 @@ export async function publish(dir, state, output) {
     if ((await inspectFiles(target, undefined, true, true)).revision !== entry.revision)
       throw Error("Corrupt plugin output: " + target);
   }
-  const removed =
-    Array.isArray(state.removed) && state.removed.length > 0 ? state.removed : undefined;
   save(NodePath.join(output, "registry.json"), {
     ...catalog,
-    ...(removed ? { removed } : {}),
     root: NodePath.resolve(dir, "../.."),
   });
 }
@@ -230,40 +205,14 @@ function installSource(source, name) {
   };
 }
 
-function validateClientBuild(dir, entry) {
-  if (entry.format !== "html") {
-    const allowed = new Set(packageFiles(entry, true));
-    if (
-      entry.files.some((file) => !allowed.has(file)) ||
-      NodeFS.statSync(NodePath.join(dir, jsEntry)).size > jsLimit
-    )
-      throw Error(
-        entry.id + " must ship a single index.js of at most 2 MiB for client installation.",
-      );
-  }
-}
-
 async function main([command, arg, extra]) {
   NodeFS.mkdirSync(local, { recursive: true });
   const replaceHost = command === "refresh" && arg === "--host";
-  const bundled = replaceHost ? [] : discoverBundledPlugins();
-  const bundledById = new Map(bundled.map((plugin) => [plugin.id, plugin]));
   const state = NodeFS.existsSync(settings)
     ? JSON.parse(NodeFS.readFileSync(settings, "utf8"))
     : { installation: NodeCrypto.randomBytes(16).toString("hex"), items: [] };
-  // Browse entries belong to the selected development directory, never the next release.
-  state.items = state.items.filter((item) => !item.optional);
-  const removedSet = new Set(Array.isArray(state.removed) ? state.removed : []);
-  const syncRemoved = () => {
-    if (removedSet.size > 0) state.removed = [...removedSet].sort();
-    else delete state.removed;
-  };
   const put = async (dir, origin = {}) => {
     const entry = await inspect(dir, origin.source);
-    if (origin.optional) validateClientBuild(dir, entry);
-    const bundledEntry = bundledById.get(entry.id);
-    if (bundledEntry && NodePath.resolve(dir) !== bundledEntry.dir)
-      throw Error(`The ${entry.id} ID is reserved for the bundled plugin.`);
     if (origin.expected && origin.expected !== entry.id) throw Error("Update changed plugin ID");
     const existing = state.items.find((item) => item.id === entry.id);
     if (existing && NodePath.resolve(web, existing.path) !== NodePath.resolve(dir))
@@ -281,22 +230,11 @@ async function main([command, arg, extra]) {
     return entry;
   };
   if (command === "remove") {
-    if (!arg || (!bundledById.has(arg) && !state.items.some((item) => item.id === arg)))
-      throw Error("Unknown plugin");
+    if (!arg || !state.items.some((item) => item.id === arg)) throw Error("Unknown plugin");
     state.items = state.items.filter((item) => item.id !== arg);
-    if (bundledById.has(arg)) {
-      removedSet.add(arg);
-      syncRemoved();
-    }
-  } else if (command === "restore") {
-    const plugin = arg ? bundledById.get(arg) : undefined;
-    if (!plugin) throw Error("Unknown bundled plugin");
-    removedSet.delete(plugin.id);
-    syncRemoved();
   } else if (command === "install") {
     const { dir, origin } = installSource(arg, extra);
-    const entry = await put(dir, origin);
-    if (removedSet.delete(entry.id)) syncRemoved();
+    await put(dir, origin);
   } else if (command === "check" || command === "update") {
     const item = state.items.find((item) => item.id === arg);
     if (!item?.checkout) throw Error("Use the source project's Git workflow for this plugin.");
@@ -328,11 +266,8 @@ async function main([command, arg, extra]) {
     });
   } else if (command !== "refresh")
     throw Error(
-      "Expected install <directory or GitHub URL> [catalog entry], check, update, remove, restore <id> or refresh.",
+      "Expected install <directory or GitHub URL> [catalog entry], check, update, remove <id> or refresh.",
     );
-  for (const plugin of bundled) {
-    if (!removedSet.has(plugin.id)) await put(plugin.dir, { optional: true });
-  }
   const staging = NodePath.join(local, "host");
   const live = NodePath.join(web, "dist");
   const dist = NodePath.join(replaceHost ? staging : live, "plugins");
@@ -356,7 +291,7 @@ async function main([command, arg, extra]) {
     }
     if (previous) NodeFS.rmSync(backup, { recursive: true });
   }
-  save(settings, { ...state, items: state.items.filter((item) => !item.optional) });
+  save(settings, { installation: state.installation, items: state.items });
   console.log(state.items.map((item) => item.id + " " + item.revision.slice(0, 12)).join("\n"));
 }
 if (import.meta.main) await main(process.argv.slice(2));

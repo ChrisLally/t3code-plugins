@@ -22,7 +22,22 @@ import {
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
-import { Dialog } from "~/components/ui/dialog";
+import { PluginSources } from "./PluginSources";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogPopup,
+  DialogHeader,
+  DialogTitle,
+  DialogPanel,
+} from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -35,7 +50,6 @@ import { preparedToPackage } from "./inspectablePackage";
 import {
   readCatalogLogo,
   type CatalogLogo,
-  bundledChoice,
   folderSource,
   githubSource,
   type Choice,
@@ -55,13 +69,12 @@ const sourceTabs: Record<
 > = {
   Browse: {
     icon: StoreIcon,
-    description:
-      "Browse saved sources and development plugins. Manage sources in Settings → Plugins.",
+    description: "Browse plugins from your saved catalogs.",
   },
   GitHub: {
     icon: GitBranchIcon,
     description:
-      "Install from a public GitHub repository, subfolder, or marketplace. Requests are pinned to the reviewed commit.",
+      "Install from a public GitHub repository, subfolder, or catalog. Requests are pinned to the reviewed commit.",
   },
   Environment: {
     icon: ServerIcon,
@@ -71,7 +84,7 @@ const sourceTabs: Record<
   "Local folder": {
     icon: FolderOpenIcon,
     description:
-      "Inspect and install a plugin or marketplace directory from this device. Original files stay where they are.",
+      "Inspect and install a plugin or catalog directory from this device. Original files stay where they are.",
   },
 };
 
@@ -218,7 +231,7 @@ function libraryList(installation?: string) {
 }
 
 export function InstallPluginDialog({ onClose }: { readonly onClose: () => void }) {
-  const { catalog, rows, busy, available } = usePluginState();
+  const { catalog, rows, busy } = usePluginState();
   const [tab, setTab] = useState<SourceTab>("Browse");
   const [url, setUrl] = useState("");
   const [libraries, setLibraries] = useState(() => libraryList(catalog?.installation));
@@ -238,10 +251,11 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stop active inspection when the installer closes
   useEffect(() => () => controller.current?.abort(), []);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel in-flight catalog reads when the installer closes or the source list changes
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel in-flight catalog reads when the installer closes or the catalog list changes
   useEffect(() => {
     const request = new AbortController();
     for (const library of libraries.items) {
+      if (library.hidden) continue;
       const id = libraryId(library);
       void loadLibrary(library, request.signal)
         .catch((cause: unknown) => ({ entries: [], errors: [String(cause)] }))
@@ -252,26 +266,21 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
     }
     return () => request.abort();
   }, [libraries]);
-  function refreshSources() {
-    setLibraries(libraryList(catalog?.installation));
-    setGroups([]);
-    setFilter("");
-    setScope("");
-    setError("");
-  }
-  const saved = libraries.items.map(
-    (item) =>
-      groups.find((group) => group.id === libraryId(item)) ?? {
-        id: libraryId(item),
-        name: item.name,
-        entries: undefined,
-        errors: [],
-      },
-  );
-  const local = (available ?? []).map(bundledChoice);
-  const sources = local.length
-    ? [{ id: "dev", name: "Development", entries: local, errors: [] }, ...saved]
-    : saved;
+  const sources = libraries.items
+    .filter((item) => !item.hidden)
+    .map(
+      (item) =>
+        groups.find((group) => group.id === libraryId(item)) ?? {
+          id: libraryId(item),
+          name: item.name,
+          entries: undefined,
+          errors: [],
+        },
+    );
+  const options = [
+    { value: "", label: "All catalogs" },
+    ...sources.map(({ id, name }) => ({ value: id, label: name })),
+  ];
   const visible = sources.filter((group) => !scope || scope === group.id);
   const entries = visible.flatMap((group) =>
     (group.entries ?? []).map((entry) => ({ ...entry, library: group.name })),
@@ -351,12 +360,8 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
 
   const item = review?.item;
   const existing = item ? rows.find((row) => row.id === item.id) : undefined;
-  const reserved =
-    !!item && (catalog?.removed?.includes(item.id) || (existing && !existing.clientInstalled));
+  const reserved = !!item && existing && !existing.clientInstalled;
 
-  const development =
-    review?.snapshot.origin?.kind === "bundled" &&
-    available?.some((entry) => entry.id === item?.id && entry.development);
   const reviewName = item ? pluginDisplayName(item) : undefined;
 
   return (
@@ -377,7 +382,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
             description="Review a plugin from the catalog, GitHub, a connected environment or this device."
           >
             <nav
-              aria-label="Plugin sources"
+              aria-label="Installation methods"
               className="flex flex-wrap gap-1 px-3 md:flex-col md:flex-nowrap"
             >
               {(Object.keys(sourceTabs) as SourceTab[]).map((key) => {
@@ -540,12 +545,6 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                             ? "Scripts run inside a nested sandboxed frame. WebRTC may allow network connections beyond the listed API origins. Only install from an author you trust."
                             : "JavaScript plugins run with full frontend privileges and can read conversations, access connected environments, and run commands."}
                         </p>
-                        {development && (
-                          <p className="text-xs leading-relaxed">
-                            Development mode runs live code from this checkout, including future
-                            edits. The reviewed package is saved for use outside development mode.
-                          </p>
-                        )}
                         <label className="flex cursor-pointer items-start gap-2.5 text-xs">
                           <Checkbox
                             checked={trusted}
@@ -625,25 +624,53 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                 {tab === "Browse" ? (
                   <>
                     <div className="mb-4 flex items-center gap-2">
-                      <select
-                        aria-label="Filter by source"
+                      <Select
+                        items={options}
                         value={scope}
-                        className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2"
-                        onChange={(e) => {
-                          setScope(e.target.value);
+                        onValueChange={(value) => {
+                          setScope(value ?? "");
                           setFilter("");
                         }}
                       >
-                        <option value="">All sources</option>
-                        {sources.map((group) => (
-                          <option key={group.id} value={group.id}>
-                            {group.name}
-                          </option>
-                        ))}
-                      </select>
-                      <Button size="sm" variant="outline" onClick={refreshSources}>
-                        Refresh sources
-                      </Button>
+                        <SelectTrigger aria-label="Filter by catalog" className="min-w-0 flex-1">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectPopup>
+                          {options.map(({ value, label }) => (
+                            <SelectItem key={value} value={value}>
+                              {label}
+                            </SelectItem>
+                          ))}
+                        </SelectPopup>
+                      </Select>
+                      <Dialog>
+                        <DialogTrigger render={<Button variant="outline" disabled={!catalog} />}>
+                          Manage
+                        </DialogTrigger>
+                        <DialogPopup className="max-w-3xl">
+                          <DialogHeader>
+                            <DialogTitle>Manage catalogs</DialogTitle>
+                          </DialogHeader>
+                          <DialogPanel>
+                            {catalog && (
+                              <PluginSources
+                                installation={catalog.installation}
+                                libraries={libraries.items}
+                                readError={libraries.error}
+                                onChange={(items) => {
+                                  setLibraries({ items, error: "" });
+                                  setGroups([]);
+                                  if (
+                                    scope &&
+                                    !items.some((item) => !item.hidden && libraryId(item) === scope)
+                                  )
+                                    setScope("");
+                                }}
+                              />
+                            )}
+                          </DialogPanel>
+                        </DialogPopup>
+                      </Dialog>
                     </div>
                     {libraries.error && <p role="alert">{libraries.error}</p>}
                     {visible.map((group) => (
@@ -672,7 +699,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                         empty={
                           sources.length
                             ? "No plugins available."
-                            : "Add a source in Settings → Plugins to browse plugins."
+                            : "Choose Manage to add or show a catalog."
                         }
                         onSelect={(entry) => void openSource(() => entry.source)}
                       />
@@ -694,7 +721,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                     }}
                   >
                     <label className="block space-y-2">
-                      <span className="font-medium">Repository, folder, or marketplace URL</span>
+                      <span className="font-medium">Repository, folder, or catalog URL</span>
                       <Input
                         autoFocus
                         value={url}
@@ -711,7 +738,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                       review.
                     </p>
                     <Button type="submit" size="sm" disabled={disabled || !url.trim()}>
-                      Inspect source
+                      Inspect URL
                     </Button>
                   </form>
                 ) : (
@@ -720,7 +747,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                       <div className="flex flex-col items-start gap-3">
                         <FolderOpenIcon className="size-6 text-muted-foreground" aria-hidden />
                         <div className="space-y-1">
-                          <p className="font-medium">Choose a plugin or marketplace folder</p>
+                          <p className="font-medium">Choose a plugin or catalog folder</p>
                           <p className="text-xs text-muted-foreground">
                             Select the plugin root containing <code>plugin.json</code> and the UI
                             subfolder, or a catalog folder with <code>marketplace.json</code>.

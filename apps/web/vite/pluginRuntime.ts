@@ -1,7 +1,6 @@
-// oxlint-disable effecttsgo/node-builtin-import -- Resolve source aliases relative to the Vite config.
+// oxlint-disable effecttsgo/node-builtin-import -- Resolve virtual modules relative to the Vite config.
 import * as NodePath from "node:path";
-import { searchForWorkspaceRoot } from "vite-plus";
-import type { Plugin } from "vite-plus";
+import { searchForWorkspaceRoot, type Plugin } from "vite-plus";
 
 // Keep this list independent of installed plugins. Only the listed ~/components/ui/
 // exports are supported UI imports. Other dependencies follow the current T3 build.
@@ -336,51 +335,36 @@ export const pluginHostImports = new Map<string, string[]>([
   ["~/threadRoutes", ["buildThreadRouteParams"]],
 ]);
 
+export function pluginTestConfig(directory: string | undefined) {
+  if (!directory) return {};
+  const web = NodePath.resolve(import.meta.dirname, "..");
+  const packages = Array.from(pluginHostImports.keys())
+    .filter((id) => !id.startsWith("~/"))
+    .map((id) =>
+      id
+        .split("/")
+        .slice(0, id.startsWith("@") ? 2 : 1)
+        .join("/"),
+    );
+  return {
+    resolve: {
+      alias: [{ find: "~", replacement: NodePath.join(web, "src") }],
+      dedupe: [...new Set(["@effect/vitest", ...packages])],
+    },
+    server: { fs: { allow: [searchForWorkspaceRoot(web), directory] } },
+  };
+}
+
 export function pluginRuntime(): Plugin {
   const lazy = ["~/components/settings/ProjectIconPickerDialog"];
   const bridge = "virtual:plugin-host";
   const virtualId = NodePath.resolve(import.meta.dirname, "..", "src/plugins/virtualHost.ts");
-  return {
+  const host = {
     name: "plugin-runtime",
-    config(_, { command }) {
-      const web = NodePath.resolve(import.meta.dirname, "..");
-      const dir = command === "serve" ? process.env.T3_PLUGIN_DIR : undefined;
-      return {
-        resolve: {
-          alias: {
-            "@dev-plugins": dir ?? NodePath.join(web, ".plugins/no-sources"),
-            ...(dir ? { "~": NodePath.join(web, "src") } : {}),
-          },
-          ...(dir
-            ? {
-                dedupe: [
-                  ...new Set([
-                    "@effect/vitest",
-                    ...Array.from(pluginHostImports.keys())
-                      .filter((key) => !key.startsWith("~/"))
-                      .map((key) =>
-                        key
-                          .split("/")
-                          .slice(0, key.startsWith("@") ? 2 : 1)
-                          .join("/"),
-                      ),
-                  ]),
-                ],
-              }
-            : {}),
-        },
-        ...(dir
-          ? {
-              define: { "import.meta.env.T3_PLUGIN_DIR": JSON.stringify(dir) },
-              server: { fs: { allow: [searchForWorkspaceRoot(web), dir] } },
-            }
-          : {}),
-      };
-    },
-    resolveId(id) {
+    resolveId(id: string) {
       if (id === bridge) return virtualId;
     },
-    load(id) {
+    load(id: string) {
       if (id === virtualId) {
         const lines = [
           'import * as React from "react";',
@@ -395,6 +379,14 @@ export function pluginRuntime(): Plugin {
         for (const key of lazy) fields.push(`"${key}":()=>import("${key}")`);
         return lines.join("\n") + "\nexport default {" + fields.join(",") + "};";
       }
+    },
+  };
+  return {
+    ...host,
+    config() {
+      // The dependency scanner runs its own Rolldown pipeline. Without this loader
+      // it tries to read virtualHost.ts from disk and aborts the entire scan.
+      return { optimizeDeps: { rolldownOptions: { plugins: [host] } } };
     },
   };
 }

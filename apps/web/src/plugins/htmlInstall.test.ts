@@ -1,12 +1,6 @@
 import { fixtureManifest } from "../../scripts/pluginFixtures";
 import { expect, it, vi } from "vite-plus/test";
-import {
-  pluginSnapshot,
-  refreshPlugins,
-  getRegisteredPlugins,
-  setDevSourceDiscoveryForTest,
-  togglePlugin,
-} from "./registry";
+import { pluginSnapshot, refreshPlugins, getRegisteredPlugins, togglePlugin } from "./registry";
 import { load } from "./loader";
 import { parseCatalog } from "./catalog";
 
@@ -48,7 +42,6 @@ it("requires approval of verified HTML bytes and origins, then unregisters edite
     setItem: (k: string, v: string) => values.set(k, v),
     removeItem: (k: string) => values.delete(k),
   });
-  setDevSourceDiscoveryForTest(async () => []);
   try {
     await refreshPlugins();
     expect(read).toHaveBeenCalledTimes(1);
@@ -77,7 +70,6 @@ it("requires approval of verified HTML bytes and origins, then unregisters edite
     expect(getRegisteredPlugins()).toEqual([]);
     expect(values.size).toBe(0);
   } finally {
-    setDevSourceDiscoveryForTest();
     vi.unstubAllGlobals();
   }
 });

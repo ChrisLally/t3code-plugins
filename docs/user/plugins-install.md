@@ -1,6 +1,6 @@
 # Install and manage plugins
 
-Open **Settings → Plugins → Install plugin**. Use **Browse** to load the [plugin catalog](https://github.com/ChrisLally/t3code-plugin-catalog) from GitHub and see local development plugins, **GitHub** to inspect a public repository, folder or marketplace URL, or **Local folder** to pick a directory on this device.
+Open **Settings → Plugins → Install plugin**. Use **Browse** to load the [plugin catalog](https://github.com/ChrisLally/t3code-plugin-catalog) from GitHub and browse saved catalogs, **Environment** to inspect a folder on a connected environment, **GitHub** to inspect a public repository, folder or catalog URL, or **Local folder** to pick a directory on this device.
 
 Review the description, source, revision and requested access. If you trust the package, choose **Install plugin**. GitHub installs use the displayed commit. You can install from a folder on this device even if the server runs elsewhere.
 
@@ -24,7 +24,7 @@ Use the switch beside the plugin. Enabling, disabling and uninstalling take effe
 
 ## Inspect or edit
 
-The same Overview appears during installation, review and after installation. Expand **Installation details** at the bottom of an installed plugin’s Overview to check its source and revision. Use **Source** to search files by path and preview them without running the plugin. Use the pencil to edit an installed copy, then review and approve the changes. This leaves the original GitHub repository or folder untouched. The editor button opens the original file when a connected T3 environment can verify the source, manifest and selected text file. In development, Source automatically finds the connected environment serving the checkout. Edit files inline or open them in your preferred editor without adding a T3 project.
+The same Overview appears during installation, review and after installation. Expand **Installation details** at the bottom of an installed plugin’s Overview to check its source and revision. Use **Source** to search files by path and preview them without running the plugin. Use the pencil to edit an installed copy, then review and approve the changes. This leaves the original GitHub repository or folder untouched. The editor button opens the original file when a connected T3 environment can verify the source, manifest and selected text file.
 
 ## Update or remove
 

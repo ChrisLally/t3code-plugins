@@ -1,5 +1,5 @@
 import { devPlugins } from "./vite/devPlugins";
-import { pluginRuntime } from "./vite/pluginRuntime";
+import { pluginRuntime, pluginTestConfig } from "./vite/pluginRuntime";
 import * as NodeZlib from "node:zlib";
 
 import react from "@vitejs/plugin-react";
@@ -90,16 +90,23 @@ const buildSourcemap: boolean | "hidden" =
       ? "hidden"
       : true;
 
+const pluginTestDir = process.env.T3_PLUGIN_TEST_DIR;
+const pluginTests = pluginTestConfig(pluginTestDir);
 const unitTestProject = {
   extends: true,
-  resolve: { alias: [{ find: /^gt-react$/, replacement: "gt-react/testing" }] },
+  ...pluginTests,
+  resolve: {
+    ...pluginTests.resolve,
+    alias: [
+      { find: /^gt-react$/, replacement: "gt-react/testing" },
+      ...(pluginTests.resolve?.alias ?? []),
+    ],
+  },
   test: {
     name: "unit",
     include: [
       "src/**/*.test.{ts,tsx}",
-      ...(process.env.T3_PLUGIN_DIR
-        ? [process.env.T3_PLUGIN_DIR + "/*/src/**/*.test.{ts,tsx}"]
-        : []),
+      ...(pluginTestDir ? [pluginTestDir + "/*/src/**/*.test.{ts,tsx}"] : []),
     ],
     exclude: ["**/*.browser.test.{ts,tsx}"],
     hookTimeout: 15_000,

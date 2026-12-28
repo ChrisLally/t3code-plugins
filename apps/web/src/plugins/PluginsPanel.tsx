@@ -1,4 +1,3 @@
-import { PluginSources } from "./PluginSources";
 import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -51,7 +50,7 @@ import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "~/components/ui/tooltip";
 import { DialogSidebar, DialogNavItem } from "./DialogSidebar";
 import { ToolDetailPopup } from "./ToolDetailDialog";
-import { checkoutProject, useSourceCheckout, verifyCheckout } from "./checkout";
+import { checkoutProject } from "./checkout";
 import { PluginAppearanceRows } from "./PluginAppearanceRows";
 import {
   PluginOverview,
@@ -92,7 +91,6 @@ function status(row: PluginRow) {
 function formatOrigin(snapshot: Snapshot | undefined) {
   const origin = snapshot?.origin;
   if (!origin) return null;
-  if (origin.kind === "bundled") return "Included with this frontend";
   if (origin.kind === "environment") return origin.label + " · " + environmentDirectory(origin);
   if (origin.kind === "github")
     return origin.entry ? `${origin.url} (${origin.entry})` : origin.url;
@@ -105,9 +103,7 @@ function useInspectablePackage(row: PluginRow | undefined) {
     pkg: InspectablePackage | null;
     error?: string;
   }>();
-  const key = row
-    ? `${row.id}:${row.revision}:${row.development ? "development" : row.clientInstalled ? "client" : "checkout"}`
-    : "";
+  const key = row ? `${row.id}:${row.revision}:${row.clientInstalled ? "client" : "checkout"}` : "";
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads read-only plugin source files when a plugin dialog opens
   useEffect(() => {
@@ -138,7 +134,7 @@ function useInspectablePackage(row: PluginRow | undefined) {
 }
 
 export function PluginsPanel() {
-  const { rows, busy, catalog, error, rejected, available } = usePluginState();
+  const { rows, busy, catalog, error, rejected } = usePluginState();
   const [removal, setRemoval] = useState<{ id: string; name: string } | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const selected =
@@ -188,7 +184,6 @@ export function PluginsPanel() {
   );
   const open = useNewThreadHandler();
   const inspectable = useInspectablePackage(selected);
-  const checkoutDir = inspectable.pkg?.checkoutDir;
   const clientSnapshot = selected?.clientInstalled
     ? pluginManagement.installedCopy(selected.id)
     : undefined;
@@ -256,7 +251,7 @@ export function PluginsPanel() {
     setCheckingUpdate(true);
     setFailure("");
     try {
-      const check = await checkPluginUpdate(selected, clientSnapshot, controller.signal, available);
+      const check = await checkPluginUpdate(selected, clientSnapshot, controller.signal);
       if (controller.signal.aborted) return;
       if (check.status === "up-to-date") {
         toastManager.add({ type: "success", title: `${displayName(selected)} is up to date` });
@@ -312,10 +307,6 @@ export function PluginsPanel() {
   const activeDetailTab: DetailTab =
     detailTab === "Source" && !hasSourceFiles ? "Overview" : detailTab;
   const managing = selected && !confirming && !task && !pendingUpdate;
-  const checkout = useSourceCheckout(
-    managing && activeDetailTab === "Source" && checkoutDir ? catalog : undefined,
-  );
-  const sourceEnvironment = checkout?.environmentId;
   const origin = clientSnapshot?.origin;
   const remote = origin?.kind === "environment" ? origin : null;
   const remoteConnected = useEnvironmentConnectedWithConfig(remote?.environmentId ?? null);
@@ -328,7 +319,7 @@ export function PluginsPanel() {
           workspaceRelativeFilePath(environmentDirectory(remote), p.workspaceRoot) !== null,
       )
       .sort((a, b) => b.workspaceRoot.length - a.workspaceRoot.length)[0];
-  const canCheckForUpdates = !!remote || origin?.kind === "bundled" || origin?.kind === "github";
+  const canCheckForUpdates = !!remote || origin?.kind === "github";
   const connectChanged =
     pendingUpdate && selected
       ? JSON.stringify(selected.connect ?? []) !== JSON.stringify(pendingUpdate.item.connect ?? [])
@@ -405,11 +396,6 @@ export function PluginsPanel() {
                         {row.version}
                       </span>
                     )}
-                    {row.development && (
-                      <Badge size="sm" variant="outline">
-                        Development
-                      </Badge>
-                    )}
                     {row.format === "html" && (
                       <Badge size="sm" variant="outline">
                         HTML
@@ -446,7 +432,6 @@ export function PluginsPanel() {
           <SettingsRow title={busy ? "Loading plugins…" : "No plugins installed"} />
         )}
       </SettingsSection>
-      {catalog && <PluginSources key={catalog.installation} installation={catalog.installation} />}
       {rows.some((r) => r.pending) && (
         <Button className="self-start" onClick={() => window.location.reload()}>
           Reload frontend
@@ -558,11 +543,6 @@ export function PluginsPanel() {
                     )}
                   </WorkspaceBreadcrumb>
                 </div>
-                {selected?.development && (
-                  <Badge size="sm" variant="outline">
-                    Development
-                  </Badge>
-                )}
                 {managing && (
                   <div className="flex shrink-0 items-center gap-2">{renderSwitch(selected)}</div>
                 )}
@@ -821,11 +801,7 @@ export function PluginsPanel() {
                         <dt>ID</dt>
                         <dd className="break-all font-mono">{selected.id}</dd>
                         <dt>Source</dt>
-                        <dd className="break-all">
-                          {selected.development
-                            ? "Local development source"
-                            : (selected.source ?? "Local build")}
-                        </dd>
+                        <dd className="break-all">{selected.source ?? "Local build"}</dd>
                         {selected.format === "html" && (
                           <>
                             <dt>API origins</dt>
@@ -867,55 +843,30 @@ export function PluginsPanel() {
                     </div>
                   </PluginReviewLayout>
                 ) : activeDetailTab === "Source" && inspectable.pkg ? (
-                  <>
-                    {checkout?.error && (
-                      <p role="status" className="mb-2 text-xs text-muted-foreground">
-                        {checkout.error}
-                      </p>
-                    )}
-                    <PluginSourceFiles
-                      snapshot={selected.development ? undefined : clientSnapshot}
-                      root={selected.id}
-                      files={inspectable.pkg.files}
-                      editing={editingSource}
-                      onEditing={setEditingSource}
-                      checkout={
-                        checkoutDir && sourceEnvironment && catalog
-                          ? {
-                              cwd: checkoutDir,
-                              environmentId: sourceEnvironment,
-                              save: async (path, previous, text) => {
-                                const verified = await verifyCheckout(catalog, sourceEnvironment);
-                                await verified.saveSource(path, previous, text, checkoutDir);
-                              },
-                            }
-                          : undefined
-                      }
-                      onReview={
-                        clientSnapshot && !selected.development && !selected.pending
-                          ? async (path, text) => {
-                              startUpdateReview(
-                                await pluginManagement.proposeEdit(
-                                  selected.id,
-                                  selected.revision,
-                                  path,
-                                  text,
-                                ),
-                              );
-                            }
-                          : undefined
-                      }
-                    />
-                  </>
+                  <PluginSourceFiles
+                    snapshot={clientSnapshot}
+                    root={selected.id}
+                    files={inspectable.pkg.files}
+                    editing={editingSource}
+                    onEditing={setEditingSource}
+                    onReview={
+                      clientSnapshot && !selected.pending
+                        ? async (path, text) => {
+                            startUpdateReview(
+                              await pluginManagement.proposeEdit(
+                                selected.id,
+                                selected.revision,
+                                path,
+                                text,
+                              ),
+                            );
+                          }
+                        : undefined
+                    }
+                  />
                 ) : activeDetailTab === "Overview" ? (
                   <div className="mx-auto w-full max-w-3xl space-y-6">
                     <PluginOverview item={selected} pkg={inspectable.pkg} />
-                    {selected.development && (
-                      <p className="text-sm text-muted-foreground">
-                        Development mode uses the local checkout with hot reload. Source edits
-                        change the checkout and leave your installed copy intact.
-                      </p>
-                    )}
                     {inspectable.loading && (
                       <p role="status" className="text-sm text-muted-foreground">
                         Loading plugin details…
@@ -988,11 +939,7 @@ export function PluginsPanel() {
                           <dt>Format</dt>
                           <dd>{selected.format === "html" ? "HTML surface" : "JavaScript"}</dd>
                           <dt>Source</dt>
-                          <dd className="break-all">
-                            {selected.development
-                              ? "Local development source"
-                              : (selected.source ?? "Local build")}
-                          </dd>
+                          <dd className="break-all">{selected.source ?? "Local build"}</dd>
                           {formatOrigin(clientSnapshot) && (
                             <>
                               <dt>Update source</dt>

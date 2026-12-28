@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { PlusIcon } from "lucide-react";
+import { Switch } from "~/components/ui/switch";
+import {
+  Table,
+  TableBody,
+  TableRow,
+  TableCell,
+  TableHeader,
+  TableHead,
+} from "~/components/ui/table";
+import { PlusIcon, Trash2Icon } from "lucide-react";
 import { SettingsRow, SettingsSection } from "~/components/settings/settingsLayout";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -10,116 +19,145 @@ import {
   changeLibraries,
   libraryId,
   loadLibrary,
-  readLibraries,
+  defaultLibrary,
   resetLibraries,
   type Library,
+  type LibraryAction,
 } from "./savedSources";
 
-function SourceRow({ library, remove }: { library: Library; remove: () => void }) {
+function SourceRow({
+  library,
+  change,
+}: {
+  library: Library;
+  change: (action: LibraryAction) => void;
+}) {
   const [confirm, setConfirm] = useState(false);
   const remote = library.origin.kind === "environment" ? library.origin : null;
   const connected = useEnvironmentConnected(remote?.environmentId ?? null);
+  const builtIn = libraryId(library) === libraryId(defaultLibrary);
   return (
-    <SettingsRow
-      title={library.name}
-      description={
-        confirm
-          ? "Remove this source from Browse? Installed plugins and their update paths will stay on this device."
-          : address(library)
-      }
-      status={remote && !connected ? "Offline" : undefined}
-      control={
-        <div className="flex gap-2">
-          {confirm && (
+    <TableRow>
+      <TableCell className="whitespace-normal wrap-anywhere">
+        <div className="font-medium">{library.name}</div>
+        {remote && !connected && <span className="text-muted-foreground">Offline</span>}
+        <div className="text-muted-foreground sm:hidden">{address(library)}</div>
+      </TableCell>
+      {confirm ? (
+        <TableCell colSpan={3} className="whitespace-normal">
+          Remove this catalog? Installed plugins and their update paths will stay on this device.
+          <div className="mt-2 flex flex-wrap gap-2">
             <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
               Cancel
             </Button>
-          )}
-          <Button
-            size="sm"
-            variant={confirm ? "destructive-outline" : "outline"}
-            onClick={() => (confirm ? remove() : setConfirm(true))}
-          >
-            {confirm ? "Remove source" : "Remove…"}
-          </Button>
-        </div>
-      }
-    />
+            <Button size="sm" variant="destructive-outline" onClick={() => change("remove")}>
+              Remove catalog
+            </Button>
+          </div>
+        </TableCell>
+      ) : (
+        <>
+          <TableCell className="hidden whitespace-normal wrap-anywhere sm:table-cell">
+            <span className="text-muted-foreground">{address(library)}</span>
+          </TableCell>
+          <TableCell className="text-center">
+            <Switch
+              size="sm"
+              aria-label={`Show ${library.name} in Browse`}
+              checked={!library.hidden}
+              onCheckedChange={(shown) => change(shown ? "show" : "hide")}
+            />
+          </TableCell>
+          <TableCell>
+            {!builtIn && (
+              <Button
+                size="icon-sm"
+                variant="ghost-destructive"
+                aria-label={`Remove ${library.name}`}
+                onClick={() => setConfirm(true)}
+              >
+                <Trash2Icon />
+              </Button>
+            )}
+          </TableCell>
+        </>
+      )}
+    </TableRow>
   );
 }
 
-export function PluginSources({ installation }: { installation: string }) {
-  const [state, setState] = useState(() => {
-    try {
-      return { libraries: readLibraries(installation), error: "", invalid: false };
-    } catch (error) {
-      return { libraries: [] as Library[], error: String(error), invalid: true };
-    }
-  });
+export function PluginSources({
+  installation,
+  libraries,
+  readError,
+  onChange,
+}: {
+  installation: string;
+  libraries: Library[];
+  readError: string;
+  onChange: (items: Library[]) => void;
+}) {
+  const [error, setError] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
   const [mode, setMode] = useState<"GitHub" | "Environment" | null>(null);
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel the pending source check on leaving Settings
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel the pending catalog check when the dialog closes
   useEffect(() => () => request.current?.abort(), []);
   function reset() {
     request.current?.abort();
+    setError("");
     setMode(null);
     setName("");
     setUrl("");
     setBusy(false);
   }
-  async function save(library: Library, remove = false) {
+  async function save(library: Library, action: LibraryAction = "add") {
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     try {
-      if (!remove) {
-        if (!library.name) throw Error("Enter a source name.");
+      if (action === "add") {
+        if (!library.name) throw Error("Enter a catalog name.");
         await loadLibrary(library, controller.signal);
         controller.signal.throwIfAborted();
       }
-      setState({
-        libraries: changeLibraries(installation, library, remove),
-        error: "",
-        invalid: false,
-      });
+      onChange(changeLibraries(installation, library, action));
       reset();
     } catch (error) {
       if (!controller.signal.aborted) {
-        setState({ ...state, error: String(error) });
+        setError(String(error));
         setBusy(false);
       }
     }
   }
   return (
     <SettingsSection
-      id="plugin-sources"
-      title="Plugin sources"
+      title={mode ? "Add catalog" : "Catalogs"}
       headerAction={
-        state.invalid ? null : mode ? (
+        readError ? null : mode ? (
           <Button size="sm" variant="outline" onClick={reset}>
             Cancel
           </Button>
         ) : (
           <Button size="sm" variant="outline" onClick={() => setMode("Environment")}>
             <PlusIcon />
-            Add source
+            Add catalog
           </Button>
         )
       }
     >
-      {state.error && (
+      {(error || readError) && (
         <p role="alert" className="p-4 text-sm text-destructive">
-          {state.error}
+          {error || readError}
         </p>
       )}
-      {state.invalid && (
+      {readError && (
         <SettingsRow
-          title="Could not read plugin sources"
-          description="Reset removes all saved sources and restores the community catalog. Installed plugins and their update paths stay intact."
+          title="Could not read plugin catalogs"
+          description="Reset removes all saved catalogs and restores the community catalog. Installed plugins and their update paths stay intact."
           control={
             <div className="flex gap-2">
               {confirmReset && (
@@ -136,18 +174,15 @@ export function PluginSources({ installation }: { installation: string }) {
                     return;
                   }
                   try {
-                    setState({
-                      libraries: resetLibraries(installation),
-                      error: "",
-                      invalid: false,
-                    });
+                    onChange(resetLibraries(installation));
+                    setError("");
                     setConfirmReset(false);
                   } catch (error) {
-                    setState({ ...state, error: String(error) });
+                    setError(String(error));
                   }
                 }}
               >
-                {confirmReset ? "Confirm reset" : "Reset sources…"}
+                {confirmReset ? "Confirm reset" : "Reset catalogs…"}
               </Button>
             </div>
           }
@@ -170,7 +205,7 @@ export function PluginSources({ installation }: { installation: string }) {
             ))}
           </div>
           <label className="grid max-w-xl gap-2">
-            Source name
+            Catalog name
             <Input
               disabled={busy}
               value={name}
@@ -184,7 +219,7 @@ export function PluginSources({ installation }: { installation: string }) {
                 Select a folder containing plugin folders or a marketplace.json file.
               </p>
               <EnvironmentFolder
-                action={busy ? "Checking…" : "Add source"}
+                action={busy ? "Checking…" : "Add catalog"}
                 disabled={busy}
                 inspect={(origin) => void save({ name: name.trim(), origin })}
               />
@@ -210,23 +245,35 @@ export function PluginSources({ installation }: { installation: string }) {
                   })
                 }
               >
-                {busy ? "Checking…" : "Add source"}
+                {busy ? "Checking…" : "Add catalog"}
               </Button>
             </>
           )}
         </div>
       )}
-      {!state.invalid && !mode && !state.libraries.length && (
-        <SettingsRow title="No saved sources" />
+      {!readError && !mode && (
+        <Table layout="fixed" aria-label="Plugin catalogs">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="sm:w-[30%]">Catalog</TableHead>
+              <TableHead className="hidden sm:table-cell">URL or folder</TableHead>
+              <TableHead className="w-20 text-center">Visible</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">Remove</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {libraries.map((library) => (
+              <SourceRow
+                key={libraryId(library)}
+                library={library}
+                change={(action) => void save(library, action)}
+              />
+            ))}
+          </TableBody>
+        </Table>
       )}
-      {!mode &&
-        state.libraries.map((library) => (
-          <SourceRow
-            key={libraryId(library)}
-            library={library}
-            remove={() => void save(library, true)}
-          />
-        ))}
     </SettingsSection>
   );
 }

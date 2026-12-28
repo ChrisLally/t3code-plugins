@@ -13,7 +13,11 @@ import {
   type InstallOrigin,
 } from "./installSource";
 
-export type Library = { name: string; origin: EnvironmentOrigin | { kind: "github"; url: string } };
+export type Library = {
+  hidden?: boolean;
+  name: string;
+  origin: EnvironmentOrigin | { kind: "github"; url: string };
+};
 export const defaultLibrary: Library = {
   name: "Community catalog",
   origin: { kind: "github", url: pluginCatalogUrl },
@@ -43,39 +47,53 @@ export function readLibraries(installation: string): Library[] {
   if (raw === null) return [defaultLibrary];
   const saved = JSON.parse(raw);
   if (!Array.isArray(saved?.sources) || typeof saved.defaultRemoved !== "boolean")
-    throw Error("Invalid saved plugin sources.");
+    throw Error("Invalid saved plugin catalogs.");
   const list: Library[] = saved.sources;
   for (const item of list) {
     const origin = verifyOrigin(item?.origin);
     if (
+      (item?.hidden !== undefined && typeof item.hidden !== "boolean") ||
       !origin ||
       (origin.kind !== "github" && origin.kind !== "environment") ||
       origin.entry !== undefined ||
       typeof item.name !== "string" ||
       !item.name.trim()
     )
-      throw Error("Invalid saved plugin source.");
+      throw Error("Invalid saved plugin catalog.");
   }
-  return saved.defaultRemoved ? list : [defaultLibrary, ...list];
+  return [saved.defaultRemoved ? { ...defaultLibrary, hidden: true } : defaultLibrary, ...list];
 }
 export function resetLibraries(installation: string) {
   localStorage.removeItem(storageKey(installation));
   return [defaultLibrary];
 }
-export function changeLibraries(installation: string, library: Library, remove: boolean) {
+export type LibraryAction = "add" | "remove" | "hide" | "show";
+export function changeLibraries(installation: string, library: Library, action: LibraryAction) {
   const current = readLibraries(installation);
-  const match = (entry: Library) => libraryId(entry) === libraryId(library);
-  if (!remove && current.some(match)) throw Error("This source is already saved.");
-  if (!remove && current.some((item) => item.name.toLowerCase() === library.name.toLowerCase()))
-    throw Error("Choose a different source name.");
-  const next = remove ? current.filter((entry) => !match(entry)) : [...current, library];
-  const custom = next.filter((item) => libraryId(item) !== libraryId(defaultLibrary));
-  const defaultRemoved = custom.length === next.length;
+  const index = current.findIndex((item) => libraryId(item) === libraryId(library));
+  if (action === "add") {
+    if (index >= 0) throw Error("This catalog is already saved.");
+    if (current.some((item) => item.name.toLowerCase() === library.name.toLowerCase()))
+      throw Error("Choose a different catalog name.");
+    current.push(library);
+  } else {
+    const item = current[index];
+    if (!item) throw Error("This catalog is no longer saved. Reopen the installer.");
+    if (action === "remove") {
+      if (index === 0) throw Error("The community catalog can only be hidden.");
+      current.splice(index, 1);
+    } else {
+      current[index] = { ...item, hidden: action === "hide" };
+    }
+  }
   localStorage.setItem(
     storageKey(installation),
-    JSON.stringify({ sources: custom, defaultRemoved }),
+    JSON.stringify({
+      sources: current.slice(1),
+      defaultRemoved: !!current[0]?.hidden,
+    }),
   );
-  return defaultRemoved ? custom : [defaultLibrary, ...custom];
+  return current;
 }
 
 export async function loadLibrary({ origin }: Library, signal: AbortSignal) {
@@ -106,8 +124,6 @@ export function samePluginOrigin(a: InstallOrigin | undefined, b: InstallOrigin 
       return b.kind === "environment" && environmentKey(a) === environmentKey(b);
     case "github":
       return b.kind === "github" && a.url === b.url && a.entry === b.entry;
-    case "bundled":
-      return b.kind === "bundled" && a.id === b.id;
     case "folder":
       return b.kind === "folder" && a.name === b.name;
   }

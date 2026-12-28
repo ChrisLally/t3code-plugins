@@ -19,26 +19,36 @@ const origin = {
 const library = { name: "Personal", origin };
 afterEach(() => vi.unstubAllGlobals());
 
-it("persists sources per installation and respects removal of the default", () => {
+it("persists catalogs per installation and allows hiding and showing the community catalog", () => {
   const values = new Map<string, string>();
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => values.set(key, value),
   });
   expect(readLibraries("a")).toEqual([defaultLibrary]);
-  changeLibraries("a", library, false);
+  changeLibraries("a", library, "add");
   expect(JSON.parse(values.get("t3code:plugins:a:sources")!)).toEqual({
     sources: [library],
     defaultRemoved: false,
   });
   expect(readLibraries("a")).toEqual([defaultLibrary, library]);
-  expect(() => changeLibraries("a", { ...library, name: "Other" }, false)).toThrow("already saved");
+  expect(() => changeLibraries("a", { ...library, name: "Other" }, "add")).toThrow("already saved");
   expect(() =>
-    changeLibraries("a", { name: library.name, origin: { ...origin, path: "/different" } }, false),
-  ).toThrow("different source name");
-  changeLibraries("a", defaultLibrary, true);
-  changeLibraries("a", library, true);
-  expect(readLibraries("a")).toEqual([]);
+    changeLibraries("a", { name: library.name, origin: { ...origin, path: "/different" } }, "add"),
+  ).toThrow("different catalog name");
+  expect(() => changeLibraries("a", defaultLibrary, "remove")).toThrow("only be hidden");
+  changeLibraries("a", defaultLibrary, "hide");
+  changeLibraries("a", library, "hide");
+  expect(readLibraries("a")).toEqual([
+    { ...defaultLibrary, hidden: true },
+    { ...library, hidden: true },
+  ]);
+  changeLibraries("a", defaultLibrary, "show");
+  expect(readLibraries("a")).toEqual([defaultLibrary, { ...library, hidden: true }]);
+  changeLibraries("a", library, "show");
+  expect(readLibraries("a")[1]?.hidden).toBe(false);
+  changeLibraries("a", library, "remove");
+  expect(readLibraries("a")).toEqual([defaultLibrary]);
   expect(readLibraries("b")).toEqual([defaultLibrary]);
 });
 
@@ -122,7 +132,7 @@ it("distinguishes the same plugin offered from different folders or environments
   expect(samePluginOrigin(a, { ...a, environmentId: EnvironmentId.make("other") })).toBe(false);
 });
 
-it("can reset corrupt sources without touching approval or another installation", () => {
+it("can reset corrupt catalogs without touching approval or another installation", () => {
   const values = new Map([
     ["t3code:plugins:a:sources", JSON.stringify({ sources: [null], defaultRemoved: false })],
     ["approval", "yes"],

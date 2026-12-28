@@ -9,19 +9,15 @@ const sample = {
 };
 const registry = { installation: "e".repeat(32), entries: [sample] };
 describe("on-disk catalog", () => {
-  it("keeps unversioned installations and removed bundled IDs", () => {
+  it("keeps unversioned installations", () => {
     const { version: _version, ...entry } = sample;
-    const catalog = parseCatalog({ ...registry, entries: [entry], removed: ["bundled"] });
+    const catalog = parseCatalog({ ...registry, entries: [entry] });
     expect(catalog.entries).toEqual([entry]);
-    expect(catalog.removed).toEqual(["bundled"]);
   });
   it("rejects duplicate IDs", () =>
     expect(() => parseCatalog({ ...registry, entries: [sample, sample] })).toThrow());
-  it("rejects invalid removed plugin IDs", () => {
-    expect(() => parseCatalog({ ...registry, removed: "bundled" })).toThrow();
-    expect(() => parseCatalog({ ...registry, removed: ["../escape"] })).toThrow();
-  });
   it.each([
+    { optional: true },
     { id: "../escape" },
     { files: [jsEntry, "x/../other"] },
     { files: ["x.js"] },

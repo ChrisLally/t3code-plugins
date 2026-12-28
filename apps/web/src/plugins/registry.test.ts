@@ -1,3 +1,4 @@
+import * as loader from "./loader";
 import { jsEntry } from "./catalog";
 import { fixtureManifest } from "../../scripts/pluginFixtures";
 import { clientStore, type ClientRecord } from "./clientStore";
@@ -12,7 +13,6 @@ import {
   pluginSnapshot,
   pluginIconUrl,
   refreshPlugins,
-  setDevSourceDiscoveryForTest,
   togglePlugin,
 } from "./registry";
 import type { Installed } from "./catalog";
@@ -35,12 +35,6 @@ describe("plugin lifecycle", () => {
     expect(pluginIconUrl({ ...row, files: [...row.files, row.icon] }, "dark")).toBe(
       `/plugins/sample/${sample.revision}/images/logo.png`,
     );
-    expect(
-      pluginIconUrl(
-        { ...row, development: { manifest: sample, activate: unexpected, devIcons: ["dev-logo"] } },
-        "light",
-      ),
-    ).toBe("dev-logo");
     const pair = { ...row, icon: { light: "a.png", dark: "b.png" }, files: ["a.png", "b.png"] };
     expect(pluginIconUrl(pair, "light")).toBe(`/plugins/sample/${row.revision}/a.png`);
     expect(pluginIconUrl(pair, "dark")).toBe(`/plugins/sample/${row.revision}/b.png`);
@@ -119,13 +113,11 @@ describe("plugin lifecycle", () => {
   });
 });
 
-it("uses one live source entry, preserves installed approvals and respects removal", async () => {
+it("runs the reviewed client revision, preserves approvals and respects removal", async () => {
   const installation = "a".repeat(32);
-  const built = { ...sample, id: "bundled", optional: true };
   const prepared = await prepareSnapshot({
-    source: "Included with this frontend",
-    origin: { kind: "bundled", id: built.id },
-    manifest: JSON.stringify(fixtureManifest({ id: built.id, apiVersion: 1 })),
+    source: "Local folder",
+    manifest: JSON.stringify(fixtureManifest({ id: "reviewed", apiVersion: 1 })),
     code: "export default function activate() {}",
   });
   const records = new Map<string, ClientRecord>();
@@ -138,12 +130,9 @@ it("uses one live source entry, preserves installed approvals and respects remov
     records.delete(id);
   });
   const values = new Map<string, string>();
-  setDevSourceDiscoveryForTest(async () => [
-    {
-      manifest: { id: "bundled", version: "1", apiVersion: 1 },
-      activate: async () => ({ id: "bundled", Runtime: () => null }),
-    },
-  ]);
+  const activateClient = vi
+    .spyOn(loader, "activateSnapshot")
+    .mockResolvedValue({ id: prepared.item.id, Runtime: () => null });
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => values.set(key, value),
@@ -152,7 +141,7 @@ it("uses one live source entry, preserves installed approvals and respects remov
   vi.stubGlobal("fetch", async () =>
     Response.json({
       installation,
-      entries: [built, sample],
+      entries: [sample],
     }),
   );
   try {
@@ -160,13 +149,16 @@ it("uses one live source entry, preserves installed approvals and respects remov
     expect(pluginSnapshot().rows.map((row) => row.id)).toEqual(["sample"]);
     expect(getRegisteredPlugins()).toHaveLength(0);
     await pluginManagement.install(prepared);
-    expect(pluginSnapshot().rows[1]).toMatchObject({ clientInstalled: true, running: "source" });
-    expect(records.get(built.id)?.snapshot).toEqual(prepared.snapshot);
+    expect(pluginSnapshot().rows[1]).toMatchObject({
+      clientInstalled: true,
+      running: prepared.item.revision,
+    });
+    expect(records.get(prepared.item.id)?.snapshot).toEqual(prepared.snapshot);
     const approval = Array.from(values.entries());
     await refreshPlugins();
-    expect(pluginSnapshot().rows.map((row) => row.id)).toEqual(["sample", "bundled"]);
+    expect(pluginSnapshot().rows.map((row) => row.id)).toEqual(["sample", "reviewed"]);
     const row = pluginSnapshot().rows[1]!;
-    expect(row).toMatchObject({ enabled: true, running: "source" });
+    expect(row).toMatchObject({ enabled: true, running: prepared.item.revision });
     expect(pluginSnapshot().rows[0]?.enabled).toBe(false);
     // A UI refresh must retain the runtime and all existing subscriptions.
     const pluginInstance = getRegisteredPlugins()[0];
@@ -193,23 +185,26 @@ it("uses one live source entry, preserves installed approvals and respects remov
     await togglePlugin(pluginSnapshot().rows[1]!);
     expect(pluginSnapshot().rows[1]?.enabled).toBe(true);
     expect(Array.from(values.entries())).toEqual(approval);
-    await pluginManagement.remove(built.id);
+    await pluginManagement.remove(prepared.item.id);
     await refreshPlugins();
     expect(records.size).toBe(0);
     expect(values.size).toBe(0);
     expect(pluginSnapshot().rows.map((row) => row.id)).toEqual(["sample"]);
-    expect(pluginSnapshot().available?.[0]?.id).toBe(built.id);
+    expect(activateClient).toHaveBeenCalledWith(
+      expect.objectContaining({ id: prepared.item.id }),
+      prepared.snapshot.code,
+      expect.any(AbortSignal),
+    );
     expect(getRegisteredPlugins()).toHaveLength(0);
     await pluginManagement.install(prepared);
     expect(pluginSnapshot().rows[1]).toMatchObject({
       enabled: true,
-      running: "source",
+      running: prepared.item.revision,
       clientInstalled: true,
     });
     expect(getRegisteredPlugins()[0]).toBe(pluginInstance);
   } finally {
     vi.restoreAllMocks();
-    setDevSourceDiscoveryForTest();
     vi.unstubAllGlobals();
   }
 });

@@ -1,8 +1,6 @@
 import { PluginLogo } from "./PluginLogo";
 import { usePluginSourceLocation } from "./usePluginSourceLocation";
 import type { Snapshot } from "./installSource";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { SourceFileBrowser, SourceMarkdown, SourcePreview } from "./SourceFileBrowser";
 import {
   ChevronLeftIcon,
@@ -310,7 +308,6 @@ export function PluginSourceFiles({
   snapshot,
   files,
   root,
-  checkout,
   editing,
   onEditing,
   onReview,
@@ -318,13 +315,6 @@ export function PluginSourceFiles({
   files: readonly InspectableFile[];
   root: string;
   snapshot?: Snapshot | undefined;
-  checkout?:
-    | {
-        environmentId: EnvironmentId;
-        cwd: string;
-        save: (path: string, previous: string, text: string) => Promise<void>;
-      }
-    | undefined;
   editing?: boolean;
   onEditing?: (value: boolean) => void;
   onReview?: ((path: string, text: string) => Promise<void>) | undefined;
@@ -332,23 +322,6 @@ export function PluginSourceFiles({
   const [path, setPath] = useState<string>();
   const file = files.find((item) => item.path === path);
   const external = usePluginSourceLocation(snapshot, file);
-  const location =
-    checkout && file
-      ? {
-          environmentId: checkout.environmentId,
-          absolutePath: resolveWorkspaceFilePath(file.path, checkout.cwd),
-        }
-      : external?.location;
-  const edit =
-    file && onEditing && (checkout || onReview)
-      ? {
-          label: checkout ? "Save" : "Review changes",
-          save: async (previous: string, text: string) => {
-            if (checkout) await checkout.save(file.path, previous, text);
-            else if (onReview) await onReview(file.path, text);
-          },
-        }
-      : undefined;
   return (
     <SourceFileBrowser
       paths={files.map((item) => item.path)}
@@ -363,10 +336,10 @@ export function PluginSourceFiles({
           key={file.path}
           file={file}
           root={root}
-          location={location}
+          location={external?.location}
           installedCopy={!!snapshot}
           notice={external?.message}
-          edit={edit}
+          onReview={onEditing && onReview ? (text) => onReview(file.path, text) : undefined}
           onEditing={onEditing}
         />
       )}

@@ -22,8 +22,6 @@ export function imageFiles(
 }
 
 export interface InspectablePackage {
-  /** Only Vite's own plugin glob supplies an editable checkout path. */
-  readonly checkoutDir?: string;
   readonly files: readonly InspectableFile[];
   readonly darkIcon?: ScreenshotImage;
   readonly icon?: ScreenshotImage;

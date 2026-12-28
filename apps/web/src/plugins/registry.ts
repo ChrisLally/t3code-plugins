@@ -1,7 +1,5 @@
-import { pluginMetadata } from "./package";
 import { clientStore } from "./clientStore";
 import {
-  base64ToBytes,
   loadPresentationImages,
   prepareSnapshot,
   prepareLocalEdit,
@@ -23,15 +21,13 @@ import {
   jsEntry,
   htmlEntry,
   iconPaths,
-  parseIcon,
   parseCatalog,
   presentationImages,
   type Installed,
   type Catalog,
 } from "./catalog";
 
-type PackageEntry = Installed & { development?: DevSourcePlugin | undefined };
-type Row = PackageEntry & {
+type Row = Installed & {
   clientInstalled?: boolean;
   enabled: boolean;
   running?: string;
@@ -43,7 +39,6 @@ export function pluginIconUrl(row: Row, theme: "light" | "dark") {
   const index = theme === "dark" && paths.length === 2 ? 1 : 0;
   const path = paths[index];
   if (!path) return undefined;
-  if (row.development) return row.development.devIcons?.[index];
   if (row.clientInstalled) {
     const snapshot = readClientSnapshot(row.id);
     return (index ? snapshot?.darkIcon : snapshot?.icon)?.dataUrl;
@@ -51,19 +46,13 @@ export function pluginIconUrl(row: Row, theme: "light" | "dark") {
   if (row.files.includes(path)) return `/plugins/${row.id}/${row.revision}/${path}`;
 }
 
-function executionRevision(row: Row) {
-  return row.development ? "source" : row.revision;
-}
-
 export function runningPlugin(row: Row, plugins: readonly FrontendPlugin[]) {
-  if (!row.enabled || row.pending || row.error || row.running !== executionRevision(row))
-    return undefined;
+  if (!row.enabled || row.pending || row.error || row.running !== row.revision) return undefined;
   return plugins.find((plugin) => plugin.id === row.id);
 }
 
 type State = {
   catalog?: Catalog;
-  available?: PackageEntry[];
   rejected?: string[];
   rows: Row[];
   error?: string;
@@ -129,87 +118,6 @@ function approval(item: Installed & { clientInstalled?: boolean }) {
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
 }
-export type DevSourcePlugin = {
-  manifest: Omit<Installed, "revision" | "files">;
-  activate: (signal: AbortSignal) => Promise<FrontendPlugin>;
-  devIcons?: string[];
-  devOverview?: () => Promise<InspectablePackage>;
-};
-
-async function discoverDevSources(): Promise<DevSourcePlugin[]> {
-  const directory = import.meta.env.T3_PLUGIN_DIR;
-  if (!import.meta.env.DEV || !directory || import.meta.env.VITE_PLUGIN_SOURCE === "0") return [];
-  const manifests = import.meta.glob<string>("@dev-plugins/*/plugin.json", {
-    query: "?raw",
-    import: "default",
-  });
-  const entries = import.meta.glob<{ default: () => FrontendPlugin }>(
-    "@dev-plugins/*/src/entry.ts",
-  );
-  const sourceFiles = import.meta.glob<string>(
-    ["@dev-plugins/*/plugin.json", "@dev-plugins/*/src/**/*.{ts,tsx,js,jsx,css,json,md}"],
-    { query: "?raw", import: "default" },
-  );
-  const readmes = import.meta.glob<string>("@dev-plugins/*/README.md", {
-    query: "?raw",
-    import: "default",
-  });
-  const images = import.meta.glob<string>(
-    ["@dev-plugins/*/**/*.{png,jpg,jpeg,webp}", "!@dev-plugins/*/{dist,node_modules}/**"],
-    { query: "?inline", import: "default" },
-  );
-  const sources: DevSourcePlugin[] = [];
-  for (const [entryPath, loadEntry] of Object.entries(entries).sort(([a], [b]) =>
-    a.localeCompare(b),
-  )) {
-    const loadManifest = manifests[entryPath.replace(/\/src\/entry\.ts$/, "/plugin.json")];
-    if (!loadManifest) continue;
-    const manifest = pluginMetadata(await loadManifest());
-    const root = entryPath.slice(0, -"src/entry.ts".length);
-    const devIcons = await Promise.all(
-      iconPaths(parseIcon(manifest.icon)).map(async (path) => {
-        const load = images[root + path];
-        if (!load) throw Error("Missing plugin icon: " + root + path);
-        return load();
-      }),
-    );
-    sources.push({
-      manifest,
-      devIcons,
-      devOverview: async () => {
-        const readme = await readmes[root + "README.md"]?.();
-        const assets = await loadPresentationImages(manifest, async (path) => {
-          const data = await images[root + path]?.();
-          if (!data) return undefined;
-          return base64ToBytes(data.slice(data.indexOf(",") + 1));
-        });
-        const files: InspectableFile[] = Object.entries(sourceFiles)
-          .filter(([path]) => path.startsWith(root))
-          .map(([path, load]) => ({ path: path.slice(root.length), load }));
-        if (readme !== undefined) files.push({ path: "README.md", contents: readme });
-        files.push(...imageFiles(assets));
-        return {
-          checkoutDir: directory + "/" + root.split("/").at(-2),
-          files,
-          ...assets,
-          ...(readme !== undefined ? { readme } : {}),
-        };
-      },
-      activate: async (signal) => {
-        const entry = await loadEntry();
-        signal.throwIfAborted();
-        return entry.default();
-      },
-    });
-  }
-  return sources;
-}
-
-let devSourceDiscovery = discoverDevSources;
-export function setDevSourceDiscoveryForTest(loader?: () => Promise<DevSourcePlugin[]>) {
-  devSourceDiscovery = loader ?? discoverDevSources;
-}
-
 // A stalled fetch, module import or storage request must not hold the router indefinitely.
 async function withTimeout<T>(label: string, run: (signal: AbortSignal) => Promise<T>) {
   const controller = new AbortController();
@@ -233,32 +141,18 @@ export async function refreshPlugins() {
   publish({ ...runtime.state, busy: true });
   try {
     const errors: string[] = [];
-    const { catalog, records, sources } = await withTimeout("Plugin discovery", async (signal) => {
+    const { catalog, records } = await withTimeout("Plugin discovery", async (signal) => {
       const catalog = parseCatalog(await (await read("/plugins/registry.json", signal)).json());
       signal.throwIfAborted();
-      const [records, development] = await Promise.all([
-        clientStore.list(catalog.installation).catch((e) => {
-          const reason = "Cannot read client installations: " + message(e);
-          // A failed read must never look like an uninstall and clear approvals.
-          if (runtime.state.rows.some((row) => row.clientInstalled)) throw Error(reason);
-          errors.push(reason);
-          return [];
-        }),
-        import.meta.env.DEV ? devSourceDiscovery() : [],
-      ]);
-      return {
-        catalog,
-        records,
-        sources: new Map(development.map((source) => [source.manifest.id, source])),
-      };
+      const records = await clientStore.list(catalog.installation).catch((e) => {
+        const reason = "Cannot read client installations: " + message(e);
+        // A failed read must never look like an uninstall and clear approvals.
+        if (runtime.state.rows.some((row) => row.clientInstalled)) throw Error(reason);
+        errors.push(reason);
+        return [];
+      });
+      return { catalog, records };
     });
-    const available = catalog.entries
-      .filter((entry) => entry.optional)
-      .map((entry) => ({
-        ...entry,
-        development: sources.get(entry.id),
-      }));
-    catalog.entries = catalog.entries.filter((entry) => !entry.optional);
     if (runtime.state.catalog && runtime.state.catalog.installation !== catalog.installation)
       throw Error("Installation changed. Reload the frontend.");
     const local = new Map<string, Prepared>();
@@ -268,10 +162,7 @@ export async function refreshPlugins() {
         const prepared = await prepareSnapshot(record.snapshot);
         if (prepared.item.revision !== record.revision || prepared.item.id !== record.id)
           throw Error("Stored files changed. Reinstall the plugin.");
-        if (
-          catalog.entries.some((entry) => entry.id === record.id) ||
-          catalog.removed?.includes(record.id)
-        )
+        if (catalog.entries.some((entry) => entry.id === record.id))
           throw Error("ID reserved by the checkout. Remove the conflicting installation.");
         local.set(record.id, prepared);
       } catch (e) {
@@ -282,13 +173,7 @@ export async function refreshPlugins() {
     const items = [...catalog.entries, ...Array.from(local.values(), (p) => p.item)];
     const rows: Row[] = items.map((item) => {
       const client = local.get(item.id);
-      const origin = client?.snapshot.origin;
-      // A same-ID GitHub or folder install must always execute its own reviewed bytes.
-      const development =
-        origin?.kind === "bundled" && origin.id === item.id && !item.format
-          ? available.find((entry) => entry.id === item.id)?.development
-          : undefined;
-      const row = { ...item, clientInstalled: !!client, development };
+      const row = { ...item, clientInstalled: !!client };
       const choice = localStorage.getItem(key(catalog.installation, row));
       return { ...row, enabled: choice === approval(row) };
     });
@@ -308,7 +193,6 @@ export async function refreshPlugins() {
       runtime.plugins,
       runtime.loaded,
       async (row, signal) => {
-        if (row.development) return row.development.activate(signal);
         const client = local.get(row.id);
         if (client) return activateSnapshot(row, client.snapshot.code, signal);
         return load(row, signal);
@@ -321,7 +205,6 @@ export async function refreshPlugins() {
     );
     publish({
       catalog,
-      available,
       rows,
       rejected,
       busy: false,
@@ -335,10 +218,7 @@ async function installOnClient(prepared: Prepared, expectedRevision?: string) {
   const { catalog, rows, busy } = runtime.state;
   if (!catalog || busy) throw Error("Wait for the plugin list to refresh.");
   const { item, snapshot } = prepared;
-  if (
-    rows.some((row) => row.id === item.id && !row.clientInstalled) ||
-    catalog.removed?.includes(item.id)
-  )
+  if (rows.some((row) => row.id === item.id && !row.clientInstalled))
     throw Error("This plugin ID belongs to the checkout. Manage it from there.");
   if (expectedRevision !== undefined) requireClientCopy(item.id, expectedRevision);
   await clientStore.save(catalog.installation, { id: item.id, revision: item.revision, snapshot });
@@ -404,7 +284,6 @@ export const pluginManagement = {
 async function readPluginPackage(id: string): Promise<InspectablePackage | null> {
   const row = pluginSnapshot().rows.find((entry) => entry.id === id);
   if (!row) throw Error("Plugin no longer available. Refresh the plugin list.");
-  if (row.development) return row.development.devOverview?.() ?? null;
   if (row.clientInstalled) {
     const snapshot = runtime.clientSnapshots.get(row.id);
     if (!snapshot) return null;
@@ -491,7 +370,7 @@ export async function reconcilePlugins(
     const prior = loaded.get(row.id);
     try {
       if (!row.enabled) continue;
-      if (prior && prior.revision !== executionRevision(row)) {
+      if (prior && prior.revision !== row.revision) {
         row.pending = true;
         if (current.includes(prior.plugin)) {
           next.push(prior.plugin);
@@ -504,9 +383,9 @@ export async function reconcilePlugins(
       const plugin = result.value;
       if (!plugin) throw Error("Plugin factory did not return a plugin.");
       validatePlugins([...next, plugin]);
-      loaded.set(row.id, { revision: executionRevision(row), plugin });
+      loaded.set(row.id, { revision: row.revision, plugin });
       next.push(plugin);
-      row.running = executionRevision(row);
+      row.running = row.revision;
     } catch (e) {
       row.error = message(e);
     }

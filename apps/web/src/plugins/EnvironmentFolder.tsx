@@ -16,7 +16,7 @@ function EnvironmentOption({ id }: { id: EnvironmentId }) {
 export function EnvironmentFolder({
   disabled,
   inspect,
-  action = "Inspect source",
+  action = "Inspect folder",
 }: {
   disabled: boolean;
   action?: string;

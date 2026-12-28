@@ -1,5 +1,5 @@
 import { jsEntry, htmlEntry, pluginNamespace } from "../src/plugins/catalog.ts";
-import { fixtureManifest, writePluginFixture, writeCatalogFixture } from "./pluginFixtures.ts";
+import { writePluginFixture, writeCatalogFixture } from "./pluginFixtures.ts";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeTest from "node:test";
 import * as NodeAssert from "node:assert/strict";
@@ -124,19 +124,6 @@ NodeTest.test(
     ]) {
       NodeFS.cpSync(new URL("../" + file, import.meta.url), NodePath.join(web, file));
     }
-    NodeFS.mkdirSync(NodePath.join(root, "plugins/bundled/com.christopherlally.t3code-plugins"), {
-      recursive: true,
-    });
-    const bundledSrc = NodePath.join(root, "plugins/bundled/src");
-    NodeFS.mkdirSync(bundledSrc, { recursive: true });
-    NodeFS.writeFileSync(
-      NodePath.join(root, "plugins/bundled/plugin.json"),
-      JSON.stringify(fixtureManifest({ id: "bundled", version: "1.0.0", apiVersion: 1 })),
-    );
-    NodeFS.writeFileSync(
-      NodePath.join(bundledSrc, "entry.ts"),
-      'export default function activate() { return { id: "bundled" }; }\n',
-    );
     const source = NodePath.join(web, "sample");
     writePluginFixture(source);
     const server = await createServer({
@@ -218,29 +205,7 @@ NodeTest.test(
     NodeFS.symlinkSync("plugin.json", NodePath.join(counter, htmlEntry));
     await NodeAssert.rejects(() => inspect(counter), /regular/);
     run("remove", "counter");
-    NodeFS.copyFileSync(
-      NodePath.join(bundledSrc, "entry.ts"),
-      NodePath.join(root, "plugins/bundled/com.christopherlally.t3code-plugins/index.js"),
-    );
-    const develop = (...args) =>
-      NodeChildProcess.execFileSync(process.execPath, ["scripts/plugins.mjs", ...args], {
-        cwd: web,
-        env: { ...process.env, T3_PLUGIN_DIR: NodePath.join(root, "plugins") },
-      });
-    develop("refresh");
-    NodeAssert.equal(
-      (await catalog()).entries.find((entry) => entry.id === "bundled").optional,
-      true,
-    );
-    develop("remove", "bundled");
-    NodeAssert.deepEqual((await catalog()).removed, ["bundled"]);
-    develop("restore", "bundled");
-    NodeAssert.equal((await catalog()).removed, undefined);
-    run("refresh");
-    NodeAssert.equal(
-      (await catalog()).entries.some((entry) => entry.id === "bundled"),
-      false,
-    );
+    NodeAssert.deepEqual((await catalog()).entries, []);
   },
 );
 

@@ -94,7 +94,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 - [HTML plugins](./plugins-html.md)
 - [JavaScript plugins](./plugins-javascript.md)
 - [Plugin API](./plugins-api.md)
-- [Development and hot reload](./plugins-development.md)
+- [Development and updates](./plugins-development.md)
 - [Security and permissions](./plugins-security.md)
 
 ### Providers

@@ -19,13 +19,11 @@ export interface Installed {
   files: string[];
   source?: string;
   hostModules?: boolean;
-  optional?: boolean;
 }
 export interface Catalog {
   root: string;
   installation: string;
   entries: Installed[];
-  removed?: string[];
 }
 export const pluginNamespace = "com.christopherlally.t3code-plugins";
 export const jsEntry = pluginNamespace + "/index.js";
@@ -177,7 +175,7 @@ export function parseCatalog(value: unknown): Catalog {
         (typeof item.description !== "string" || !item.description.trim())) ||
       typeof item.revision !== "string" ||
       !/^[a-f0-9]{64}$/.test(item.revision) ||
-      (item.optional !== undefined && typeof item.optional !== "boolean") ||
+      "optional" in item ||
       (item.hostModules !== undefined && typeof item.hostModules !== "boolean") ||
       !Number.isInteger(item.apiVersion) ||
       (item.source !== undefined && typeof item.source !== "string") ||
@@ -205,20 +203,10 @@ export function parseCatalog(value: unknown): Catalog {
     if (item.format === "html") checkOrigins(item.connect);
     ids.add(item.id);
   }
-  let removed: string[] | undefined;
-  if ("removed" in value && value.removed !== undefined) {
-    if (
-      !Array.isArray(value.removed) ||
-      value.removed.some((id: unknown) => typeof id !== "string" || !pluginIdPattern.test(id))
-    )
-      throw new Error("Invalid removed plugin list. Check the generated registry.");
-    if (value.removed.length > 0) removed = value.removed;
-  }
   return {
     root: "root" in value && typeof value.root === "string" ? value.root : "",
     installation: value.installation,
     entries: value.entries,
-    ...(removed ? { removed } : {}),
   };
 }
 

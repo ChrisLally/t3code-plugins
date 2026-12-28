@@ -1,12 +1,8 @@
-# Development and hot reload
+# Development and updates
 
-Build compiled plugins in their own repository. For live editing, set `T3_PLUGIN_DIR` to the absolute path of a **trusted** directory containing plugin folders when starting the frontend.
+The development frontend uses the same plugin catalog and runs the same reviewed copies as the released frontend. To try an unpublished change, build the plugin in its own repository. Open **Settings → Plugins → Install plugin** and select **Environment** for a connected environment or **Local folder** for a folder on this device. Choose the folder containing `plugin.json`.
 
-```sh
-T3_PLUGIN_DIR=/absolute/path/to/catalog/plugins pnpm run dev:web
-```
-
-Each development plugin needs a manifest, an installable `com.christopherlally.t3code-plugins/index.js` and a `src/entry.ts` default factory. Install it once through **Settings → Plugins → Install plugin → Browse**. The **Development** badge means the enabled plugin runs your current source with hot reload. Edits to that source leave the reviewed package unchanged. Set `VITE_PLUGIN_SOURCE=0` to test the saved copy. GitHub and Local folder installs always use their reviewed copies.
+After editing the source, rebuild and review the new package. Reload the frontend when prompted to switch to a new JavaScript revision.
 
 ## Checkout installations
 
