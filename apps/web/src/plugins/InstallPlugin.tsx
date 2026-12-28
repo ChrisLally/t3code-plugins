@@ -1,6 +1,16 @@
+import { samePluginOrigin, readLibraries, loadLibrary, libraryId } from "./savedSources";
+import { EnvironmentFolder } from "./EnvironmentFolder";
+import { environmentSource } from "./environmentSource";
 import { ToolDetailPopup } from "./ToolDetailDialog";
 import { DialogNavItem, DialogSidebar } from "./DialogSidebar";
-import { FolderOpenIcon, GitBranchIcon, BlocksIcon, SearchIcon, StoreIcon } from "lucide-react";
+import {
+  ServerIcon,
+  FolderOpenIcon,
+  GitBranchIcon,
+  BlocksIcon,
+  SearchIcon,
+  StoreIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AppRouteModalClose } from "~/components/AppRouteModal";
 import {
@@ -25,7 +35,6 @@ import { preparedToPackage } from "./inspectablePackage";
 import {
   readCatalogLogo,
   type CatalogLogo,
-  pluginCatalogUrl,
   bundledChoice,
   folderSource,
   githubSource,
@@ -35,7 +44,7 @@ import {
 } from "./installSource";
 import { pluginManagement, usePluginState } from "./registry";
 
-type SourceTab = "Browse" | "GitHub" | "Local folder";
+type SourceTab = "Browse" | "GitHub" | "Local folder" | "Environment";
 
 const sourceTabs: Record<
   SourceTab,
@@ -47,12 +56,17 @@ const sourceTabs: Record<
   Browse: {
     icon: StoreIcon,
     description:
-      "Browse the ChrisLally plugin catalog on GitHub and local development plugins. Inspect screenshots and source before installing.",
+      "Browse saved sources and development plugins. Manage sources in Settings → Plugins.",
   },
   GitHub: {
     icon: GitBranchIcon,
     description:
       "Install from a public GitHub repository, subfolder, or marketplace. Requests are pinned to the reviewed commit.",
+  },
+  Environment: {
+    icon: ServerIcon,
+    description:
+      "Install a copy from a connected environment. Check for updates when the original files change.",
   },
   "Local folder": {
     icon: FolderOpenIcon,
@@ -65,24 +79,24 @@ function entryLabel(entry: Choice) {
   return pluginDisplayName({ id: entry.name });
 }
 
-function PluginCardIcon({ entry }: { entry: Choice }) {
+function PluginCardIcon({ source }: { source: Source }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [loaded, setLoaded] = useState<{ entry: Choice; logo?: CatalogLogo; error?: string }>();
+  const [loaded, setLoaded] = useState<{ source: Source; logo?: CatalogLogo; error?: string }>();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observe the mounted card so large catalogs only fetch visible logos
   useEffect(() => {
-    if (!ref.current || loaded?.entry === entry) return;
+    if (!ref.current || loaded?.source === source) return;
     let active = true;
     const observer = new IntersectionObserver(([card]) => {
       if (!card?.isIntersecting) return;
       observer.disconnect();
-      void readCatalogLogo(entry.source)
+      void readCatalogLogo(source)
         .then((logo) => {
-          if (active && logo) setLoaded({ entry, logo });
+          if (active && logo) setLoaded({ source, logo });
         })
         .catch((cause) => {
           if (active)
             setLoaded({
-              entry,
+              source,
               error: cause instanceof Error ? cause.message : "Could not load plugin logo.",
             });
         });
@@ -92,8 +106,8 @@ function PluginCardIcon({ entry }: { entry: Choice }) {
       active = false;
       observer.disconnect();
     };
-  }, [entry, loaded]);
-  const logo = loaded?.entry === entry ? loaded.logo : undefined;
+  }, [source, loaded]);
+  const logo = loaded?.source === source ? loaded.logo : undefined;
   const artwork = (
     <span
       ref={ref}
@@ -102,7 +116,7 @@ function PluginCardIcon({ entry }: { entry: Choice }) {
       <PluginLogo card={logo} />
     </span>
   );
-  return loaded?.entry === entry && loaded.error ? (
+  return loaded?.source === source && loaded.error ? (
     <SharedTooltipTrigger render={artwork} label={loaded.error} />
   ) : (
     artwork
@@ -118,10 +132,10 @@ function CatalogCardGrid({
   empty,
   onSelect,
 }: {
-  readonly entries: readonly Choice[];
+  readonly entries: readonly (Choice & { library?: string })[];
   readonly filter: string;
   readonly onFilterChange: (value: string) => void;
-  readonly installedIds: ReadonlySet<string>;
+  readonly installedIds: ReadonlyMap<string, Source["origin"]>;
   readonly disabled: boolean;
   readonly empty: string;
   readonly onSelect: (entry: Choice) => void;
@@ -135,7 +149,7 @@ function CatalogCardGrid({
 
   return (
     <div className="space-y-4">
-      {entries.length > 3 && (
+      {(entries.length > 3 || !!filter) && (
         <InputGroup>
           <InputGroupAddon>
             <SearchIcon aria-hidden />
@@ -157,26 +171,28 @@ function CatalogCardGrid({
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
           {matches.map((entry) => {
             const installed = installedIds.has(entry.name);
+            const installedOrigin = installedIds.get(entry.name);
+            const sameSource = samePluginOrigin(installedOrigin, entry.source.origin);
             return (
               <button
                 type="button"
-                key={entry.name}
+                key={JSON.stringify([entry.library, entry.source.label, entry.name])}
                 disabled={disabled}
                 className="flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border p-4 text-start outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                 onClick={() => onSelect(entry)}
               >
-                <PluginCardIcon entry={entry} />
+                <PluginCardIcon source={entry.source} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="truncate font-medium">{entryLabel(entry)}</span>
                     {installed && (
                       <Badge size="sm" variant="secondary">
-                        Installed
+                        {sameSource ? "Installed" : "ID in use"}
                       </Badge>
                     )}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {entry.source.origin?.kind === "github" ? "GitHub" : entry.source.label}
+                    {entry.library ?? entry.source.label}
                   </span>
                   {entry.description && (
                     <span className="mt-1.5 line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
@@ -193,12 +209,23 @@ function CatalogCardGrid({
   );
 }
 
+function libraryList(installation?: string) {
+  try {
+    return { items: installation ? readLibraries(installation) : [], error: "" };
+  } catch (error) {
+    return { items: [], error: String(error) };
+  }
+}
+
 export function InstallPluginDialog({ onClose }: { readonly onClose: () => void }) {
   const { catalog, rows, busy, available } = usePluginState();
   const [tab, setTab] = useState<SourceTab>("Browse");
   const [url, setUrl] = useState("");
-  const [browseEntries, setBrowseEntries] = useState<readonly Choice[] | null>(null);
-  const [browseError, setBrowseError] = useState("");
+  const [libraries, setLibraries] = useState(() => libraryList(catalog?.installation));
+  const [scope, setScope] = useState("");
+  const [groups, setGroups] = useState<
+    { id: string; name: string; entries?: Choice[]; errors: string[] }[]
+  >([]);
   const [choices, setChoices] = useState<readonly Choice[]>();
   const [filter, setFilter] = useState("");
   const [review, setReview] = useState<Prepared>();
@@ -209,45 +236,61 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
   const folder = useRef<HTMLInputElement>(null);
   const controller = useRef<AbortController | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetch the catalog only while the installer is open
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stop active inspection when the installer closes
+  useEffect(() => () => controller.current?.abort(), []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel in-flight catalog reads when the installer closes or the source list changes
   useEffect(() => {
     const request = new AbortController();
-    void githubSource(pluginCatalogUrl, request.signal)
-      .then((source) => pluginManagement.inspect(source))
-      .then((result) => {
-        if (!Array.isArray(result)) throw Error("Expected a plugin catalog.");
-        if (!request.signal.aborted) setBrowseEntries(result);
-      })
-      .catch((cause) => {
-        if (!request.signal.aborted)
-          setBrowseError(cause instanceof Error ? cause.message : String(cause));
-      });
-    return () => {
-      request.abort();
-      controller.current?.abort();
-    };
-  }, []);
-
-  const local = (available ?? []).map(bundledChoice);
-  const entries = [
-    ...local,
-    ...(browseEntries ?? []).filter((entry) => !local.some((item) => item.name === entry.name)),
-  ];
-
-  function repository(address = url) {
-    controller.current?.abort();
-    controller.current = new AbortController();
-    return githubSource(address, controller.current.signal);
+    for (const library of libraries.items) {
+      const id = libraryId(library);
+      void loadLibrary(library, request.signal)
+        .catch((cause: unknown) => ({ entries: [], errors: [String(cause)] }))
+        .then((result) => {
+          if (!request.signal.aborted)
+            setGroups((current) => [...current, { id, name: library.name, ...result }]);
+        });
+    }
+    return () => request.abort();
+  }, [libraries]);
+  function refreshSources() {
+    setLibraries(libraryList(catalog?.installation));
+    setGroups([]);
+    setFilter("");
+    setScope("");
+    setError("");
   }
-
+  const saved = libraries.items.map(
+    (item) =>
+      groups.find((group) => group.id === libraryId(item)) ?? {
+        id: libraryId(item),
+        name: item.name,
+        entries: undefined,
+        errors: [],
+      },
+  );
+  const local = (available ?? []).map(bundledChoice);
+  const sources = local.length
+    ? [{ id: "dev", name: "Development", entries: local, errors: [] }, ...saved]
+    : saved;
+  const visible = sources.filter((group) => !scope || scope === group.id);
+  const entries = visible.flatMap((group) =>
+    (group.entries ?? []).map((entry) => ({ ...entry, library: group.name })),
+  );
   const pending = checking || installing;
   const disabled = pending || busy || !catalog;
-  const installedIds = new Set(rows.map((row) => row.id));
+  const installedIds = new Map(
+    rows.map((row) => [
+      row.id,
+      row.clientInstalled ? pluginManagement.installedCopy(row.id)?.origin : undefined,
+    ]),
+  );
 
   function selectTab(next: SourceTab) {
     if (installing) return;
     controller.current?.abort();
+    controller.current = null;
     setChecking(false);
+
     setTab(next);
     setError("");
     setReview(undefined);
@@ -256,13 +299,17 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
     setFilter("");
   }
 
-  async function openSource(source: () => Source | Promise<Source>) {
+  async function openSource(source: (signal: AbortSignal) => Source | Promise<Source>) {
     setChecking(true);
     setError("");
     setTrusted(false);
+    controller.current?.abort();
+    const request = new AbortController();
+    controller.current = request;
     try {
-      const root = await source();
-      const result = await pluginManagement.inspect(root);
+      const root = await source(request.signal);
+      const result = await pluginManagement.inspect(root, request.signal);
+      if (request.signal.aborted) return;
       if (Array.isArray(result)) {
         if (choices) {
           throw Error("This entry points to another catalog. Select a plugin directory.");
@@ -273,10 +320,14 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
         setReview(result);
       }
     } catch (cause) {
-      if (cause instanceof DOMException && cause.name === "AbortError") return;
+      if (request.signal.aborted || (cause instanceof DOMException && cause.name === "AbortError"))
+        return;
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
-      setChecking(false);
+      if (controller.current === request) {
+        controller.current = null;
+        setChecking(false);
+      }
     }
   }
 
@@ -323,7 +374,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
           <DialogSidebar
             title="Install plugin"
             icon={<BlocksIcon aria-hidden className="size-5 shrink-0" />}
-            description="Browse the catalog or inspect a GitHub repository or local folder before installing a plugin on this device."
+            description="Review a plugin from the catalog, GitHub, a connected environment or this device."
           >
             <nav
               aria-label="Plugin sources"
@@ -573,35 +624,73 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
 
                 {tab === "Browse" ? (
                   <>
-                    {browseError && (
-                      <p role="alert" className="mb-4 text-destructive">
-                        Could not load the GitHub catalog. {browseError}
-                      </p>
-                    )}
-                    {!browseError && browseEntries === null && (
-                      <div className="flex items-center gap-2 py-8 text-muted-foreground">
-                        <Spinner className="size-4" />
-                        Loading plugins…
+                    <div className="mb-4 flex items-center gap-2">
+                      <select
+                        aria-label="Filter by source"
+                        value={scope}
+                        className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2"
+                        onChange={(e) => {
+                          setScope(e.target.value);
+                          setFilter("");
+                        }}
+                      >
+                        <option value="">All sources</option>
+                        {sources.map((group) => (
+                          <option key={group.id} value={group.id}>
+                            {group.name}
+                          </option>
+                        ))}
+                      </select>
+                      <Button size="sm" variant="outline" onClick={refreshSources}>
+                        Refresh sources
+                      </Button>
+                    </div>
+                    {libraries.error && <p role="alert">{libraries.error}</p>}
+                    {visible.map((group) => (
+                      <div key={group.id}>
+                        {!group.entries && (
+                          <p className="mb-2 text-muted-foreground">Loading {group.name}…</p>
+                        )}
+                        {group.errors.map((message) => (
+                          <p
+                            key={message}
+                            role="alert"
+                            className="mb-2 text-destructive wrap-anywhere"
+                          >
+                            {group.name} · {message}
+                          </p>
+                        ))}
                       </div>
-                    )}
-                    {entries.length > 0 && (
+                    ))}
+                    {(entries.length > 0 || visible.every((group) => group.entries)) && (
                       <CatalogCardGrid
                         entries={entries}
                         filter={filter}
                         onFilterChange={setFilter}
                         installedIds={installedIds}
                         disabled={disabled}
-                        empty="No plugins available."
+                        empty={
+                          sources.length
+                            ? "No plugins available."
+                            : "Add a source in Settings → Plugins to browse plugins."
+                        }
                         onSelect={(entry) => void openSource(() => entry.source)}
                       />
                     )}
                   </>
+                ) : tab === "Environment" ? (
+                  <EnvironmentFolder
+                    disabled={disabled}
+                    inspect={(origin) => {
+                      void openSource((signal) => environmentSource(origin, signal));
+                    }}
+                  />
                 ) : tab === "GitHub" ? (
                   <form
                     className="max-w-xl space-y-4"
                     onSubmit={(event) => {
                       event.preventDefault();
-                      if (url.trim()) void openSource(repository);
+                      if (url.trim()) void openSource((signal) => githubSource(url, signal));
                     }}
                   >
                     <label className="block space-y-2">

@@ -4,6 +4,18 @@ Open **Settings → Plugins → Install plugin**. Use **Browse** to load the [pl
 
 Review the description, source, revision and requested access. If you trust the package, choose **Install plugin**. GitHub installs use the displayed commit. You can install from a folder on this device even if the server runs elsewhere.
 
+## Install from a connected environment
+
+Use this when an agent built the plugin on another computer. The environment must be connected and allow file reads. You can install without registering a T3 project.
+
+1. Choose **Install plugin → Environment** and select the environment that holds the files.
+2. Paste an absolute folder path or choose **Browse folders**. Start with an empty path to browse from the home folder. Select the directory containing `plugin.json` and its built `index.js` or `index.html`, or a catalog containing `marketplace.json`.
+3. Choose **Inspect source**. For a catalog, select an entry. Review the files and permissions before installing. JavaScript runs with the privileges of your Desktop frontend, even when the original files live elsewhere.
+
+Desktop keeps the reviewed copy on this client. Disconnecting the source environment does not disable the plugin. Reconnect and choose **Check for updates** in the plugin’s Settings to review changes to the original. Uninstalling leaves those files intact.
+
+**Source** offers an external editor when the environment supports it and the selected file and manifest still match. The pencil edits the installed copy. To change the original with an agent, choose **Customize with agent**. Open the draft in a T3 project containing the folder on that environment, or copy the task to an agent there. After rebuilding the plugin, check for updates.
+
 ## Enable or disable
 
 Use the switch beside the plugin. Enabling, disabling and uninstalling take effect immediately. If an update replaces JavaScript already loaded in this window, save unfinished work and choose **Reload frontend** when prompted. You can also pick up the update the next time you launch Desktop.

@@ -1,0 +1,161 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { afterEach, expect, it, vi } from "vite-plus/test";
+import { discoverCatalog, inspectSource, type Source } from "./installSource";
+import {
+  samePluginOrigin,
+  changeLibraries,
+  defaultLibrary,
+  readLibraries,
+  resetLibraries,
+} from "./savedSources";
+
+const origin = {
+  kind: "environment",
+  environmentId: EnvironmentId.make("ubuntu"),
+  label: "Ubuntu",
+  path: "/home/user/plugins",
+} as const;
+const library = { name: "Personal", origin };
+afterEach(() => vi.unstubAllGlobals());
+
+it("persists sources per installation and respects removal of the default", () => {
+  const values = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  });
+  expect(readLibraries("a")).toEqual([defaultLibrary]);
+  changeLibraries("a", library, false);
+  expect(JSON.parse(values.get("t3code:plugins:a:sources")!)).toEqual({
+    sources: [library],
+    defaultRemoved: false,
+  });
+  expect(readLibraries("a")).toEqual([defaultLibrary, library]);
+  expect(() => changeLibraries("a", { ...library, name: "Other" }, false)).toThrow("already saved");
+  expect(() =>
+    changeLibraries("a", { name: library.name, origin: { ...origin, path: "/different" } }, false),
+  ).toThrow("different source name");
+  changeLibraries("a", defaultLibrary, true);
+  changeLibraries("a", library, true);
+  expect(readLibraries("a")).toEqual([]);
+  expect(readLibraries("b")).toEqual([defaultLibrary]);
+});
+
+function folder(files: Record<string, string>, reads: string[] = []): Source {
+  return {
+    label: "Ubuntu",
+    origin,
+    read: async (path) => {
+      reads.push(path);
+      return files[path];
+    },
+  };
+}
+const manifest = JSON.stringify({ id: "demo", format: "html", apiVersion: 1, title: "Demo" });
+it("scans one level, skips invalid paths and only downloads code on selection", async () => {
+  const reads: string[] = [];
+  const source = folder(
+    {
+      "one/plugin.json": manifest,
+      "one/index.html": "<p>demo</p>",
+      "two/plugin.json": manifest,
+      "broken/plugin.json": "{",
+    },
+    reads,
+  );
+  const { entries, errors } = await discoverCatalog(source, async () => [
+    "one",
+    "two",
+    "broken",
+    "my plugin",
+    "empty",
+    "../escape",
+    "node_modules",
+    ".git",
+    "deep/nested",
+  ]);
+  expect(reads).toEqual([
+    "marketplace.json",
+    "plugin.json",
+    "one/plugin.json",
+    "two/plugin.json",
+    "broken/plugin.json",
+    "empty/plugin.json",
+  ]);
+  expect(errors).toHaveLength(4);
+  expect(errors.join(" ")).toContain("my plugin");
+  expect(entries.map((entry) => entry.source.origin)).toEqual([
+    { ...origin, entry: "one" },
+    { ...origin, entry: "two" },
+  ]);
+  expect(await inspectSource(entries[0]!.source)).toMatchObject({
+    snapshot: { code: "<p>demo</p>", origin: { ...origin, entry: "one" } },
+  });
+});
+it("respects an explicit catalog and never scans around a broken one", async () => {
+  const unexpected = async () => {
+    throw Error("unexpected scan");
+  };
+  const text = JSON.stringify({ plugins: [{ name: "demo", source: "./nested/demo" }] });
+  const { entries } = await discoverCatalog(folder({ "marketplace.json": text }), unexpected);
+  expect(entries[0]?.source.origin).toEqual({ ...origin, entry: "nested/demo" });
+  await expect(discoverCatalog(folder({ "marketplace.json": "{}" }), unexpected)).rejects.toThrow(
+    "catalog with",
+  );
+  await expect(discoverCatalog(folder({}))).rejects.toThrow("GitHub folder");
+  await expect(
+    discoverCatalog(folder({}), async () => Array.from({ length: 101 }, (_, i) => String(i))),
+  ).rejects.toThrow("smaller folder");
+});
+
+it("distinguishes the same plugin offered from different folders or environments", () => {
+  const a = { ...origin, entry: "demo" };
+  expect(samePluginOrigin(a, { ...origin, path: "/home/user/plugins/demo" })).toBe(true);
+  expect(
+    samePluginOrigin({ ...a, path: "C:/Plugins" }, { ...origin, path: "c:\\plugins\\demo" }),
+  ).toBe(true);
+  expect(samePluginOrigin(a, { ...a, label: "Renamed" })).toBe(true);
+  expect(samePluginOrigin(a, { ...a, entry: "other" })).toBe(false);
+  expect(samePluginOrigin(a, { ...a, environmentId: EnvironmentId.make("other") })).toBe(false);
+});
+
+it("can reset corrupt sources without touching approval or another installation", () => {
+  const values = new Map([
+    ["t3code:plugins:a:sources", JSON.stringify({ sources: [null], defaultRemoved: false })],
+    ["approval", "yes"],
+    ["t3code:plugins:b:sources", "untouched"],
+  ]);
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => values.get(key) ?? null,
+    removeItem: (key: string) => values.delete(key),
+  });
+  expect(() => readLibraries("a")).toThrow();
+  expect(resetLibraries("a")).toEqual([defaultLibrary]);
+  expect(readLibraries("a")).toEqual([defaultLibrary]);
+  expect(values.size).toBe(2);
+});
+it("reports a broken child without rejecting the folder", async () => {
+  const result = await discoverCatalog(folder({ "unfinished/plugin.json": "{" }), async () => [
+    "unfinished",
+  ]);
+  expect(result.entries).toEqual([]);
+  expect(result.errors[0]).toContain("unfinished");
+});
+it("cancels inspection without invalidating the catalog", async () => {
+  const root: Source = {
+    label: "catalog",
+    read: async (path, signal) => {
+      signal?.throwIfAborted();
+      if (path === "marketplace.json")
+        return JSON.stringify({ plugins: [{ name: "one", source: "one" }] });
+      if (path === "one/plugin.json") return manifest;
+      if (path === "one/index.html") return "<p>demo</p>";
+    },
+  };
+  const { entries } = await discoverCatalog(root);
+  const child = entries[0]!.source;
+  await expect(inspectSource(child, AbortSignal.abort())).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  await expect(inspectSource(child)).resolves.toMatchObject({ item: { id: "demo" } });
+});

@@ -1,3 +1,4 @@
+import { PluginSources } from "./PluginSources";
 import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -445,6 +446,7 @@ export function PluginsPanel() {
           <SettingsRow title={busy ? "Loading plugins…" : "No plugins installed"} />
         )}
       </SettingsSection>
+      {catalog && <PluginSources key={catalog.installation} installation={catalog.installation} />}
       {rows.some((r) => r.pending) && (
         <Button className="self-start" onClick={() => window.location.reload()}>
           Reload frontend
