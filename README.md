@@ -2,6 +2,14 @@
 
 This custom frontend adds plugin support to stock T3 Code Desktop. Choose which plugins to install on each client. No server changes or plugin accounts are required.
 
+## Install the prebuilt frontend
+
+[Download t3code-plugins.zip](https://github.com/ChrisLally/t3code-plugins/releases/latest/download/t3code-plugins.zip) · [Releases](https://github.com/ChrisLally/t3code-plugins/releases) · [Verify or update](./docs/user/plugins.md#update-the-frontend)
+
+Extract the ZIP somewhere permanent on the computer running Desktop. In **View → Use Custom Frontend…**, select the folder containing `index.html`. Choose **Trust and Use** only if you trust this build. Open **Settings → Plugins** to add plugins. No Node.js or build step is needed.
+
+If no release is available yet, build from source below.
+
 ## Try the GitHub checkout
 
 Use a checkout on the computer running T3 Desktop. You need Git and the Node and pnpm versions in [package.json](package.json).

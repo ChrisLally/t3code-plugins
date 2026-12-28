@@ -24,7 +24,13 @@ Leave all upstream locale catalogs untouched, including `apps/web/src/i18n/trans
 - Keep unrelated work intact. Do not commit, push, restart services or modify live app data unless requested.
 - [T3's agent guide](T3-CODE-AGENTS.md) is a verbatim upstream reference, refreshed by sync. This file governs the experiment. Use the reference for relevant T3 engineering details only.
 
+## Publishing the frontend
+
+When explicitly authorized to publish, run **Actions → Release plugins frontend → Run workflow** on `main`. This publishes a GitHub release immediately and moves the latest download links. Check the ZIP and checksum on the release page. Keep the installation ID stable across releases so existing Settings installs remain visible.
+
 ## Updating an installed frontend
+
+For a prebuilt ZIP follow [Update the frontend](docs/user/plugins.md#update-the-frontend). The steps below apply to source checkouts.
 
 - Work in the checkout that produced the selected build. Inspect `git status --short --branch`, `git rev-parse HEAD`, and the current tracking branch. For a requested check, fetch that remote and report `git log --left-right --oneline HEAD...@{upstream}`. Do not pull, build or alter local files during a check.
 - For an approved update record the working commit. On a clean, behind-only branch use `git merge --ff-only @{upstream}` after fetching. If customized, inspect the changes with the user and resolve them deliberately. Never auto-reset, stash, discard untracked work or switch branches.

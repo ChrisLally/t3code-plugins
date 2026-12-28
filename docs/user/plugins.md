@@ -2,11 +2,34 @@
 
 Plugins add features to the [community frontend for T3 Code Desktop](https://github.com/ChrisLally/t3code-plugins). Stock Desktop can load this frontend through **View → Use Custom Frontend…**. The bundled frontend does not include these plugin controls. Your T3 server and agents stay the same.
 
+## Install the frontend
+
+1. [Download t3code-plugins.zip](https://github.com/ChrisLally/t3code-plugins/releases/latest/download/t3code-plugins.zip) on the computer running T3 Code Desktop. Choose the named ZIP under [release assets](https://github.com/ChrisLally/t3code-plugins/releases). GitHub’s source archives require a build.
+2. Extract the archive and move the `t3code-plugins` folder somewhere permanent. Keep all its files together.
+3. Save unfinished work. In **View → Use Custom Frontend…**, select the folder containing `index.html`. Choose **Trust and Use** only if you trust the release. The window reloads.
+
+For a development checkout or before the first release, [build from source](https://github.com/ChrisLally/t3code-plugins#try-the-github-checkout). Checkout builds and releases have separate plugin installations.
+
+## Update the frontend
+
+Download the latest ZIP and extract it separately. Quit Desktop, move the old folder aside and put the new folder at the **same path**. Check that `index.html` sits directly inside that folder. Reopen Desktop. Keeping the same path and Desktop profile lets the new release find your Settings plugins. Update those [separately](./plugins-install.md#update-or-remove).
+
+If the update fails, quit Desktop and put the previous folder back, or choose **View → Restore Bundled Frontend**. T3’s own updater manages the desktop application separately.
+
+## Verify the ZIP
+
+Download [the SHA-256 checksum](https://github.com/ChrisLally/t3code-plugins/releases/latest/download/t3code-plugins.zip.sha256) alongside the ZIP from the same release. In the download folder, run the command for your system.
+
+- macOS: `shasum -a 256 -c t3code-plugins.zip.sha256`
+- Linux: `sha256sum -c t3code-plugins.zip.sha256`
+- Windows PowerShell: `Get-FileHash .\t3code-plugins.zip -Algorithm SHA256` and compare the hash with the checksum file.
+
+Discard the ZIP if the values differ. A matching checksum detects corruption. It does not establish who published the files.
+
 ## Try a plugin
 
-1. [Build and select the frontend](https://github.com/ChrisLally/t3code-plugins#try-the-github-checkout) on the computer running Desktop.
-2. Open **Settings → Plugins → Install plugin → Browse**. Select **Counter**, review its files and access, then install it if you trust it.
-3. In a thread, open the right panel and choose **Open a surface** or **+**, then **Counter**. Increment the counter and switch tabs. The value stays until you close the surface.
+1. Open **Settings → Plugins → Install plugin → Browse**. Select **Counter**, review its files and access, then install it if you trust it.
+2. In a thread, open the right panel and choose **Open a surface** or **+**, then **Counter**. Increment the counter and switch tabs. The value stays until you close the surface.
 
 [Manage installed plugins](./plugins-install.md) or [explore the catalog](./plugins-catalog.md). You can return to the bundled frontend at any time from **View → Restore Bundled Frontend**.
 

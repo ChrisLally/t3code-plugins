@@ -1,0 +1,52 @@
+name: Release plugins frontend
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: plugins-release
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Install dependencies
+        run: |
+          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          pnpm install --frozen-lockfile
+      - name: Build standalone frontend
+        env:
+          T3CODE_WEB_SOURCEMAP: "0"
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: pnpm --dir apps/web exec vp build --outDir "$RUNNER_TEMP/t3code-plugins"
+      - name: Package frontend
+        working-directory: ${{ runner.temp }}
+        run: |
+          test -s t3code-plugins/index.html
+          test -s t3code-plugins/third-party-licenses.json
+          # Settings keys installed snapshots and approvals by installation.
+          # Keep this release namespace stable and omit checkout paths and plugins.
+          mkdir t3code-plugins/plugins
+          echo '{"installation":"42d30981c4e34beb9a059d59c145a073","entries":[]}' > t3code-plugins/plugins/registry.json
+          python3 -m zipfile -c t3code-plugins.zip t3code-plugins
+          sha256sum t3code-plugins.zip > t3code-plugins.zip.sha256
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="plugins-$(date -u +%Y.%m.%d)-$GITHUB_RUN_NUMBER"
+          gh release create "$tag" --target "$GITHUB_SHA" --latest \
+            --title "Plugins for T3 Code Desktop · $tag" \
+            --notes "Download **t3code-plugins.zip** below. [Installation and updates]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/user/plugins.md)." \
+            "$RUNNER_TEMP/t3code-plugins.zip" "$RUNNER_TEMP/t3code-plugins.zip.sha256"
