@@ -1,0 +1,32 @@
+{
+  "name": "t3code-plugins",
+  "version": "0.1.0",
+  "description": "Install and update a community frontend for T3 Code Desktop",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ChrisLally/t3code-plugins.git",
+    "directory": "packages/plugin-frontend-cli"
+  },
+  "bin": {
+    "t3code-plugins": "./cli.mjs"
+  },
+  "files": [
+    "cli.mjs",
+    "installer.mjs"
+  ],
+  "type": "module",
+  "scripts": {
+    "test": "node --test installer.test.mjs"
+  },
+  "dependencies": {
+    "proper-lockfile": "4.1.2",
+    "yauzl": "3.4.0"
+  },
+  "devDependencies": {
+    "jszip": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.14"
+  }
+}

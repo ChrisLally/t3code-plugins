@@ -1,0 +1,235 @@
+import * as NodeChildProcess from "node:child_process";
+import * as NodeEvents from "node:events";
+import lockfile from "proper-lockfile";
+import * as NodeModule from "node:module";
+import * as NodeAssert from "node:assert/strict";
+import * as NodeCrypto from "node:crypto";
+import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+import * as NodeTest from "node:test";
+import JSZip from "jszip";
+import { install } from "./installer.mjs";
+
+const first = "0.0.0-20261228.9";
+const second = "0.0.0-20261228.10";
+async function setup(t) {
+  const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "frontend test "));
+  t.after(() => NodeFSP.rm(root, { recursive: true, force: true }));
+  const path = (name) => NodePath.join(root, name);
+  const version = (name = "frontend") => NodeFSP.readFile(path(name + "/VERSION.txt"), "utf8");
+  async function update(release, edit = () => {}) {
+    return install(root, {
+      getLatest: async () => release,
+      getArchive: async (_, file) => {
+        const zip = new JSZip();
+        const dir = zip.folder("t3code-plugins");
+        dir.file("VERSION.txt", release);
+        dir.file("index.html", '<script type="module" src="/assets/entry.js"></script>');
+        dir.file("assets/entry.js", "export {}");
+        dir.file("third-party-licenses.json", '{"entries":[{}]}');
+        dir.file(
+          "plugins/registry.json",
+          '{"installation":"42d30981c4e34beb9a059d59c145a073","entries":[]}',
+        );
+        edit(zip, dir);
+        await NodeFSP.writeFile(
+          file,
+          await zip.generateAsync({ type: "nodebuffer", platform: "UNIX" }),
+        );
+      },
+    });
+  }
+  return { root, path, version, update };
+}
+
+NodeTest.test(
+  "install, update by numeric run, skip duplicates and downgrades, roll back offline",
+  async (t) => {
+    const { root, version, update } = await setup(t);
+    await update(first);
+    await NodeAssert.rejects(install(root, { rollback: true }), /No previous/);
+    await update(second);
+    NodeAssert.equal(await version(), second);
+    NodeAssert.equal(await version("previous"), first);
+    for (const v of [first, second]) await update(v, () => NodeAssert.fail("unexpected download"));
+    await install(root, { rollback: true });
+    NodeAssert.equal(await version(), first);
+    NodeAssert.equal(await version("previous"), second);
+    NodeAssert.deepEqual((await NodeFSP.readdir(root)).sort(), ["frontend", "previous"]);
+  },
+);
+
+NodeTest.test("refuses unmanaged and linked destinations", async (t) => {
+  const { path, update } = await setup(t);
+  await NodeFSP.mkdir(path("frontend"));
+  await NodeAssert.rejects(update(first), /unmanaged/);
+  await NodeFSP.rename(path("frontend"), path("other"));
+  await NodeFSP.symlink(path("other"), path("frontend"), "junction");
+  await NodeAssert.rejects(update(first), /real directory/);
+  NodeAssert.deepEqual(await NodeFSP.readdir(path("other")), []);
+});
+
+NodeTest.test(
+  "recovers either side of an interrupted swap and rejects concurrent runs",
+  async (t) => {
+    const { root, path, version, update } = await setup(t);
+    await update(first);
+    await NodeFSP.rename(path("frontend"), path("outgoing"));
+    await update(first);
+    NodeAssert.equal(await version(), first);
+    await update(second);
+    await NodeFSP.rename(path("frontend"), path("outgoing"));
+    await NodeFSP.rename(path("previous"), path("frontend"));
+    await install(root, {
+      getLatest: async () => {
+        await NodeAssert.rejects(update(second), /locked/);
+        return first;
+      },
+    });
+    NodeAssert.equal(await version(), first);
+    NodeAssert.equal(await version("previous"), second);
+  },
+);
+
+NodeTest.test("rejects invalid releases before changing the live directory", async (t) => {
+  const { root, version, update } = await setup(t);
+  await update(first);
+  for (const edit of [
+    (zip) => zip.file("outside", "wrong root"),
+    (zip) => zip.file("t3code-plugins/../outside", "escape"),
+    (_, dir) => dir.file("link", "target", { unixPermissions: 0o120777 }),
+    (_, dir) => dir.file("plugins/registry.json", "{}"),
+    (_, dir) => dir.file("VERSION.txt", first),
+    (_, dir) => dir.remove("assets/entry.js"),
+  ]) {
+    await NodeAssert.rejects(update(second, edit));
+    NodeAssert.equal(await version(), first);
+    NodeAssert.deepEqual(await NodeFSP.readdir(root), ["frontend"]);
+  }
+});
+
+NodeTest.test("pins both assets and rejects a bad checksum or interrupted download", async (t) => {
+  const { root, update, version } = await setup(t);
+  await update(first);
+  const url =
+    "https://github.com/ChrisLally/t3code-plugins/releases/download/v" +
+    second +
+    "/t3code-plugins.zip";
+  let interrupted = false;
+  t.mock.method(globalThis, "fetch", async (input) => {
+    if (input.endsWith("/releases/latest")) return Response.json({ tag_name: "v" + second });
+    if (input === url + ".sha256")
+      return new Response(
+        NodeCrypto.createHash("sha256").update("good").digest("hex") + "  t3code-plugins.zip\n",
+      );
+    NodeAssert.equal(input, url);
+    if (interrupted) throw Error("interrupted");
+    return new Response("bad");
+  });
+  await NodeAssert.rejects(install(root), /checksum mismatch/);
+  interrupted = true;
+  await NodeAssert.rejects(install(root), /interrupted/);
+  NodeAssert.equal(await version(), first);
+  NodeAssert.deepEqual(await NodeFSP.readdir(root), ["frontend"]);
+});
+
+NodeTest.test("rejects an oversized declared entry before extracting it", async (t) => {
+  const { root } = await setup(t);
+  await NodeAssert.rejects(
+    install(root, {
+      getLatest: async () => first,
+      getArchive: async (_, file) => {
+        const zip = new JSZip();
+        zip.file("t3code-plugins/large", "x", { createFolders: false, compression: "DEFLATE" });
+        const bytes = await zip.generateAsync({ type: "nodebuffer" });
+        const directory = bytes.indexOf(Buffer.from([80, 75, 1, 2]));
+        bytes.writeUInt32LE(513 * 1024 * 1024, directory + 24);
+        await NodeFSP.writeFile(file, bytes);
+      },
+    }),
+    /too large/,
+  );
+  NodeAssert.deepEqual(await NodeFSP.readdir(root), []);
+});
+
+NodeTest.test("restores the live build when the staged rename fails", async (t) => {
+  const { path, update, version, root } = await setup(t);
+  await update(first);
+  const rename = NodeFSP.rename;
+  const mock = t.mock.method(NodeFSP.default, "rename", async (from, to) => {
+    if (NodePath.basename(from) === "build" && to === path("frontend"))
+      throw Error("destination locked");
+    return rename(from, to);
+  });
+  NodeModule.syncBuiltinESMExports();
+  try {
+    await NodeAssert.rejects(update(second), /destination locked/);
+    NodeAssert.equal(await version(), first);
+    NodeAssert.deepEqual(await NodeFSP.readdir(root), ["frontend"]);
+  } finally {
+    mock.mock.restore();
+    NodeModule.syncBuiltinESMExports();
+  }
+});
+
+NodeTest.test("reclaims an abandoned lock after a forced exit", async (t) => {
+  const { root, path, update, version } = await setup(t);
+  await update(first);
+  const child = NodeChildProcess.spawn(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+    import {install} from "./installer.mjs";
+    await install(process.argv[1], {getLatest: async () => {
+      process.send("locked");
+      return new Promise(() => setInterval(() => {}, 60000));
+    }});
+  `,
+      root,
+    ],
+    { cwd: new URL(".", import.meta.url), stdio: ["ignore", "ignore", "inherit", "ipc"] },
+  );
+  const exited = NodeEvents.once(child, "exit");
+  try {
+    await NodeEvents.once(child, "message", { signal: AbortSignal.timeout(10000) });
+    await NodeAssert.rejects(update(second), /locked/);
+  } finally {
+    child.kill("SIGKILL");
+    await exited;
+  }
+  await NodeAssert.rejects(update(second), /locked/);
+  const stale = new Date("2020-01-01T00:00:00Z");
+  await NodeFSP.utimes(path("install.lock"), stale, stale);
+  await update(second);
+  NodeAssert.equal(await version(), second);
+  NodeAssert.equal(await version("previous"), first);
+});
+
+NodeTest.test(
+  "lost ownership cancels the update without releasing the new owner's lock",
+  async (t) => {
+    const { root, update, version } = await setup(t);
+    await update(first);
+    let compromise;
+    const release = t.mock.fn();
+    t.mock.method(lockfile, "lock", async (_, options) => {
+      compromise = options.onCompromised;
+      return release;
+    });
+    await NodeAssert.rejects(
+      install(root, {
+        getLatest: async (signal) => {
+          compromise(Error("lock replaced"));
+          NodeAssert.ok(signal.aborted);
+          return second;
+        },
+      }),
+      /lost its lock/,
+    );
+    NodeAssert.equal(release.mock.callCount(), 0);
+    NodeAssert.equal(await version(), first);
+  },
+);
