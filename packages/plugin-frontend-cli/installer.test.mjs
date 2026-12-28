@@ -9,7 +9,9 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeTest from "node:test";
 import JSZip from "jszip";
-import { install } from "./installer.mjs";
+import { install as runInstaller } from "./installer.mjs";
+
+const install = (root, options) => runInstaller(root, { confirm: async () => true, ...options });
 
 const first = "0.0.0-20261228.9";
 const second = "0.0.0-20261228.10";
@@ -20,7 +22,7 @@ async function setup(t) {
   const version = (name = "current") => NodeFSP.readFile(path(name + "/VERSION.txt"), "utf8");
   async function update(release, edit = () => {}) {
     return install(root, {
-      getLatest: async () => release,
+      getLatest: async () => ({ version: release, size: 123 }),
       getArchive: async (_, file) => {
         const zip = new JSZip();
         const dir = zip.folder("t3code-plugins");
@@ -84,7 +86,7 @@ NodeTest.test(
     await install(root, {
       getLatest: async () => {
         await NodeAssert.rejects(update(second), /locked/);
-        return first;
+        return { version: first, size: 123 };
       },
     });
     NodeAssert.equal(await version(), first);
@@ -118,7 +120,11 @@ NodeTest.test("pins both assets and rejects a bad checksum or interrupted downlo
     "/t3code-plugins.zip";
   let interrupted = false;
   t.mock.method(globalThis, "fetch", async (input) => {
-    if (input.endsWith("/releases/latest")) return Response.json({ tag_name: "v" + second });
+    if (input.endsWith("/releases/latest"))
+      return Response.json({
+        tag_name: "v" + second,
+        assets: [{ name: "t3code-plugins.zip", size: 4 }],
+      });
     if (input === url + ".sha256")
       return new Response(
         NodeCrypto.createHash("sha256").update("good").digest("hex") + "  t3code-plugins.zip\n",
@@ -127,6 +133,18 @@ NodeTest.test("pins both assets and rejects a bad checksum or interrupted downlo
     if (interrupted) throw Error("interrupted");
     return new Response("bad");
   });
+  const cancelled = await install(root, {
+    confirm: async ({ current, version, size, live }) => {
+      NodeAssert.equal(current, first);
+      NodeAssert.equal(version, second);
+      NodeAssert.equal(size, 4);
+      NodeAssert.equal(live, NodePath.join(root, "current"));
+      return false;
+    },
+  });
+  NodeAssert.equal(cancelled.status, "cancelled");
+  NodeAssert.equal(globalThis.fetch.mock.callCount(), 1);
+  NodeAssert.equal(await version(), first);
   await NodeAssert.rejects(install(root), /checksum mismatch/);
   interrupted = true;
   await NodeAssert.rejects(install(root), /interrupted/);
@@ -138,7 +156,7 @@ NodeTest.test("rejects an oversized declared entry before extracting it", async 
   const { root } = await setup(t);
   await NodeAssert.rejects(
     install(root, {
-      getLatest: async () => first,
+      getLatest: async () => ({ version: first, size: 123 }),
       getArchive: async (_, file) => {
         const zip = new JSZip();
         zip.file("t3code-plugins/large", "x", { createFolders: false, compression: "DEFLATE" });
@@ -224,7 +242,7 @@ NodeTest.test(
         getLatest: async (signal) => {
           compromise(Error("lock replaced"));
           NodeAssert.ok(signal.aborted);
-          return second;
+          return { version: second, size: 123 };
         },
       }),
       /lost its lock/,

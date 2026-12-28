@@ -4,6 +4,16 @@ Plugins add features to the [community frontend for T3 Code Desktop](https://git
 
 ## Install the frontend
 
+On the computer running Desktop, open a terminal with Node.js 22.14 or newer. On Windows use PowerShell outside WSL.
+
+```sh
+npx t3code-plugins@latest
+```
+
+If npm asks to install the package, check that it lists `t3code-plugins` and proceed only if you trust it. When the installer opens, review the GitHub source, frontend version, download size and destination. Confirm to download and verify the build. Save unfinished work, open **View → Use Custom Frontend…**, paste the printed path and choose **Trust and Use**. The installer keeps the active build in `~/.t3/frontends/t3code-plugins/current`.
+
+### Install from a ZIP without Node.js
+
 1. [Download t3code-plugins.zip](https://github.com/ChrisLally/t3code-plugins/releases/latest/download/t3code-plugins.zip) on the computer running T3 Code Desktop. Choose the named ZIP under [release assets](https://github.com/ChrisLally/t3code-plugins/releases). GitHub’s source archives require a build.
 2. Extract the archive and move the `t3code-plugins` folder somewhere permanent. Keep all its files together.
 3. Save unfinished work. In **View → Use Custom Frontend…**, select the folder containing `index.html`. Choose **Trust and Use** only if you trust the release. The window reloads.
@@ -11,6 +21,10 @@ Plugins add features to the [community frontend for T3 Code Desktop](https://git
 For a development checkout or before the first release, [build from source](https://github.com/ChrisLally/t3code-plugins#try-the-github-checkout). Checkout builds and releases have separate plugin installations.
 
 ## Update the frontend
+
+For an installer-managed frontend, save your work and run `npx t3code-plugins@latest` again. Desktop may reload after the update. To restore the previous build, run `npx t3code-plugins@latest --rollback` and confirm. The installer and frontend have separate version numbers.
+
+### Update a ZIP installation
 
 Check `VERSION.txt` in the extracted folder for the frontend version. The UTC date and release workflow run number identify each build independently of T3 Code Desktop.
 
