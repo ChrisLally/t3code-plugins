@@ -1,15 +1,9 @@
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
-import { createContext, use, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { checkDesktopStorage } from "~/lib/desktopCompatibility";
-import {
-  PluginProviders,
-  PluginSettingsAccount,
-  PluginSidebarFooter,
-  PassthroughErrorBoundary,
-} from "./host";
+import { PluginRuntimes, PluginSettingsAccount, PluginSidebarFooter } from "./host";
 import { getRegisteredPlugins } from "./registry";
 import { ToolsSettingsView } from "./ToolsHost";
 import type { FrontendPlugin } from "./types";
@@ -102,6 +96,11 @@ describe("validatePlugins", () => {
     expect(() => validatePlugins([])).not.toThrow();
     expect(() => validatePlugins(getRegisteredPlugins())).not.toThrow();
     expect(() => validatePlugins([workspacePlugin, linearPlugin])).not.toThrow();
+  });
+
+  it("reports plugins that still expect to wrap the app", () => {
+    const old = { id: "previous", Provider: () => null };
+    expect(() => validatePlugins([old])).toThrow("Install an updated plugin");
   });
 
   it("rejects duplicate plugin IDs", () => {
@@ -222,14 +221,15 @@ describe("host composition and isolation", () => {
     });
 
     const html = renderToStaticMarkup(
-      <PluginProviders plugins={[]}>
+      <>
+        <PluginRuntimes plugins={[]} />
         <div data-testid="t3-app">T3 core</div>
         <PluginSidebarFooter plugins={[]} />
         <PluginSettingsAccount
           plugins={[]}
           Original={() => <div data-testid="t3-account">Stock T3 account</div>}
         />
-      </PluginProviders>,
+      </>,
     );
 
     expect(html).toContain("T3 core");
@@ -238,42 +238,11 @@ describe("host composition and isolation", () => {
     await expect(checkDesktopStorage()).resolves.toBeUndefined();
   });
 
-  it("nests providers in registration order (first outermost)", () => {
-    const TraceContext = createContext<readonly string[]>([]);
-    const makeProvider =
-      (name: string) =>
-      ({ children }: { readonly children: ReactNode }) => {
-        const parent = use(TraceContext);
-        return <TraceContext value={[...parent, name]}>{children}</TraceContext>;
-      };
-    const pluginA: FrontendPlugin = { id: "alpha", Provider: makeProvider("alpha") };
-    const pluginB: FrontendPlugin = { id: "beta", Provider: makeProvider("beta") };
-
-    function Reader() {
-      return <span>{use(TraceContext).join(">")}</span>;
-    }
-
-    const html = renderToStaticMarkup(
-      <PluginProviders plugins={[pluginA, pluginB]}>
-        <Reader />
-      </PluginProviders>,
+  it("renders independent runtimes beside the app", () => {
+    const plugins = ["alpha", "beta"].map((id) => ({ id, Runtime: () => <span>{id}</span> }));
+    expect(renderToStaticMarkup(<PluginRuntimes plugins={plugins} />)).toBe(
+      "<span>alpha</span><span>beta</span>",
     );
-    expect(html).toBe("<span>alpha&gt;beta</span>");
-  });
-
-  it("passes children through PassthroughErrorBoundary on provider crash", () => {
-    const boundary = new PassthroughErrorBoundary({
-      children: <div>Broken provider subtree</div>,
-      fallbackChildren: <div>Healthy T3 router</div>,
-    });
-    expect(renderToStaticMarkup(<>{boundary.render()}</>)).toBe(
-      "<div>Broken provider subtree</div>",
-    );
-
-    const nextState = PassthroughErrorBoundary.getDerivedStateFromError();
-    expect(nextState).toEqual({ failed: true });
-    boundary.state = nextState;
-    expect(renderToStaticMarkup(<>{boundary.render()}</>)).toBe("<div>Healthy T3 router</div>");
   });
 
   it("renders additive sidebar contributions in registration order", () => {

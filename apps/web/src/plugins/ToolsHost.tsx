@@ -7,7 +7,6 @@ import { ToolsSettingsPanel } from "~/components/settings/ToolsSettingsPanel";
 import { Button } from "~/components/ui/button";
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { PassthroughErrorBoundary } from "./host";
 import { getRegisteredPlugins, usePlugins } from "./registry";
 import type {
   EligibilityComponent,
@@ -67,9 +66,9 @@ function ToolsWrappers({
   );
   return wrappers.reduceRight<ReactNode>((acc, { qualifiedId, Wrapper }) => {
     return (
-      <PassthroughErrorBoundary key={qualifiedId} fallbackChildren={acc}>
+      <RenderErrorBoundary key={qualifiedId} fallback={acc}>
         <Wrapper>{acc}</Wrapper>
-      </PassthroughErrorBoundary>
+      </RenderErrorBoundary>
     );
   }, children);
 }

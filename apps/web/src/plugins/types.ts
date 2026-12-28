@@ -94,8 +94,8 @@ export interface FrontendPlugin {
   readonly id: string;
   /** Optional controls for the running plugin's settings dialog. */
   readonly SettingsPanel?: ComponentType;
-  /** Wraps the app tree inside AppAtomRegistryProvider (nested outermost-first). */
-  readonly Provider?: ComponentType<{ readonly children: ReactNode }>;
+  /** Mounted beside the router while enabled. Release subscriptions on unmount. */
+  readonly Runtime?: ComponentType;
   readonly contribute?: {
     readonly appearanceToggles?: readonly AppearanceToggle[];
     readonly sidebarFooter?: readonly PluginContribution<ComponentType>[];

@@ -85,6 +85,10 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
       throw new Error(`Plugin conflict: duplicate plugin id "${plugin.id}".`);
     }
     seenPluginIds.add(plugin.id);
+    if ("Provider" in plugin)
+      throw Error(`"${plugin.id}" uses a retired root provider. Install an updated plugin.`);
+    if (plugin.Runtime !== undefined && typeof plugin.Runtime !== "function")
+      throw Error(`Invalid Runtime component in "${plugin.id}".`);
     if (plugin.SettingsPanel !== undefined && typeof plugin.SettingsPanel !== "function")
       throw Error(`Invalid SettingsPanel component in "${plugin.id}".`);
 

@@ -1,5 +1,5 @@
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
-import { Component, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useRef, useState, type ComponentType, type ReactNode } from "react";
 
 import type { T3ConnectAccountPageUrl } from "~/components/clerk/T3ConnectAccountPages";
 import { RenderErrorBoundary } from "~/components/RenderErrorBoundary";
@@ -15,32 +15,6 @@ import type {
 } from "./types";
 import { parseQualifiedMenuAction, qualifyContributionId, qualifyMenuItems } from "./validate";
 
-/**
- * Error boundary for wrapper providers: if a plugin's Provider throws during render,
- * pass `fallbackChildren` straight through so T3's router and core UI stay mounted.
- */
-export class PassthroughErrorBoundary extends Component<
-  {
-    readonly children: ReactNode;
-    readonly fallbackChildren: ReactNode;
-  },
-  { readonly failed: boolean }
-> {
-  override state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  override componentDidCatch(error: unknown) {
-    reportClientError("react.error_boundary", error);
-  }
-
-  override render() {
-    return this.state.failed ? this.props.fallbackChildren : this.props.children;
-  }
-}
-
 function PluginAppearanceStyles({ plugins }: { plugins: readonly FrontendPlugin[] }) {
   const [values] = useAppearancePreferences();
   return appearanceToggles(plugins).map(({ id, css }) =>
@@ -48,27 +22,22 @@ function PluginAppearanceStyles({ plugins }: { plugins: readonly FrontendPlugin[
   );
 }
 
-export function PluginProviders({
+export function PluginRuntimes({
   plugins: supplied,
-  children,
 }: {
   readonly plugins?: readonly FrontendPlugin[];
-  readonly children: ReactNode;
 }) {
   const plugins = usePlugins(supplied);
-  const tree = plugins.reduceRight<ReactNode>((acc, plugin) => {
-    const Provider = plugin.Provider;
-    if (!Provider) return acc;
-    return (
-      <PassthroughErrorBoundary key={plugin.id} fallbackChildren={acc}>
-        <Provider>{acc}</Provider>
-      </PassthroughErrorBoundary>
-    );
-  }, children);
   return (
     <>
       <PluginAppearanceStyles plugins={plugins} />
-      {tree}
+      {plugins.map(({ id, Runtime }) =>
+        Runtime ? (
+          <RenderErrorBoundary key={id} fallback={null}>
+            <Runtime />
+          </RenderErrorBoundary>
+        ) : null,
+      )}
     </>
   );
 }

@@ -135,9 +135,6 @@ export function PluginsPanel() {
   const selected =
     panel && typeof panel === "object" ? rows.find((row) => row.id === panel.id) : undefined;
   const plugins = usePlugins();
-  const removedProvider = plugins.some(
-    (plugin) => plugin.Provider && !rows.some((row) => row.id === plugin.id),
-  );
   const active = selected && runningPlugin(selected, plugins);
   const SettingsPanel = active?.SettingsPanel;
   const confirming =
@@ -429,12 +426,7 @@ export function PluginsPanel() {
           <SettingsRow title={busy ? "Loading plugins…" : "No plugins installed"} />
         )}
       </SettingsSection>
-      {removedProvider && (
-        <p className="text-xs text-muted-foreground">
-          Reload the frontend to stop running the uninstalled plugin.
-        </p>
-      )}
-      {(removedProvider || rows.some((r) => r.pending)) && (
+      {rows.some((r) => r.pending) && (
         <Button className="self-start" onClick={() => window.location.reload()}>
           Reload frontend
         </Button>

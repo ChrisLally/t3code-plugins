@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { PluginAppearanceRows } from "./PluginAppearanceRows";
 import { searchSettings } from "~/components/settings/settingsSearch";
 import { useAppearancePreferences, useAppearanceToggles } from "./appearance";
-import { PluginProviders } from "./host";
+import { PluginRuntimes } from "./host";
 import * as registry from "./registry";
 import type { FrontendPlugin } from "./types";
 import { validatePlugins } from "./validate";
@@ -49,9 +49,10 @@ it("keeps the saved option but drops its layout and search result when disabled"
   }
   const render = () =>
     renderToStaticMarkup(
-      <PluginProviders>
+      <>
+        <PluginRuntimes />
         <Probe />
-      </PluginProviders>,
+      </>,
     );
   const path = "/settings/appearance#plugin.sample.pin";
   expect(render()).toBe(path);

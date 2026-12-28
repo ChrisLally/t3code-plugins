@@ -75,7 +75,7 @@ type Runtime = {
   listeners: Set<() => void>;
 };
 
-// Old subscribers and in-flight refreshes must see the same provider instances after HMR.
+// Old subscribers and in-flight refreshes must see the same plugin instances after HMR.
 const runtime: Runtime = import.meta.hot?.data.pluginRuntime ?? {
   state: { rows: [], busy: false },
   plugins: [],
@@ -224,7 +224,7 @@ async function withTimeout<T>(label: string, run: (signal: AbortSignal) => Promi
   }
 }
 
-export async function refreshPlugins(startup = false) {
+export async function refreshPlugins() {
   if (runtime.state.busy) return;
   publish({ ...runtime.state, busy: true });
   try {
@@ -303,7 +303,6 @@ export async function refreshPlugins(startup = false) {
       rows,
       runtime.plugins,
       runtime.loaded,
-      startup,
       async (row, signal) => {
         if (row.development) return row.development.activate(signal);
         const client = local.get(row.id);
@@ -369,9 +368,6 @@ export async function togglePlugin(row: Row) {
   if (row.enabled) localStorage.removeItem(storageKey);
   else localStorage.setItem(storageKey, approval(row));
   await refreshPlugins();
-}
-export function startPlugins() {
-  return refreshPlugins(true);
 }
 
 function readClientSnapshot(id: string): Snapshot | undefined {
@@ -456,10 +452,9 @@ export async function reconcilePlugins(
   rows: Row[],
   current: readonly FrontendPlugin[],
   cache: Modules,
-  startup: boolean,
   activate: (row: Row, signal: AbortSignal) => Promise<FrontendPlugin>,
 ) {
-  // HTML has no imported module or provider to retain across approval changes.
+  // HTML has no imported module to retain across approval changes.
   const loaded = new Map(cache);
   for (const [id, prior] of loaded) {
     if (
@@ -472,7 +467,6 @@ export async function reconcilePlugins(
       loaded.delete(id);
   }
   const next: FrontendPlugin[] = [];
-  const approved: FrontendPlugin[] = [];
   // An addition must never displace a running owner, even if its ID sorts earlier.
   const ordered = [...rows].sort(
     (a, b) =>
@@ -492,15 +486,11 @@ export async function reconcilePlugins(
   for (const [index, row] of ordered.entries()) {
     const prior = loaded.get(row.id);
     try {
-      if (
-        prior &&
-        (prior.revision !== executionRevision(row) ||
-          (!row.enabled && prior.plugin.Provider && current.includes(prior.plugin)))
-      ) {
+      if (!row.enabled) continue;
+      if (prior && prior.revision !== executionRevision(row)) {
         row.pending = true;
         if (current.includes(prior.plugin)) {
           next.push(prior.plugin);
-          approved.push(prior.plugin);
           row.running = prior.revision;
         }
         continue;
@@ -508,25 +498,13 @@ export async function reconcilePlugins(
       const result = results[index]!;
       if (result.status === "rejected") throw result.reason;
       const plugin = result.value;
-      if (!row.enabled) continue;
       if (!plugin) throw Error("Plugin factory did not return a plugin.");
-      validatePlugins([...approved, plugin]);
-      approved.push(plugin);
+      validatePlugins([...next, plugin]);
       loaded.set(row.id, { revision: executionRevision(row), plugin });
-      if (!startup && plugin.Provider && !current.includes(plugin)) {
-        row.pending = true;
-        continue;
-      }
       next.push(plugin);
       row.running = executionRevision(row);
     } catch (e) {
       row.error = message(e);
-    }
-  }
-  for (const existing of current) {
-    if (existing.Provider && !rows.some((row) => row.id === existing.id)) {
-      // Keep the mounted tree stable until reload without listing a deleted installation.
-      next.push(existing);
     }
   }
   validatePlugins(next);

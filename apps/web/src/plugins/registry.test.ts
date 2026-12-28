@@ -12,7 +12,6 @@ import {
   refreshPlugins,
   setDevSourceDiscoveryForTest,
   togglePlugin,
-  startPlugins,
 } from "./registry";
 import type { Installed } from "./catalog";
 const sample = {
@@ -60,57 +59,57 @@ describe("plugin lifecycle", () => {
     }
   });
   it("leaves unapproved code unloaded", async () => {
-    const r = await reconcilePlugins(
-      [{ ...sample, enabled: false }],
-      [],
-      new Map(),
-      true,
-      unexpected,
-    );
+    const r = await reconcilePlugins([{ ...sample, enabled: false }], [], new Map(), unexpected);
     expect(r.next).toHaveLength(0);
     expect(r.rows[0]?.error).toBeUndefined();
   });
   it("does not replace running JavaScript on refresh", async () => {
-    const r = await reconcilePlugins([{ ...sample }], [], new Map(), false, activate);
+    const r = await reconcilePlugins([{ ...sample }], [], new Map(), activate);
     const update = await reconcilePlugins(
-      [{ ...sample, revision: "b".repeat(64), enabled: false }],
+      [{ ...sample, revision: "b".repeat(64), enabled: true }],
       r.next,
       r.loaded,
-      false,
       unexpected,
     );
     expect(update.rows[0]).toMatchObject({
-      enabled: false,
+      enabled: true,
       pending: true,
       running: sample.revision,
     });
     expect(update.next).toEqual(r.next);
-    const removal = await reconcilePlugins([], r.next, r.loaded, false, unexpected);
-    expect(removal.next).toHaveLength(0);
-  });
-  it("holds provider changes until reload and lets users cancel", async () => {
-    const r = await reconcilePlugins([{ ...sample }], [], new Map(), false, async ({ id }) => ({
-      id,
-      Provider: () => null,
-    }));
-    expect(r.next).toHaveLength(0);
-    expect(r.rows[0]?.pending).toBe(true);
-    const cancel = await reconcilePlugins(
-      [{ ...sample, enabled: false }],
-      r.next,
-      r.loaded,
-      false,
+    const disabled = await reconcilePlugins(
+      [{ ...sample, revision: "b".repeat(64), enabled: false }],
+      update.next,
+      update.loaded,
       unexpected,
     );
-    expect(cancel.rows[0]?.pending).toBeFalsy();
+    expect(disabled.next).toHaveLength(0);
+    expect(disabled.rows[0]?.pending).toBeFalsy();
+    const removal = await reconcilePlugins([], r.next, r.loaded, unexpected);
+    expect(removal.next).toHaveLength(0);
+  });
+  it("mounts a runtime immediately and reuses the approved module after disable", async () => {
+    const plugin = { id: sample.id, Runtime: () => null };
+    const first = await reconcilePlugins([{ ...sample }], [], new Map(), async () => plugin);
+    expect(first.next).toEqual([plugin]);
+    expect(first.rows[0]?.pending).toBeFalsy();
+    const disabled = await reconcilePlugins(
+      [{ ...sample, enabled: false }],
+      first.next,
+      first.loaded,
+      unexpected,
+    );
+    expect(disabled.next).toEqual([]);
+    const again = await reconcilePlugins([{ ...sample }], [], disabled.loaded, unexpected);
+    expect(again.next[0]).toBe(plugin);
+    expect((await reconcilePlugins([], again.next, again.loaded, unexpected)).next).toEqual([]);
   });
   it("preserves a working owner across a conflict", async () => {
-    const r = await reconcilePlugins([{ ...sample }], [], new Map(), true, activate);
+    const r = await reconcilePlugins([{ ...sample }], [], new Map(), activate);
     const changed = await reconcilePlugins(
       [{ ...sample, id: "other" }, { ...sample }],
       r.next,
       r.loaded,
-      false,
       activate,
     );
     expect(changed.rows[0]?.error).toContain("multiple owners");
@@ -140,7 +139,7 @@ it("uses one live source entry, preserves installed approvals and respects remov
   setDevSourceDiscoveryForTest(async () => [
     {
       manifest: { id: "bundled", version: "1", apiVersion: 1 },
-      activate: async () => ({ id: "bundled", Provider: ({ children }) => children }),
+      activate: async () => ({ id: "bundled", Runtime: () => null }),
     },
   ]);
   vi.stubGlobal("localStorage", {
@@ -155,30 +154,30 @@ it("uses one live source entry, preserves installed approvals and respects remov
     }),
   );
   try {
-    await startPlugins();
+    await refreshPlugins();
     expect(pluginSnapshot().rows.map((row) => row.id)).toEqual(["sample"]);
     expect(getRegisteredPlugins()).toHaveLength(0);
     await pluginManagement.install(prepared);
-    expect(pluginSnapshot().rows[1]).toMatchObject({ clientInstalled: true, pending: true });
+    expect(pluginSnapshot().rows[1]).toMatchObject({ clientInstalled: true, running: "source" });
     expect(records.get(built.id)?.snapshot).toEqual(prepared.snapshot);
     const approval = Array.from(values.entries());
-    await startPlugins();
+    await refreshPlugins();
     expect(pluginSnapshot().rows.map((row) => row.id)).toEqual(["sample", "bundled"]);
     const row = pluginSnapshot().rows[1]!;
     expect(row).toMatchObject({ enabled: true, running: "source" });
     expect(pluginSnapshot().rows[0]?.enabled).toBe(false);
-    // A UI refresh must retain the root provider and all existing subscriptions.
-    const provider = getRegisteredPlugins()[0];
-    expect(provider?.Provider).toBeDefined();
+    // A UI refresh must retain the runtime and all existing subscriptions.
+    const pluginInstance = getRegisteredPlugins()[0];
+    expect(pluginInstance?.Runtime).toBeDefined();
     vi.spyOn(clientStore, "list").mockRejectedValueOnce(Error("storage unavailable"));
     await refreshPlugins();
     expect(pluginSnapshot().error).toContain("storage unavailable");
-    expect(getRegisteredPlugins()[0]).toBe(provider);
+    expect(getRegisteredPlugins()[0]).toBe(pluginInstance);
     expect(Array.from(values.entries())).toEqual(approval);
     const listener = vi.fn();
     const unsubscribe = subscribe(listener);
     await refreshPlugins();
-    expect(getRegisteredPlugins()[0]).toBe(provider);
+    expect(getRegisteredPlugins()[0]).toBe(pluginInstance);
     expect(pluginSnapshot().rows[1]?.pending).toBeFalsy();
     expect(listener).toHaveBeenCalled();
     unsubscribe();
@@ -186,7 +185,9 @@ it("uses one live source entry, preserves installed approvals and respects remov
     await togglePlugin(pluginSnapshot().rows[1]!);
     expect(listener).not.toHaveBeenCalled();
     await refreshPlugins();
-    expect(pluginSnapshot().rows[1]).toMatchObject({ enabled: false, pending: true });
+    expect(pluginSnapshot().rows[1]?.enabled).toBe(false);
+    expect(pluginSnapshot().rows[1]?.pending).toBeFalsy();
+    expect(getRegisteredPlugins()).toHaveLength(0);
     await togglePlugin(pluginSnapshot().rows[1]!);
     expect(pluginSnapshot().rows[1]?.enabled).toBe(true);
     expect(Array.from(values.entries())).toEqual(approval);
@@ -196,14 +197,14 @@ it("uses one live source entry, preserves installed approvals and respects remov
     expect(values.size).toBe(0);
     expect(pluginSnapshot().rows.map((row) => row.id)).toEqual(["sample"]);
     expect(pluginSnapshot().available?.[0]?.id).toBe(built.id);
-    expect(getRegisteredPlugins()[0]).toBe(provider);
+    expect(getRegisteredPlugins()).toHaveLength(0);
     await pluginManagement.install(prepared);
     expect(pluginSnapshot().rows[1]).toMatchObject({
       enabled: true,
       running: "source",
       clientInstalled: true,
     });
-    expect(getRegisteredPlugins()[0]).toBe(provider);
+    expect(getRegisteredPlugins()[0]).toBe(pluginInstance);
   } finally {
     vi.restoreAllMocks();
     setDevSourceDiscoveryForTest();
@@ -216,7 +217,7 @@ it("bounds stalled activations together and retains healthy plugins", async () =
   try {
     const rows = ["slow", "stuck", "healthy"].map((id) => ({ ...sample, id }));
     const signals: AbortSignal[] = [];
-    const pending = reconcilePlugins(rows, [], new Map(), true, async ({ id }, signal) => {
+    const pending = reconcilePlugins(rows, [], new Map(), async ({ id }, signal) => {
       if (id === "healthy") return { id };
       signals.push(signal);
       return new Promise<never>(() => {});
@@ -238,7 +239,7 @@ it("bounds stalled activations together and retains healthy plugins", async () =
 it("resolves competing replacements in registration order even when the second loads first", async () => {
   const first = Promise.withResolvers<void>();
   const rows = ["first", "second"].map((id) => ({ ...sample, id }));
-  const result = await reconcilePlugins(rows, [], new Map(), true, async (row) => {
+  const result = await reconcilePlugins(rows, [], new Map(), async (row) => {
     if (row.id === "first") await first.promise;
     else first.resolve();
     return activate(row);
@@ -252,7 +253,7 @@ it("releases startup when discovery stalls and reports the failure", async () =>
   const fetch = vi.fn(() => new Promise<never>(() => {}));
   vi.stubGlobal("fetch", fetch);
   try {
-    const startup = startPlugins();
+    const startup = refreshPlugins();
     await vi.advanceTimersByTimeAsync(10_000);
     await startup;
     expect(pluginSnapshot()).toMatchObject({
