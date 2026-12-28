@@ -65,7 +65,6 @@ import { InstallPluginDialog } from "./InstallPlugin";
 import {
   environmentDirectory,
   checkPluginUpdate,
-  folderSource,
   type Prepared,
   type Snapshot,
 } from "./installSource";
@@ -133,6 +132,64 @@ function useInspectablePackage(row: PluginRow | undefined) {
   return { loading: false, pkg: loaded.pkg, error: loaded.error };
 }
 
+function PluginUpdateButton({
+  row,
+  disabled,
+  checking,
+  compact,
+  onCheck,
+}: {
+  row: PluginRow;
+  disabled: boolean;
+  checking: boolean;
+  compact: boolean;
+  onCheck: (files?: File[]) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const origin = row.clientInstalled ? pluginManagement.installedCopy(row.id)?.origin : undefined;
+  const remote = origin?.kind === "environment" ? origin : null;
+  const connected = useEnvironmentConnectedWithConfig(remote?.environmentId ?? null);
+  if (!origin) return null;
+  const folder = origin.kind === "folder";
+  const label = checking ? "Checking…" : folder ? "Update from folder…" : "Check for updates";
+  const offline = remote && !connected;
+  const hint = offline ? `Reconnect to ${remote.label} to check for updates` : label;
+  const Icon = folder && !checking ? FolderOpenIcon : RefreshCwIcon;
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger render={<span className="inline-flex" />}>
+          <Button
+            size={compact ? "icon-sm" : "sm"}
+            variant={compact ? "ghost" : "outline"}
+            aria-label={hint + " · " + displayName(row)}
+            disabled={disabled || !!offline}
+            onClick={() => (folder ? input.current?.click() : onCheck())}
+          >
+            <Icon aria-hidden className={checking ? "motion-safe:animate-spin" : undefined} />
+            {!compact && <span className="hidden sm:inline">{label}</span>}
+          </Button>
+        </TooltipTrigger>
+        <TooltipPopup side="top">{hint}</TooltipPopup>
+      </Tooltip>
+      {folder && (
+        <input
+          type="file"
+          hidden
+          multiple
+          ref={input}
+          {...{ webkitdirectory: "" }}
+          onChange={(event) => {
+            const files = Array.from(event.currentTarget.files ?? []);
+            event.currentTarget.value = "";
+            if (files.length) onCheck(files);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 export function PluginsPanel() {
   const { rows, busy, catalog, error, rejected } = usePluginState();
   const [removal, setRemoval] = useState<{ id: string; name: string } | null>(null);
@@ -154,13 +211,12 @@ export function PluginsPanel() {
   );
   const [updateTab, setUpdateTab] = useState<UpdateViewTab>("Changes");
   const [updateTrusted, setUpdateTrusted] = useState(false);
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState<string | null>(null);
   const updateController = useRef<AbortController | null>(null);
-  const updateFolderInput = useRef<HTMLInputElement>(null);
 
   const resetUpdateState = () => {
     updateController.current?.abort();
-    setCheckingUpdate(false);
+    setCheckingUpdate(null);
     setPendingUpdate(null);
     setUpdateTab("Changes");
     setUpdateTrusted(false);
@@ -202,7 +258,7 @@ export function PluginsPanel() {
       setSaving(false);
     }
   };
-  const disabled = busy || saving || checkingUpdate;
+  const disabled = busy || saving || checkingUpdate !== null;
   const requestRemoval = (id: string, name: string) => {
     setFailure("");
     setRemoval({ id, name });
@@ -236,63 +292,52 @@ export function PluginsPanel() {
       `In this T3 frontend checkout, follow AGENTS.md for plugins. ${action} Inspect local changes first. Preserve edits, do not activate code, and report the resulting revision for review.`,
     );
 
-  const startUpdateReview = (prepared: Prepared) => {
+  const startUpdateReview = (row: PluginRow, prepared: Prepared) => {
+    if (!panel) setPanel({ id: row.id });
     setFailure("");
     setUpdateTab("Changes");
     setUpdateTrusted(false);
-    if (selected) setPendingUpdate({ ...prepared, baseRevision: selected.revision });
+    setPendingUpdate({ ...prepared, baseRevision: row.revision });
   };
 
-  const checkForUpdates = async () => {
-    if (!selected || !clientSnapshot) return;
+  const checkForUpdates = async (row: PluginRow, files?: File[]) => {
+    const snapshot = pluginManagement.installedCopy(row.id);
+    if (!snapshot || disabled || editingSource) return;
     updateController.current?.abort();
     const controller = new AbortController();
     updateController.current = controller;
-    setCheckingUpdate(true);
+    setCheckingUpdate(row.id);
     setFailure("");
     try {
-      const check = await checkPluginUpdate(selected, clientSnapshot, controller.signal);
+      const check = await checkPluginUpdate(row, snapshot, controller.signal, files);
       if (controller.signal.aborted) return;
       if (check.status === "up-to-date") {
-        toastManager.add({ type: "success", title: `${displayName(selected)} is up to date` });
+        toastManager.add({ type: "success", title: `${displayName(row)} is up to date` });
       } else {
-        startUpdateReview(check.prepared);
+        startUpdateReview(row, check.prepared);
       }
     } catch (cause) {
-      if (cause instanceof DOMException && cause.name === "AbortError") return;
-      setFailure(cause instanceof Error ? cause.message : String(cause));
+      if (!controller.signal.aborted)
+        setFailure(
+          displayName(row) + ": " + (cause instanceof Error ? cause.message : String(cause)),
+        );
     } finally {
-      if (updateController.current === controller) setCheckingUpdate(false);
+      if (updateController.current === controller) setCheckingUpdate(null);
     }
   };
 
-  const inspectFolderUpdate = async (files: File[]) => {
-    if (!selected || !clientSnapshot) return;
-    setCheckingUpdate(true);
-    setFailure("");
-    try {
-      let result = await pluginManagement.inspect(folderSource(files));
-      if (Array.isArray(result)) {
-        const entry = result.find((choice) => choice.name === selected.id);
-        if (!entry)
-          throw Error(`Selected folder does not contain an entry named "${selected.id}".`);
-        result = await pluginManagement.inspect(entry.source);
-        if (Array.isArray(result)) throw Error("Expected a plugin folder.");
-      }
-      if (result.item.id !== selected.id) {
-        throw Error(`Selected folder is for "${result.item.id}", not "${selected.id}".`);
-      }
-      if (selected.revision === result.item.revision) {
-        toastManager.add({ type: "success", title: `${displayName(selected)} is up to date` });
-      } else {
-        startUpdateReview(result);
-      }
-    } catch (cause) {
-      setFailure(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setCheckingUpdate(false);
-    }
-  };
+  const renderActions = (row: PluginRow, compact: boolean) => (
+    <div className="flex shrink-0 items-center gap-2">
+      <PluginUpdateButton
+        row={row}
+        compact={compact}
+        disabled={disabled || editingSource}
+        checking={checkingUpdate === row.id}
+        onCheck={(files) => void checkForUpdates(row, files)}
+      />
+      {renderSwitch(row)}
+    </div>
+  );
 
   const applyPendingUpdate = async () => {
     if (!pendingUpdate || !selected || !updateTrusted) return;
@@ -319,7 +364,6 @@ export function PluginsPanel() {
           workspaceRelativeFilePath(environmentDirectory(remote), p.workspaceRoot) !== null,
       )
       .sort((a, b) => b.workspaceRoot.length - a.workspaceRoot.length)[0];
-  const canCheckForUpdates = !!remote || origin?.kind === "github";
   const connectChanged =
     pendingUpdate && selected
       ? JSON.stringify(selected.connect ?? []) !== JSON.stringify(pendingUpdate.item.connect ?? [])
@@ -384,7 +428,7 @@ export function PluginsPanel() {
               <button
                 type="button"
                 aria-haspopup="dialog"
-                className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5 pl-4 pr-24 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5 pl-4 pr-2 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 onClick={() => show({ id: row.id })}
               >
                 <PluginLogo row={row} />
@@ -424,7 +468,7 @@ export function PluginsPanel() {
                   aria-hidden
                 />
               </button>
-              <div className="absolute right-11 flex">{renderSwitch(row)}</div>
+              <div className="mr-11">{renderActions(row, true)}</div>
             </div>
           );
         })}
@@ -543,9 +587,7 @@ export function PluginsPanel() {
                     )}
                   </WorkspaceBreadcrumb>
                 </div>
-                {managing && (
-                  <div className="flex shrink-0 items-center gap-2">{renderSwitch(selected)}</div>
-                )}
+                {managing && renderActions(selected, false)}
                 <div className="flex h-11 shrink-0 items-center">
                   {!saving && !editingSource && <AppRouteModalClose />}
                 </div>
@@ -850,9 +892,10 @@ export function PluginsPanel() {
                     editing={editingSource}
                     onEditing={setEditingSource}
                     onReview={
-                      clientSnapshot && !selected.pending
+                      clientSnapshot && !selected.pending && !checkingUpdate
                         ? async (path, text) => {
                             startUpdateReview(
+                              selected,
                               await pluginManagement.proposeEdit(
                                 selected.id,
                                 selected.revision,
@@ -982,49 +1025,6 @@ export function PluginsPanel() {
                           )}
                         </Suspense>
                       </RenderErrorBoundary>
-                    )}
-
-                    {selected.clientInstalled && origin && (
-                      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
-                        <h3 className="font-medium">Updates</h3>
-                        {canCheckForUpdates && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={disabled || (!!remote && !remoteConnected)}
-                            onClick={() => void checkForUpdates()}
-                          >
-                            <RefreshCwIcon
-                              aria-hidden
-                              className={checkingUpdate ? "motion-safe:animate-spin" : undefined}
-                            />
-                            {checkingUpdate ? "Checking…" : "Check for updates"}
-                          </Button>
-                        )}
-                        {origin?.kind === "folder" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={disabled}
-                            onClick={() => updateFolderInput.current?.click()}
-                          >
-                            <FolderOpenIcon aria-hidden />
-                            Update from folder…
-                          </Button>
-                        )}
-                        <input
-                          type="file"
-                          hidden
-                          multiple
-                          ref={updateFolderInput}
-                          {...{ webkitdirectory: "" }}
-                          onChange={(event) => {
-                            const files = Array.from(event.currentTarget.files ?? []);
-                            event.currentTarget.value = "";
-                            if (files.length) void inspectFolderUpdate(files);
-                          }}
-                        />
-                      </section>
                     )}
 
                     {selected.clientInstalled && clientSnapshot && (

@@ -14,7 +14,7 @@ Use this when an agent built the plugin on another computer. The environment mus
 2. Paste an absolute folder path or choose **Browse folders**. Start with an empty path to browse from the home folder. Select the directory containing `plugin.json` and the `com.christopherlally.t3code-plugins/` folder, or a catalog containing `marketplace.json`.
 3. Choose **Inspect source**. For a catalog, select an entry. Review the files and permissions before installing. JavaScript runs with the privileges of your Desktop frontend, even when the original files live elsewhere.
 
-Desktop keeps the reviewed copy on this client. Disconnecting the source environment does not disable the plugin. Reconnect and choose **Check for updates** in the plugin’s Settings to review changes to the original. Uninstalling leaves those files intact.
+Desktop keeps the reviewed copy on this client. Disconnecting the source environment does not disable the plugin. Reconnect and choose **Check for updates** beside the plugin’s switch to review changes to the original. Uninstalling leaves those files intact.
 
 **Source** offers an external editor when the environment supports it and the selected file and manifest still match. The pencil edits the installed copy. To change the original with an agent, choose **Customize with agent**. Open the draft in a T3 project containing the folder on that environment, or copy the task to an agent there. After rebuilding the plugin, check for updates.
 
@@ -28,6 +28,13 @@ The same Overview appears during installation, review and after installation. Ex
 
 ## Update or remove
 
-The client saves the reviewed copy and its update source in this browser or Desktop profile for this frontend installation. Clearing site data removes it. Open an installed plugin and select **Settings** to check for updates (GitHub installs check the selected branch and local folders prompt you to select the folder again), inspect the file diff, and apply updates explicitly — or choose **Uninstall plugin** to remove the stored copy without deleting source files. If a checkout already supplies the same ID, manage that plugin in the checkout.
+The client saves the reviewed copy and its update source in this browser or Desktop profile for this frontend installation. Clearing site data removes it.
+
+In **Settings → Plugins**, use the button beside the plugin’s switch or open the plugin and use the same action in its header. **Refresh plugins** at the top of the page reloads the installed list without checking update sources.
+
+- **Check for updates** reads the saved GitHub branch or connected environment folder.
+- **Update from folder…** asks you to select the local plugin or catalog folder again.
+
+Review the changes and approve the revision before choosing **Apply update**. To remove the installed copy while keeping the original files, open the plugin’s **Settings** and choose **Uninstall plugin**. If a checkout already supplies the same ID, manage that plugin in the checkout.
 
 Settings stores snapshots in IndexedDB. A snapshot has no filesystem path to open in an external editor. For a shared installation managed from the frontend checkout, follow [Checkout installations](./plugins-development.md#checkout-installations).

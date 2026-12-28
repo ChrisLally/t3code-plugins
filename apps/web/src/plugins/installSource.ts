@@ -567,22 +567,30 @@ export async function checkPluginUpdate(
   installed: Pick<Installed, "id" | "revision">,
   current: Snapshot,
   signal: AbortSignal,
+  files?: File[],
 ): Promise<PluginUpdateCheck> {
   const origin = verifyOrigin(current.origin);
   if (!origin)
     throw Error(
       "This installation has no saved update source. Reinstall it once to enable updates.",
     );
-  if (origin.kind === "folder") throw Error("Select the local folder again to check for updates.");
   let source: Source;
-  if (origin.kind === "environment") {
+  if (origin.kind === "folder") {
+    if (!files?.length) throw Error("Select the local folder again to check for updates.");
+    source = folderSource(files);
+  } else if (origin.kind === "environment") {
     const { environmentSource } = await import("./environmentSource");
     source = environmentSource(origin, signal);
   } else {
     const root = await githubSource(origin.url, signal);
     source = origin.entry ? childSource(root, origin.entry, origin) : root;
   }
-  const result = await inspectSource(source);
+  let result = await inspectSource(source, signal);
+  if (origin.kind === "folder" && Array.isArray(result)) {
+    const entry = result.find((choice) => choice.name === installed.id);
+    if (!entry) throw Error(`Selected folder does not contain an entry named "${installed.id}".`);
+    result = await inspectSource(entry.source, signal);
+  }
   if (Array.isArray(result))
     throw Error("The saved source now points to a catalog instead of a plugin.");
   if (result.item.id !== installed.id)

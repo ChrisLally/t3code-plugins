@@ -131,6 +131,28 @@ it("reviews the exact local files and rejects unsupported formats", async () => 
   expect(prepared).toMatchObject({
     item: { id: "local", author: "Ada", source: "Local folder · my folder" },
   });
+  if (Array.isArray(prepared)) throw Error("Expected a plugin");
+  const check = (files?: File[]) =>
+    checkPluginUpdate(prepared.item, prepared.snapshot, new AbortController().signal, files);
+  await expect(check()).rejects.toThrow(/Select the local folder/);
+  const catalog = file(
+    "marketplace.json",
+    JSON.stringify({ plugins: [{ name: "local", source: "./plugins/local" }] }),
+  );
+  const updated = file("plugins/local/" + jsEntry, "export default function activate() {}");
+  await expect(
+    check([catalog, file("plugins/local/plugin.json", manifest), updated]),
+  ).resolves.toMatchObject({
+    status: "available",
+    prepared: { item: { id: "local" } },
+  });
+  await expect(
+    check([
+      catalog,
+      file("plugins/local/plugin.json", manifest.replace('"local"', '"different"')),
+      updated,
+    ]),
+  ).rejects.toThrow(/different/);
   await expect(inspectSource(folderSource([file("plugin.json", manifest)]))).rejects.toThrow(
     /Missing .*index.js/,
   );
