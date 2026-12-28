@@ -11,7 +11,8 @@ import type { FrontendPlugin } from "./types";
 export type PluginSurfaceId = `plugin:${string}`;
 
 export function pluginSurface(id: string, plugins = getRegisteredPlugins()) {
-  return plugins.find((plugin) => "plugin:" + plugin.id === id)?.htmlSurface;
+  const plugin = plugins.find((item) => "plugin:" + item.id === id);
+  return plugin?.htmlSurface ?? plugin?.contribute?.surface;
 }
 
 export function pluginSurfaceActions(
@@ -19,14 +20,15 @@ export function pluginSurfaceActions(
   open?: (id: PluginSurfaceId) => void,
 ) {
   if (!open) return [];
-  return plugins.flatMap(({ id, htmlSurface }) => {
-    if (!htmlSurface) return [];
+  return plugins.flatMap(({ id, htmlSurface, contribute }) => {
+    const surface = htmlSurface ?? contribute?.surface;
+    if (!surface) return [];
     const surfaceId: PluginSurfaceId = `plugin:${id}`;
     return [
       {
         // T3 uses label as the action key and to identify its Browser submenu.
         label: surfaceId,
-        pluginTitle: htmlSurface.title,
+        pluginTitle: surface.title,
         icon: BlocksIcon,
         shortcut: "",
         available: true as const,

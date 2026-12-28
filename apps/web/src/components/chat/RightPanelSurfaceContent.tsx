@@ -44,7 +44,7 @@ import {
 const PreviewPanel = lazyPanel(async () => ({
   default: (await import("../preview/PreviewPanel")).PreviewPanel,
 }));
-const HtmlSurface = lazyPanel(() => import("~/plugins/HtmlSurface"));
+const PluginSurface = lazyPanel(() => import("~/plugins/PluginSurface"));
 const DiffPanel = lazyPanel(() => import("../DiffPanel"));
 const DevicePanel = lazyPanel(async () => ({
   default: (await import("../device/DevicePanel")).DevicePanel,
@@ -175,7 +175,15 @@ export function RightPanelSurfaceContent(props: RightPanelSurfaceContentProps) {
         .toSorted((a, b) => a.id.localeCompare(b.id))
         .map((tab) => (
           <Suspense key={scope + tab.id} fallback={null}>
-            <HtmlSurface id={tab.id} active={surface?.id === tab.id && props.visible} />
+            <PluginSurface
+              id={tab.id}
+              environmentId={props.environmentId}
+              threadId={props.threadRef.threadId}
+              projectId={files.projectId}
+              projectName={files.projectName}
+              workspaceRoot={files.workspaceRoot}
+              active={surface?.id === tab.id && props.visible}
+            />
           </Suspense>
         ))}
       {panels.map(({ panel, attachment, key }) => {
