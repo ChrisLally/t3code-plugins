@@ -92,6 +92,17 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
     if (plugin.SettingsPanel !== undefined && typeof plugin.SettingsPanel !== "function")
       throw Error(`Invalid SettingsPanel component in "${plugin.id}".`);
 
+    const surface = plugin.contribute?.surface;
+    if (
+      surface !== undefined &&
+      (plugin.htmlSurface ||
+        typeof surface?.title !== "string" ||
+        !surface.title.trim() ||
+        typeof surface.Component !== "function")
+    ) {
+      throw Error(`Invalid or conflicting surface in "${plugin.id}".`);
+    }
+
     const toggles = plugin.contribute?.appearanceToggles ?? [];
     if (!Array.isArray(toggles)) throw Error(`Invalid appearance toggles in "${plugin.id}".`);
     for (const toggle of toggles) {

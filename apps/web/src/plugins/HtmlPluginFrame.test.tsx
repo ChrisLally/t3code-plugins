@@ -2,9 +2,44 @@ import * as registry from "./registry";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";
 import { HtmlPluginFrame } from "./HtmlPluginFrame";
-import HtmlSurface from "./HtmlSurface";
+import PluginSurface from "./PluginSurface";
 import { pluginSurfaceActions, type PluginSurfaceId } from "./surfaces";
 import { htmlPluginPolicy } from "./htmlPluginDocument";
+
+import { validatePlugins } from "./validate";
+
+const workspace = {
+  environmentId: "remote",
+  threadId: "thread",
+  projectId: "p",
+  projectName: "Test",
+  workspaceRoot: "/worktree",
+};
+
+it("opens a React surface with the thread checkout only when visited", () => {
+  const Component = vi.fn(() => <section>Workspace</section>);
+  const plugin = { id: "editor", contribute: { surface: { title: "Editor", Component } } };
+  validatePlugins([plugin]);
+  expect(() =>
+    validatePlugins([
+      { ...plugin, htmlSurface: { title: "Other", html: "", revision: "1", connect: [] } },
+    ]),
+  ).toThrow(/conflicting/);
+  const mock = vi.spyOn(registry, "usePlugins").mockReturnValue([plugin]);
+  try {
+    const open = vi.fn();
+    pluginSurfaceActions([plugin], open)[0]!.onClick();
+    expect(open).toHaveBeenCalledWith("plugin:editor");
+    const render = (active: boolean) =>
+      renderToStaticMarkup(<PluginSurface {...workspace} id="plugin:editor" active={active} />);
+    expect(render(false)).toBe("");
+    expect(Component).not.toHaveBeenCalled();
+    expect(render(true)).toContain("Workspace");
+    expect(Component.mock.calls.at(0)?.at(0)).toEqual({ ...workspace, active: true });
+  } finally {
+    mock.mockRestore();
+  }
+});
 
 function decodeAttribute(text: string) {
   return text
@@ -77,7 +112,7 @@ it("opens each HTML surface from its launcher action", () => {
   expect(ids).toEqual(["plugin:counter", "plugin:github-dashboard"]);
   expect(pluginSurfaceActions(plugins)).toEqual([]);
   const render = (id: PluginSurfaceId, active = true) =>
-    renderToStaticMarkup(<HtmlSurface id={id} active={active} />);
+    renderToStaticMarkup(<PluginSurface {...workspace} id={id} active={active} />);
   expect(render("plugin:github-dashboard", false)).toBe("");
   const active = render("plugin:counter");
   expect(active).toContain('title="Counter"');

@@ -36,3 +36,22 @@ Use the factory’s `React` argument if your plugin only needs React. For shared
 A JavaScript plugin can contribute `appearanceToggles` with an `id`, `title`, `description`, optional `searchTerms`, a `layout` key and a `css` string. The host shows the same switch in Appearance and plugin settings. It applies the stylesheet only while the plugin and switch are enabled. The saved preference belongs to the installation, plugin ID and toggle ID.
 
 Use the same layout key for mutually exclusive changes. Two enabled plugins cannot claim the same key. CSS applies to the whole document, so scope selectors narrowly. [Interface Extras](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/interface-extras/index.js) targets `[data-slot="settings-sidebar-search"]` when the search field is visible.
+
+## React thread surface
+
+Register one tab per thread with `contribute.surface`. Users open it from the right panel’s surface menu. Its tab ID is `plugin:<plugin-id>`. The host mounts the component on first activation and keeps it mounted across tab switches. Pause background work while inactive. A change of thread, environment, project ID or workspace root resets component state.
+
+```js
+export default function activate({ React }) {
+  function Outline({ active, workspaceRoot, projectName }) {
+    if (!active) return null;
+    return React.createElement("p", null, workspaceRoot ?? projectName ?? "No workspace");
+  }
+  return {
+    id: "outline",
+    contribute: { surface: { title: "Outline", Component: Outline } },
+  };
+}
+```
+
+See `PluginSurfaceProps` in `apps/web/src/plugins/types.ts` for the thread and project fields. Use the supplied environment ID and workspace root together for file operations. The root may be a worktree or unavailable. Check file permissions before editing. HTML plugins continue to use their sandboxed frame.

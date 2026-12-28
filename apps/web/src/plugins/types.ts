@@ -84,6 +84,15 @@ export interface AppearanceToggle {
   readonly css: string;
 }
 
+export interface PluginSurfaceProps {
+  readonly active: boolean;
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly projectId: string | undefined;
+  readonly projectName: string | null;
+  readonly workspaceRoot: string | undefined;
+}
+
 export interface FrontendPlugin {
   readonly htmlSurface?: {
     title: string;
@@ -97,6 +106,11 @@ export interface FrontendPlugin {
   /** Mounted beside the router while enabled. Release subscriptions on unmount. */
   readonly Runtime?: ComponentType;
   readonly contribute?: {
+    /** One workspace-aware tab per plugin and thread. */
+    readonly surface?: {
+      readonly title: string;
+      readonly Component: ComponentType<PluginSurfaceProps>;
+    };
     readonly appearanceToggles?: readonly AppearanceToggle[];
     readonly sidebarFooter?: readonly PluginContribution<ComponentType>[];
     readonly projectSettings?: readonly PluginContribution<
