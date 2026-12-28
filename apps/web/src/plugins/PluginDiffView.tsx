@@ -1,3 +1,4 @@
+import { jsEntry, htmlEntry } from "./catalog";
 import { parseDiffFromFile } from "@pierre/diffs";
 import { ImageIcon, WrapTextIcon } from "lucide-react";
 import { useState } from "react";
@@ -24,8 +25,7 @@ export default function PluginDiffView({ current, currentFormat, next }: PluginD
   const [wordWrap, setWordWrap] = useState(defaultWrap);
   const [diffStyle, setDiffStyle] = useState<"unified" | "split">("unified");
 
-  const entryPath =
-    next.item.format === "html" || currentFormat === "html" ? "index.html" : "index.js";
+  const entryPath = next.item.format === "html" || currentFormat === "html" ? htmlEntry : jsEntry;
 
   const pairs: readonly {
     readonly path: string;

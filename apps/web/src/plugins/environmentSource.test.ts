@@ -1,3 +1,5 @@
+import { jsEntry } from "./catalog";
+import { fixtureManifest } from "../../scripts/pluginFixtures";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 import { completePluginFile, environmentSource } from "./environmentSource";
@@ -16,9 +18,9 @@ it("keeps the environment and catalog directory with the offline copy", async ()
     ["marketplace.json", JSON.stringify({ plugins: [{ name: "demo", source: "./plugins/demo" }] })],
     [
       "plugins/demo/plugin.json",
-      JSON.stringify({ id: "demo", apiVersion: 1, format: "html", title: "Demo" }),
+      JSON.stringify(fixtureManifest({ id: "demo", apiVersion: 1, format: "html", title: "Demo" })),
     ],
-    ["plugins/demo/index.html", "<p>old</p>"],
+    ["plugins/demo/com.christopherlally.t3code-plugins/index.html", "<p>old</p>"],
   ]);
   const entries = await inspectSource({
     label: "Ubuntu",
@@ -40,7 +42,12 @@ it("keeps the environment and catalog directory with the offline copy", async ()
   await expect(environmentSource(saved, signal).read("../other")).rejects.toThrow("Invalid plugin");
 });
 
-const file = { relativePath: "index.js", contents: btoa("abc"), byteLength: 3, truncated: false };
+const file = {
+  relativePath: jsEntry,
+  contents: btoa("abc"),
+  byteLength: 3,
+  truncated: false,
+};
 it("rejects outside links and oversized files before requesting a download", async () => {
   const unexpected = async () => {
     throw Error("Unexpected download");

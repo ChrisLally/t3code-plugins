@@ -1,8 +1,8 @@
 import { randomUUID } from "~/lib/utils";
 import * as React from "react";
 import type { FrontendPlugin } from "./types";
-import { htmlMetadata, type Installed } from "./catalog";
-import { packageRevision } from "./package";
+import { jsEntry, type Installed } from "./catalog";
+import { packageRevision, pluginMetadata } from "./package";
 
 export async function read(path: string, signal?: AbortSignal) {
   const response = await fetch(path, { cache: "no-store", signal: signal ?? null });
@@ -22,9 +22,10 @@ export async function load(item: Installed, signal?: AbortSignal) {
   if (revision !== item.revision)
     throw new Error("Files have changed. Refresh the registry and review the new build.");
   if (item.format === "html") {
-    const meta = htmlMetadata(JSON.parse(pages.get("plugin.json")!));
+    const meta = pluginMetadata(pages.get("plugin.json")!);
     const html = pages.get("page.txt");
     if (
+      !("format" in meta) ||
       typeof html !== "string" ||
       typeof item.title !== "string" ||
       !item.connect ||
@@ -44,7 +45,7 @@ export async function load(item: Installed, signal?: AbortSignal) {
   }
   if (item.hostModules) await exposeHostModules();
   signal?.throwIfAborted();
-  const path = root + "index.js";
+  const path = root + jsEntry;
   const { default: activate } = await import(/* @vite-ignore */ path);
   signal?.throwIfAborted();
   return activateFactory(activate, item);

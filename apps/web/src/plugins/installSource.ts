@@ -13,6 +13,8 @@ import {
   pluginMetadata,
 } from "./package";
 import {
+  jsEntry,
+  htmlEntry,
   iconPaths,
   pluginIdPattern,
   parseScreenshots,
@@ -226,7 +228,7 @@ export async function prepareSnapshot(snapshot: Snapshot): Promise<Prepared> {
   const files = packageFiles(meta, readme !== undefined);
   const item = await inspectPackage(meta, source, files, (path) => {
     if (path === "plugin.json") return manifest;
-    if (path === "index.js" || path === "page.txt") return code;
+    if (path === jsEntry || path === "page.txt") return code;
     if (path === "README.md" && readme !== undefined) return readme;
     const image = images.get(path);
     if (!image) throw Error("Missing stored file: " + path);
@@ -309,7 +311,7 @@ export async function inspectSource(
     const meta = pluginMetadata(manifest);
     if (source.origin?.kind === "bundled" && source.origin.id !== meta.id)
       throw Error("Bundled plugin ID does not match its manifest.");
-    const entry = "format" in meta ? "index.html" : "index.js";
+    const entry = "format" in meta ? htmlEntry : jsEntry;
     const code = await source.read(entry, signal);
     if (code === undefined) throw Error("Missing " + entry + " next to plugin.json.");
     const readme = await source.read("README.md", signal);
@@ -532,7 +534,7 @@ function childSource(
 export async function prepareLocalEdit(current: Snapshot, path: string, contents: string) {
   const before = pluginMetadata(current.manifest);
   const html = "format" in before;
-  const entry = html ? "index.html" : "index.js";
+  const entry = html ? htmlEntry : jsEntry;
   if (path !== entry && path !== "plugin.json" && path !== "README.md")
     throw Error("Only plugin text files can be edited.");
   const next = await prepareSnapshot({
@@ -563,7 +565,7 @@ export type PluginUpdateCheck =
 
 export function bundledChoice(item: Installed): Choice {
   const readFile = async (path: string) => {
-    if (item.format === "html" && path === "index.html") path = "page.txt";
+    if (item.format === "html" && path === htmlEntry) path = "page.txt";
     if (!item.files.includes(path)) return undefined;
     const response = await fetch("/plugins/" + item.id + "/" + item.revision + "/" + path, {
       cache: "no-store",

@@ -27,6 +27,9 @@ export interface Catalog {
   entries: Installed[];
   removed?: string[];
 }
+export const pluginNamespace = "com.christopherlally.t3code-plugins";
+export const jsEntry = pluginNamespace + "/index.js";
+export const htmlEntry = pluginNamespace + "/index.html";
 export const pluginIdPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const screenshotPathPattern = /^[\w-][\w.-]*(\/[\w-][\w.-]*)*\.(?:png|jpe?g|webp)$/i;
 const maxScreenshots = 6;
@@ -149,45 +152,6 @@ export function checkOrigins(origins: readonly string[]) {
     throw Error("Unapproved HTML plugin connection origin");
 }
 
-export function htmlMetadata(manifest: Record<string, unknown>) {
-  const {
-    format,
-    title,
-    connect = [],
-    id,
-    version,
-    description,
-    author,
-    icon,
-    screenshots,
-    apiVersion,
-    ...extra
-  } = manifest;
-  if (
-    format !== "html" ||
-    Object.keys(extra).length ||
-    typeof title !== "string" ||
-    !title.trim() ||
-    !Array.isArray(connect)
-  )
-    throw Error("Expected an HTML manifest with a title and no JavaScript contributions.");
-  checkOrigins(connect);
-  const parsedIcon = parseIcon(icon);
-  const parsedScreenshots = parseScreenshots(screenshots);
-  return {
-    format,
-    title,
-    connect,
-    id,
-    ...(version !== undefined ? { version } : {}),
-    description,
-    author,
-    ...(parsedIcon ? { icon: parsedIcon } : {}),
-    ...(parsedScreenshots ? { screenshots: parsedScreenshots } : {}),
-    apiVersion,
-  };
-}
-
 export function parseCatalog(value: unknown): Catalog {
   if (
     !value ||
@@ -230,7 +194,7 @@ export function parseCatalog(value: unknown): Catalog {
             .some(
               (path: string) => path !== "README.md" && !presentationImages(item).includes(path),
             )
-        : item.format !== undefined || !item.files.includes("index.js")) ||
+        : item.format !== undefined || !item.files.includes(jsEntry)) ||
       item.files.some(
         (f: unknown) => typeof f !== "string" || !/^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/.test(f),
       )

@@ -6,7 +6,7 @@ Build compiled plugins in their own repository. For live editing, set `T3_PLUGIN
 T3_PLUGIN_DIR=/absolute/path/to/catalog/plugins pnpm run dev:web
 ```
 
-Each development plugin needs a manifest, an installable `index.js` and a `src/entry.ts` default factory. Install it once through **Settings → Plugins → Install plugin → Browse**. The **Development** badge means the enabled plugin runs your current source with hot reload. Edits to that source leave the reviewed package unchanged. Set `VITE_PLUGIN_SOURCE=0` to test the saved copy. GitHub and Local folder installs always use their reviewed copies.
+Each development plugin needs a manifest, an installable `com.christopherlally.t3code-plugins/index.js` and a `src/entry.ts` default factory. Install it once through **Settings → Plugins → Install plugin → Browse**. The **Development** badge means the enabled plugin runs your current source with hot reload. Edits to that source leave the reviewed package unchanged. Set `VITE_PLUGIN_SOURCE=0` to test the saved copy. GitHub and Local folder installs always use their reviewed copies.
 
 ## Checkout installations
 

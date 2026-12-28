@@ -1,3 +1,4 @@
+import { fixtureManifest } from "../../scripts/pluginFixtures";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { discoverCatalog, inspectSource, type Source } from "./installSource";
@@ -51,13 +52,15 @@ function folder(files: Record<string, string>, reads: string[] = []): Source {
     },
   };
 }
-const manifest = JSON.stringify({ id: "demo", format: "html", apiVersion: 1, title: "Demo" });
+const manifest = JSON.stringify(
+  fixtureManifest({ id: "demo", format: "html", apiVersion: 1, title: "Demo" }),
+);
 it("scans one level, skips invalid paths and only downloads code on selection", async () => {
   const reads: string[] = [];
   const source = folder(
     {
       "one/plugin.json": manifest,
-      "one/index.html": "<p>demo</p>",
+      "one/com.christopherlally.t3code-plugins/index.html": "<p>demo</p>",
       "two/plugin.json": manifest,
       "broken/plugin.json": "{",
     },
@@ -149,7 +152,7 @@ it("cancels inspection without invalidating the catalog", async () => {
       if (path === "marketplace.json")
         return JSON.stringify({ plugins: [{ name: "one", source: "one" }] });
       if (path === "one/plugin.json") return manifest;
-      if (path === "one/index.html") return "<p>demo</p>";
+      if (path === "one/com.christopherlally.t3code-plugins/index.html") return "<p>demo</p>";
     },
   };
   const { entries } = await discoverCatalog(root);

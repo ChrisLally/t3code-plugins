@@ -1,3 +1,4 @@
+import { fixtureManifest } from "../../scripts/pluginFixtures";
 import { expect, it, vi } from "vite-plus/test";
 import {
   pluginSnapshot,
@@ -28,7 +29,7 @@ it("requires approval of verified HTML bytes and origins, then unregisters edite
   const revision = async () =>
     hash(
       JSON.stringify([
-        [files[0], await hash(JSON.stringify(manifest))],
+        [files[0], await hash(JSON.stringify(fixtureManifest(manifest)))],
         [files[1], await hash(page)],
       ]),
     );
@@ -37,7 +38,7 @@ it("requires approval of verified HTML bytes and origins, then unregisters edite
   const values = new Map<string, string>();
   const read = vi.fn(async (path: string) => {
     if (path.endsWith("registry.json")) return Response.json(catalog);
-    if (path.endsWith("plugin.json")) return Response.json(manifest);
+    if (path.endsWith("plugin.json")) return Response.json(fixtureManifest(manifest));
     if (path.endsWith("page.txt")) return new Response(page);
     throw Error("Unexpected file " + path);
   });

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./package";
 import { clientStore } from "./clientStore";
 import {
   base64ToBytes,
@@ -19,6 +20,8 @@ import * as React from "react";
 import type { FrontendPlugin } from "./types";
 import { validatePlugins } from "./validate";
 import {
+  jsEntry,
+  htmlEntry,
   iconPaths,
   parseIcon,
   parseCatalog,
@@ -136,9 +139,10 @@ export type DevSourcePlugin = {
 async function discoverDevSources(): Promise<DevSourcePlugin[]> {
   const directory = import.meta.env.T3_PLUGIN_DIR;
   if (!import.meta.env.DEV || !directory || import.meta.env.VITE_PLUGIN_SOURCE === "0") return [];
-  const manifests = import.meta.glob<{ default: Omit<Installed, "revision" | "files"> }>(
-    "@dev-plugins/*/plugin.json",
-  );
+  const manifests = import.meta.glob<string>("@dev-plugins/*/plugin.json", {
+    query: "?raw",
+    import: "default",
+  });
   const entries = import.meta.glob<{ default: () => FrontendPlugin }>(
     "@dev-plugins/*/src/entry.ts",
   );
@@ -160,7 +164,7 @@ async function discoverDevSources(): Promise<DevSourcePlugin[]> {
   )) {
     const loadManifest = manifests[entryPath.replace(/\/src\/entry\.ts$/, "/plugin.json")];
     if (!loadManifest) continue;
-    const { default: manifest } = await loadManifest();
+    const manifest = pluginMetadata(await loadManifest());
     const root = entryPath.slice(0, -"src/entry.ts".length);
     const devIcons = await Promise.all(
       iconPaths(parseIcon(manifest.icon)).map(async (path) => {
@@ -416,7 +420,7 @@ async function readPluginPackage(id: string): Promise<InspectablePackage | null>
   const ordered = row.files
     .filter((file) => !imagePaths.has(file))
     .sort((a, b) => {
-      const entry = row.format === "html" ? "page.txt" : "index.js";
+      const entry = row.format === "html" ? "page.txt" : jsEntry;
       if (a === entry) return -1;
       if (b === entry) return 1;
       if (a === "plugin.json") return -1;
@@ -436,7 +440,7 @@ async function readPluginPackage(id: string): Promise<InspectablePackage | null>
   const files: InspectableFile[] = ordered.map((name) => {
     if (name === "README.md" && readme !== undefined) return { path: name, contents: readme };
     return {
-      path: row.format === "html" && name === "page.txt" ? "index.html" : name,
+      path: row.format === "html" && name === "page.txt" ? htmlEntry : name,
       load: () => loadText(name),
     };
   });

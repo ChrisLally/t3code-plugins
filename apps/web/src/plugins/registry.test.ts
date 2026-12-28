@@ -1,3 +1,5 @@
+import { jsEntry } from "./catalog";
+import { fixtureManifest } from "../../scripts/pluginFixtures";
 import { clientStore, type ClientRecord } from "./clientStore";
 import { prepareSnapshot } from "./installSource";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -19,7 +21,7 @@ const sample = {
   version: "1",
   apiVersion: 1,
   revision: "a".repeat(64),
-  files: ["index.js"],
+  files: [jsEntry],
   enabled: true,
 };
 const activate = async ({ id }: Installed) => ({ id, replace: { settingsAccount: () => null } });
@@ -123,7 +125,7 @@ it("uses one live source entry, preserves installed approvals and respects remov
   const prepared = await prepareSnapshot({
     source: "Included with this frontend",
     origin: { kind: "bundled", id: built.id },
-    manifest: JSON.stringify({ id: built.id, apiVersion: 1 }),
+    manifest: JSON.stringify(fixtureManifest({ id: built.id, apiVersion: 1 })),
     code: "export default function activate() {}",
   });
   const records = new Map<string, ClientRecord>();

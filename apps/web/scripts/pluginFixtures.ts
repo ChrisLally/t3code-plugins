@@ -3,28 +3,45 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeOS from "node:os";
 
+import { pluginNamespace, jsEntry, htmlEntry } from "../src/plugins/catalog.ts";
+import { manifestSchema } from "../src/plugins/package.ts";
+
+export function fixtureManifest({ id, title, author, version, ...ui }: Record<string, unknown>) {
+  return {
+    $schema: manifestSchema,
+    name: id,
+    displayName: title,
+    author: author ? { name: author } : undefined,
+    version,
+    extensions: { [pluginNamespace]: ui },
+  };
+}
+
 // Synthetic packages keep installer tests independent of any published catalog.
 export function writePluginFixture(dir: string, id = "project-notes", html = false) {
-  NodeFS.mkdirSync(dir, { recursive: true });
+  NodeFS.mkdirSync(NodePath.join(dir, pluginNamespace), { recursive: true });
   const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-  const light = "screenshots/counter-light.png";
-  const dark = "screenshots/counter-dark.png";
+  const light = pluginNamespace + "/screenshots/counter-light.png";
+  const dark = pluginNamespace + "/screenshots/counter-dark.png";
   const manifest = {
     id,
     apiVersion: 1,
-    icon: { mask: "mark.png" },
+    icon: { mask: pluginNamespace + "/mark.png" },
     ...(html ? { format: "html", title: "Counter", screenshots: [{ light, dark }] } : {}),
   };
-  NodeFS.writeFileSync(NodePath.join(dir, "plugin.json"), JSON.stringify(manifest));
-  NodeFS.writeFileSync(NodePath.join(dir, "mark.png"), png);
+  NodeFS.writeFileSync(
+    NodePath.join(dir, "plugin.json"),
+    JSON.stringify(fixtureManifest(manifest)),
+  );
+  NodeFS.writeFileSync(NodePath.join(dir, pluginNamespace + "/mark.png"), png);
   NodeFS.writeFileSync(NodePath.join(dir, "README.md"), "# Counter");
   if (html) {
-    NodeFS.mkdirSync(NodePath.join(dir, "screenshots"));
+    NodeFS.mkdirSync(NodePath.join(dir, pluginNamespace + "/screenshots"));
     for (const path of [light, dark]) NodeFS.writeFileSync(NodePath.join(dir, path), png);
-    NodeFS.writeFileSync(NodePath.join(dir, "index.html"), "<p>Test</p>");
+    NodeFS.writeFileSync(NodePath.join(dir, htmlEntry), "<p>Test</p>");
   } else {
     NodeFS.writeFileSync(
-      NodePath.join(dir, "index.js"),
+      NodePath.join(dir, jsEntry),
       `export default function activate({ React }) {
       return { id: ${JSON.stringify(id)}, contribute: { toolsTabs: [
         { id: "notes", label: "Notes", hashSegment: "notes", Component: () => React.createElement("p", null, "Temporary notes") }

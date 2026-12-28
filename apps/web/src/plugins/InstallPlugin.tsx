@@ -722,10 +722,8 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                         <div className="space-y-1">
                           <p className="font-medium">Choose a plugin or marketplace folder</p>
                           <p className="text-xs text-muted-foreground">
-                            Select a folder containing <code>plugin.json</code> alongside{" "}
-                            <code>index.js</code> or <code>index.html</code> (plus optional{" "}
-                            <code>README.md</code> and PNG/JPEG/WebP screenshots), or a catalog
-                            folder with <code>marketplace.json</code>.
+                            Select the plugin root containing <code>plugin.json</code> and the UI
+                            subfolder, or a catalog folder with <code>marketplace.json</code>.
                           </p>
                         </div>
                         <Button

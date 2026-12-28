@@ -4,12 +4,14 @@ Open **Settings → Plugins → Install plugin**. Use **Browse** to load the [pl
 
 Review the description, source, revision and requested access. If you trust the package, choose **Install plugin**. GitHub installs use the displayed commit. You can install from a folder on this device even if the server runs elsewhere.
 
+**Upgrading from the previous manifest format?** Save any client-only edits before upgrading the frontend. Old packages need to be reinstalled from a source using the [current manifest](./plugins-api.md#package-files). Review the new revision before enabling it.
+
 ## Install from a connected environment
 
 Use this when an agent built the plugin on another computer. The environment must be connected and allow file reads. You can install without registering a T3 project.
 
 1. Choose **Install plugin → Environment** and select the environment that holds the files.
-2. Paste an absolute folder path or choose **Browse folders**. Start with an empty path to browse from the home folder. Select the directory containing `plugin.json` and its built `index.js` or `index.html`, or a catalog containing `marketplace.json`.
+2. Paste an absolute folder path or choose **Browse folders**. Start with an empty path to browse from the home folder. Select the directory containing `plugin.json` and the `com.christopherlally.t3code-plugins/` folder, or a catalog containing `marketplace.json`.
 3. Choose **Inspect source**. For a catalog, select an entry. Review the files and permissions before installing. JavaScript runs with the privileges of your Desktop frontend, even when the original files live elsewhere.
 
 Desktop keeps the reviewed copy on this client. Disconnecting the source environment does not disable the plugin. Reconnect and choose **Check for updates** in the plugin’s Settings to review changes to the original. Uninstalling leaves those files intact.

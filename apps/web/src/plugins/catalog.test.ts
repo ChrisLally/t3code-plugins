@@ -1,3 +1,4 @@
+import { jsEntry, pluginNamespace } from "./catalog";
 import { describe, expect, it } from "vite-plus/test";
 import { parseCatalog, parseIcon, presentationImages } from "./catalog";
 const sample = {
@@ -5,7 +6,7 @@ const sample = {
   version: "1",
   apiVersion: 1,
   revision: "a".repeat(64),
-  files: ["index.js", "assets/style.css"],
+  files: [jsEntry, "assets/style.css"],
 };
 const registry = { installation: "e".repeat(32), entries: [sample] };
 describe("on-disk catalog", () => {
@@ -19,18 +20,22 @@ describe("on-disk catalog", () => {
             ...sample,
             screenshots: [
               {
-                light: "screenshots/demo-light.png",
-                dark: "screenshots/demo-dark.png",
+                light: pluginNamespace + "/screenshots/demo-light.png",
+                dark: pluginNamespace + "/screenshots/demo-dark.png",
                 alt: "Preview",
               },
-              { dark: "screenshots/only-dark.png" },
+              { dark: pluginNamespace + "/screenshots/only-dark.png" },
             ],
           },
         ],
       }).entries[0]?.screenshots,
     ).toEqual([
-      { light: "screenshots/demo-light.png", dark: "screenshots/demo-dark.png", alt: "Preview" },
-      { dark: "screenshots/only-dark.png" },
+      {
+        light: pluginNamespace + "/screenshots/demo-light.png",
+        dark: pluginNamespace + "/screenshots/demo-dark.png",
+        alt: "Preview",
+      },
+      { dark: pluginNamespace + "/screenshots/only-dark.png" },
     ]);
     expect(parseCatalog({ ...registry, removed: ["bundled"] }).removed).toEqual(["bundled"]);
   });
@@ -50,12 +55,12 @@ describe("on-disk catalog", () => {
     { id: "../escape" },
     { version: "" },
     { version: 123 },
-    { files: ["index.js", "x/../other"] },
+    { files: [jsEntry, "x/../other"] },
     { files: ["x.js"] },
     { revision: "old" },
     { description: 42 },
-    { files: ["index.js", "https://example.org"] },
-    { screenshots: ["screenshots/icon.svg"] },
+    { files: [jsEntry, "https://example.org"] },
+    { screenshots: [pluginNamespace + "/screenshots/icon.svg"] },
     { screenshots: ["../escape.png"] },
     { screenshots: ["https://example.org/pic.png"] },
     { screenshots: [{ src: "a.png" }, { src: "a.png" }] },
@@ -70,12 +75,12 @@ describe("on-disk catalog", () => {
 describe("plugin icons", () => {
   it("collects only declared artwork, including both theme variants", () => {
     for (const icon of [
-      "mark.png",
-      { src: "mark.png", background: "#6767Af" },
-      { mask: "mark.png" },
+      pluginNamespace + "/mark.png",
+      { src: pluginNamespace + "/mark.png", background: "#6767Af" },
+      { mask: pluginNamespace + "/mark.png" },
     ]) {
       expect(parseIcon(icon)).toEqual(icon);
-      expect(presentationImages({ icon })).toEqual(["mark.png"]);
+      expect(presentationImages({ icon })).toEqual([pluginNamespace + "/mark.png"]);
     }
     const icon = {
       light: "a.png",
@@ -105,7 +110,7 @@ describe("plugin icons", () => {
       { light: "#123456" },
       { light: "#ffffff", dark: "black" },
     ]) {
-      expect(() => parseIcon({ src: "mark.png", background })).toThrow();
+      expect(() => parseIcon({ src: pluginNamespace + "/mark.png", background })).toThrow();
     }
   });
 });

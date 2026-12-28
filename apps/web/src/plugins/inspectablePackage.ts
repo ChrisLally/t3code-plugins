@@ -1,3 +1,4 @@
+import { jsEntry, htmlEntry } from "./catalog";
 import type { Prepared, Snapshot, SnapshotScreenshot, ScreenshotImage } from "./installSource";
 
 export type InspectableFile = { readonly path: string } & (
@@ -31,7 +32,7 @@ export interface InspectablePackage {
 }
 
 export function snapshotToPackage(snapshot: Snapshot, format?: "html"): InspectablePackage {
-  const entryPath = format === "html" ? "index.html" : "index.js";
+  const entryPath = format === "html" ? htmlEntry : jsEntry;
   const files: InspectableFile[] = [
     { path: entryPath, contents: snapshot.code },
     { path: "plugin.json", contents: snapshot.manifest },

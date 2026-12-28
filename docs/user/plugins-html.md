@@ -1,13 +1,13 @@
 # HTML plugins
 
-An HTML plugin contributes one thread surface. Start with [the two-file tutorial](./plugins-first.md). The host reads `format: "html"` and the required title from the manifest. Each open tab owns its page state. Disabling the plugin or replacing the page closes its tabs.
+An HTML plugin contributes one thread surface. Start with [the two-file tutorial](./plugins-first.md). The host reads `format: "html"` and the required `displayName` from the manifest. Each open tab owns its page state. Disabling the plugin or replacing the page closes its tabs.
 
 ## Theme and scripts
 
-To write a surface, copy [Counter](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/counter/plugin.json) and its [self-contained page](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/counter/index.html). Give the manifest a unique lowercase hyphenated ID and a title. Keep scripts and styles inline. The host sets the color scheme and CSS variables such as `--background` and `--foreground`.
+To write a surface, copy [Counter](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/counter/plugin.json) and its [self-contained page](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/counter/com.christopherlally.t3code-plugins/index.html). Give the manifest a unique lowercase hyphenated `name` and a `displayName`. Keep scripts and styles inline. The host sets the color scheme and CSS variables such as `--background` and `--foreground`.
 
 ## Connect to an API
 
-Omit `connect` to block fetch and WebSocket requests. The only supported entry is `"connect": ["https://api.github.com"]`. See the [GitHub manifest](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/github-dashboard/plugin.json). Use public data, omit credentials and reject redirects. Read the [sandbox limits](./plugins-security.md).
+In the extension object, omit `connect` to block fetch and WebSocket requests. The only supported entry is `"connect": ["https://api.github.com"]`. See the [GitHub manifest](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/github-dashboard/plugin.json). Use public data, omit credentials and reject redirects. Read the [sandbox limits](./plugins-security.md).
 
 For a checkout installation, the installer serves the HTML as `page.txt`. Keep the original file named `index.html`.

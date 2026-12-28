@@ -3,7 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
-import { parseCatalog, presentationImages } from "../src/plugins/catalog.ts";
+import { jsEntry, htmlEntry, parseCatalog, presentationImages } from "../src/plugins/catalog.ts";
 import {
   inspectPackage,
   verifyImage,
@@ -30,7 +30,7 @@ function discoverBundledPlugins() {
     const entryPath = NodePath.join(dir, "src/entry.ts");
     if (!NodeFS.existsSync(manifestPath) || !NodeFS.existsSync(entryPath)) continue;
     const manifest = pluginMetadata(NodeFS.readFileSync(manifestPath, "utf8"));
-    if (!NodeFS.existsSync(NodePath.join(dir, "index.js")))
+    if (!NodeFS.existsSync(NodePath.join(dir, jsEntry)))
       throw Error("Build the plugin before starting development: " + dir);
     result.push({ id: manifest.id, dir });
   }
@@ -62,7 +62,7 @@ export async function inspect(dir, source) {
 }
 
 function sourceName(html, name) {
-  return html && name === "page.txt" ? "index.html" : name;
+  return html && name === "page.txt" ? htmlEntry : name;
 }
 
 function inspectFiles(dir, source, built, published = false) {
@@ -72,7 +72,7 @@ function inspectFiles(dir, source, built, published = false) {
   const manifest = pluginMetadata(NodeFS.readFileSync(manifestPath, "utf8"));
   const html = manifest.format === "html";
   if (
-    NodeFS.lstatSync(NodePath.join(dir, html ? "index.js" : "index.html"), {
+    NodeFS.lstatSync(NodePath.join(dir, html ? jsEntry : htmlEntry), {
       throwIfNoEntry: false,
     })
   )
@@ -109,6 +109,11 @@ function inspectFiles(dir, source, built, published = false) {
           ". Select the plugin root or build it locally first.",
       );
     if (!stat.isFile()) throw Error("Only regular files are supported");
+    if (
+      NodeFS.realpathSync(resolve(name)) !==
+      NodePath.resolve(NodeFS.realpathSync(dir), sourceName(html && !published, name))
+    )
+      throw Error("Plugin files must stay inside the plugin directory.");
     if (images.has(name) || name === "README.md") {
       if (inside(dir, name) !== NodePath.join(NodeFS.realpathSync(dir), name))
         throw Error("Presentation files must be regular files inside the plugin: " + name);
@@ -230,7 +235,7 @@ function validateClientBuild(dir, entry) {
     const allowed = new Set(packageFiles(entry, true));
     if (
       entry.files.some((file) => !allowed.has(file)) ||
-      NodeFS.statSync(NodePath.join(dir, "index.js")).size > jsLimit
+      NodeFS.statSync(NodePath.join(dir, jsEntry)).size > jsLimit
     )
       throw Error(
         entry.id + " must ship a single index.js of at most 2 MiB for client installation.",

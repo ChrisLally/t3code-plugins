@@ -1,4 +1,5 @@
-import { writePluginFixture, writeCatalogFixture } from "./pluginFixtures.ts";
+import { jsEntry, htmlEntry, pluginNamespace } from "../src/plugins/catalog.ts";
+import { fixtureManifest, writePluginFixture, writeCatalogFixture } from "./pluginFixtures.ts";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeTest from "node:test";
 import * as NodeAssert from "node:assert/strict";
@@ -45,13 +46,18 @@ NodeTest.test(
       output,
     );
     NodeAssert.deepEqual(
-      NodeFS.readdirSync(NodePath.join(output, entry.id, entry.revision)).sort(),
-      ["README.md", "index.js", "mark.png", "plugin.json"],
+      NodeFS.readdirSync(NodePath.join(output, entry.id, entry.revision), {
+        recursive: true,
+        encoding: "utf8",
+      })
+        .map((name) => name.split(NodePath.sep).join("/"))
+        .sort(),
+      ["README.md", pluginNamespace, jsEntry, pluginNamespace + "/mark.png", "plugin.json"],
     );
-    const icon = NodePath.join(root, "mark.png");
+    const icon = NodePath.join(root, pluginNamespace + "/mark.png");
     NodeFS.writeFileSync(icon, "not an image");
     await NodeAssert.rejects(() => inspect(root), /image format/);
-    NodeFS.unlinkSync(NodePath.join(root, "index.js"));
+    NodeFS.unlinkSync(NodePath.join(root, jsEntry));
     await NodeAssert.rejects(() => inspect(root), /Missing index.js/);
   },
 );
@@ -98,21 +104,18 @@ NodeTest.test(
     await publish(dir, state, output);
     const manifest = () =>
       JSON.parse(NodeFS.readFileSync(NodePath.join(output, "registry.json"), "utf8"));
-    const url = NodeURL.pathToFileURL(NodePath.join(output, entry.id, entry.revision, "index.js"));
+    const url = NodeURL.pathToFileURL(NodePath.join(output, entry.id, entry.revision, jsEntry));
     const { default: activate } = await import(url.href);
     const tab = activate({ React }).contribute.toolsTabs[0];
     NodeAssert.match(renderToStaticMarkup(React.createElement(tab.Component)), /Temporary notes/);
-    NodeFS.writeFileSync(NodePath.join(source, "index.js"), "// custom edit");
+    NodeFS.writeFileSync(NodePath.join(source, jsEntry), "// custom edit");
     await NodeAssert.rejects(() => publish(dir, state, output), /Source changed/);
     NodeAssert.equal(manifest().entries[0].revision, entry.revision);
     await publish(dir, { ...state, items: [] }, output);
     NodeAssert.deepEqual(manifest().entries, []);
-    NodeAssert.equal(
-      NodeFS.readFileSync(NodePath.join(source, "index.js"), "utf8"),
-      "// custom edit",
-    );
-    NodeFS.renameSync(NodePath.join(source, "index.js"), NodePath.join(source, "other.js"));
-    NodeFS.symlinkSync(NodePath.join(source, "other.js"), NodePath.join(source, "index.js"));
+    NodeAssert.equal(NodeFS.readFileSync(NodePath.join(source, jsEntry), "utf8"), "// custom edit");
+    NodeFS.renameSync(NodePath.join(source, jsEntry), NodePath.join(source, "other.js"));
+    NodeFS.symlinkSync(NodePath.join(source, "other.js"), NodePath.join(source, jsEntry));
     await NodeAssert.rejects(() => inspect(source), /regular files/);
   },
 );
@@ -132,11 +135,14 @@ NodeTest.test(
     ]) {
       NodeFS.cpSync(new URL("../" + file, import.meta.url), NodePath.join(web, file));
     }
+    NodeFS.mkdirSync(NodePath.join(root, "plugins/bundled/com.christopherlally.t3code-plugins"), {
+      recursive: true,
+    });
     const bundledSrc = NodePath.join(root, "plugins/bundled/src");
     NodeFS.mkdirSync(bundledSrc, { recursive: true });
     NodeFS.writeFileSync(
       NodePath.join(root, "plugins/bundled/plugin.json"),
-      JSON.stringify({ id: "bundled", version: "1.0.0", apiVersion: 1 }),
+      JSON.stringify(fixtureManifest({ id: "bundled", version: "1.0.0", apiVersion: 1 })),
     );
     NodeFS.writeFileSync(
       NodePath.join(bundledSrc, "entry.ts"),
@@ -176,12 +182,13 @@ NodeTest.test(
     const published = await catalog();
     NodeAssert.equal(published.installation, initial.installation);
     const item = published.entries[0];
-    const url = "plugins/" + item.id + "/" + item.revision + "/index.js";
+    const url =
+      "plugins/" + item.id + "/" + item.revision + "/com.christopherlally.t3code-plugins/index.js";
     const response = await get(url);
     NodeAssert.match(response.headers.get("content-type"), /javascript/);
     NodeAssert.deepEqual(
       Buffer.from(await response.arrayBuffer()),
-      NodeFS.readFileSync(NodePath.join(source, "index.js")),
+      NodeFS.readFileSync(NodePath.join(source, jsEntry)),
     );
     run("remove", item.id);
     NodeAssert.equal((await get(url)).status, 404);
@@ -193,9 +200,9 @@ NodeTest.test(
       "plugin.json",
       "page.txt",
       "README.md",
-      "mark.png",
-      "screenshots/counter-light.png",
-      "screenshots/counter-dark.png",
+      pluginNamespace + "/mark.png",
+      pluginNamespace + "/screenshots/counter-light.png",
+      pluginNamespace + "/screenshots/counter-dark.png",
     ]);
     const base = "plugins/counter/" + html.revision + "/";
     const page = await get(base + "page.txt");
@@ -203,10 +210,10 @@ NodeTest.test(
     NodeAssert.equal(page.headers.get("x-content-type-options"), "nosniff");
     NodeAssert.equal(
       await page.text(),
-      NodeFS.readFileSync(NodePath.join(counter, "index.html"), "utf8"),
+      NodeFS.readFileSync(NodePath.join(counter, htmlEntry), "utf8"),
     );
-    NodeAssert.equal((await get(base + "index.html")).status, 404);
-    NodeFS.appendFileSync(NodePath.join(counter, "index.html"), "<!-- changed -->");
+    NodeAssert.equal((await get(base + htmlEntry)).status, 404);
+    NodeFS.appendFileSync(NodePath.join(counter, htmlEntry), "<!-- changed -->");
     NodeFS.writeFileSync(
       NodePath.join(web, "marketplace.json"),
       JSON.stringify({ plugins: [{ name: "demo", source: "./counter" }] }),
@@ -215,16 +222,16 @@ NodeTest.test(
     const reinstalled = (await catalog()).entries;
     NodeAssert.equal(reinstalled.length, 1);
     NodeAssert.notEqual(reinstalled[0].revision, html.revision);
-    NodeFS.writeFileSync(NodePath.join(counter, "index.js"), "");
+    NodeFS.writeFileSync(NodePath.join(counter, jsEntry), "");
     await NodeAssert.rejects(() => inspect(counter), /mixed/);
-    NodeFS.unlinkSync(NodePath.join(counter, "index.js"));
-    NodeFS.unlinkSync(NodePath.join(counter, "index.html"));
-    NodeFS.symlinkSync("plugin.json", NodePath.join(counter, "index.html"));
+    NodeFS.unlinkSync(NodePath.join(counter, jsEntry));
+    NodeFS.unlinkSync(NodePath.join(counter, htmlEntry));
+    NodeFS.symlinkSync("plugin.json", NodePath.join(counter, htmlEntry));
     await NodeAssert.rejects(() => inspect(counter), /regular/);
     run("remove", "counter");
     NodeFS.copyFileSync(
       NodePath.join(bundledSrc, "entry.ts"),
-      NodePath.join(root, "plugins/bundled/index.js"),
+      NodePath.join(root, "plugins/bundled/com.christopherlally.t3code-plugins/index.js"),
     );
     const develop = (...args) =>
       NodeChildProcess.execFileSync(process.execPath, ["scripts/plugins.mjs", ...args], {
@@ -276,14 +283,13 @@ NodeTest.test(
       const published = NodePath.join(output, name, item.revision);
       NodeAssert.deepEqual(NodeFS.readdirSync(published).sort(), [
         "README.md",
-        "mark.png",
+        pluginNamespace,
         "page.txt",
         "plugin.json",
-        "screenshots",
       ]);
       NodeAssert.deepEqual(
         NodeFS.readFileSync(NodePath.join(published, "page.txt")),
-        NodeFS.readFileSync(NodePath.join(root, "index.html")),
+        NodeFS.readFileSync(NodePath.join(root, htmlEntry)),
       );
     }
   },

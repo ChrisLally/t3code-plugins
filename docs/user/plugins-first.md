@@ -6,14 +6,19 @@ Create a folder named `my-dashboard` on the computer running Desktop. Add these 
 
 ```json
 {
-  "format": "html",
-  "id": "my-dashboard",
-  "title": "My dashboard",
-  "apiVersion": 1
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "my-dashboard",
+  "displayName": "My dashboard",
+  "extensions": {
+    "com.christopherlally.t3code-plugins": {
+      "apiVersion": 1,
+      "format": "html"
+    }
+  }
 }
 ```
 
-## index.html
+## com.christopherlally.t3code-plugins/index.html
 
 ```html
 <!doctype html>

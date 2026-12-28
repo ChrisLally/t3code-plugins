@@ -1,5 +1,7 @@
 import {
-  htmlMetadata,
+  checkOrigins,
+  jsEntry,
+  pluginNamespace,
   pluginIdPattern,
   parseCatalog,
   parseIcon,
@@ -66,36 +68,93 @@ export function verifyImage(path: string, bytes: Uint8Array) {
   return mimeType;
 }
 
+export const manifestSchema = "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json";
+
+function object(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+const strings = [
+  "version",
+  "displayName",
+  "description",
+  "homepage",
+  "repository",
+  "license",
+  "privacyPolicyUrl",
+  "termsOfServiceUrl",
+];
+const fields = new Set(["$schema", "name", "author", "keywords", "extensions", ...strings]);
+
 export function pluginMetadata(text: string) {
-  const manifest = JSON.parse(checked(text));
+  const data: unknown = JSON.parse(checked(text));
+  if (!object(data) || data.$schema !== manifestSchema)
+    throw Error("Expected an Agent Plugins 1.1.0 plugin.json. Reinstall from an updated source.");
+  for (const key of Object.keys(data)) {
+    if (!fields.has(key)) console.warn("Ignoring unknown plugin.json field", key);
+  }
+  const { name, author, extensions, keywords } = data;
+  if (typeof name !== "string" || name.length > 64 || !pluginIdPattern.test(name))
+    throw Error("Use a lowercase hyphenated plugin name of up to 64 characters for T3 Code.");
+  for (const field of strings)
+    if (data[field] !== undefined && typeof data[field] !== "string")
+      throw Error("Invalid plugin.json field: " + field);
   if (
-    !manifest ||
-    manifest.apiVersion !== 1 ||
-    typeof manifest.id !== "string" ||
-    !pluginIdPattern.test(manifest.id)
+    author !== undefined &&
+    (!object(author) ||
+      Object.entries(author).some(
+        ([key, value]) => !["name", "email", "url"].includes(key) || typeof value !== "string",
+      ))
   )
-    throw Error("Expected a plugin.json with an ID and apiVersion 1.");
-  if (manifest.format === "html") return htmlMetadata(manifest);
+    throw Error("Invalid plugin.json author.");
   if (
-    manifest.format !== undefined ||
-    (manifest.hostModules !== undefined && typeof manifest.hostModules !== "boolean") ||
-    manifest.connect !== undefined
+    keywords !== undefined &&
+    (!Array.isArray(keywords) || keywords.some((k) => typeof k !== "string"))
+  )
+    throw Error("Invalid plugin.json keywords.");
+  if (
+    !object(extensions) ||
+    !Object.values(extensions).every(object) ||
+    !object(extensions[pluginNamespace])
+  )
+    throw Error("Expected a " + pluginNamespace + " extension in plugin.json.");
+  const ui = extensions[pluginNamespace];
+  if (
+    ui.apiVersion !== 1 ||
+    Object.keys(ui).some(
+      (key) =>
+        !["apiVersion", "format", "hostModules", "connect", "icon", "screenshots"].includes(key),
+    )
+  )
+    throw Error("Expected a supported T3 Code plugin extension with apiVersion 1.");
+  const icon = parseIcon(ui.icon);
+  const screenshots = parseScreenshots(ui.screenshots);
+  const meta = {
+    id: name,
+    apiVersion: ui.apiVersion,
+    ...(typeof data.displayName === "string" ? { title: data.displayName } : {}),
+    ...(typeof data.description === "string" ? { description: data.description } : {}),
+    ...(typeof data.version === "string" ? { version: data.version } : {}),
+    ...(typeof author?.name === "string" ? { author: author.name } : {}),
+    ...(icon ? { icon } : {}),
+    ...(screenshots ? { screenshots } : {}),
+  };
+  if (presentationImages(meta).some((path) => !path.startsWith(pluginNamespace + "/")))
+    throw Error("Plugin artwork must be inside " + pluginNamespace + "/.");
+  if (ui.format === "html") {
+    const { connect = [] } = ui;
+    if (ui.hostModules !== undefined || !meta.title?.trim() || !Array.isArray(connect))
+      throw Error("Expected an HTML manifest with a displayName and no JavaScript contributions.");
+    checkOrigins(connect);
+    return { ...meta, format: "html" as const, connect };
+  }
+  if (
+    ui.format !== undefined ||
+    (ui.hostModules !== undefined && typeof ui.hostModules !== "boolean") ||
+    ui.connect !== undefined
   )
     throw Error("Expected a JavaScript or HTML plugin with a valid manifest.");
-  const { id, title, icon, version, description, author, screenshots } = manifest;
-  const parsedIcon = parseIcon(icon);
-  const parsedScreenshots = parseScreenshots(screenshots);
-  return {
-    id,
-    ...(manifest.hostModules ? { hostModules: true } : {}),
-    ...(title !== undefined ? { title } : {}),
-    ...(parsedIcon ? { icon: parsedIcon } : {}),
-    ...(version !== undefined ? { version } : {}),
-    description,
-    author,
-    ...(parsedScreenshots ? { screenshots: parsedScreenshots } : {}),
-    apiVersion: 1,
-  };
+  return { ...meta, ...(ui.hostModules ? { hostModules: true } : {}) };
 }
 
 // Preserve published paths and ordering. HTML is served as inert text.
@@ -103,7 +162,7 @@ export function packageFiles(meta: ReturnType<typeof pluginMetadata>, hasReadme:
   const html = "format" in meta;
   const files = [
     "plugin.json",
-    html ? "page.txt" : "index.js",
+    html ? "page.txt" : jsEntry,
     ...(hasReadme ? ["README.md"] : []),
     ...presentationImages(meta),
   ];
