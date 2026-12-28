@@ -20,6 +20,8 @@ Leave all upstream locale catalogs untouched, including `apps/web/src/i18n/trans
 
 ## Verification
 
+- Follow [upstream’s testing guidelines](docs/internals/15_testing.md#what-to-test). Keep a regression test only when existing checks miss a realistic failure that warrants a hotfix or threatens a high-consequence boundary. Extend the closest test at one layer. Use temporary verification for cosmetic changes and routine wiring.
+
 - Use pnpm. Run targeted unit tests and type-aware checks for changed files. From the checkout root use `pnpm exec vp test run <test files>` and `pnpm exec effect-tsgo vp lint --type-aware --type-check <paths>`. Run one test command at a time. Avoid repo-wide checks and headless browser tests. Report what you verified.
 - Keep unrelated work intact. Do not commit, push, restart services or modify live app data unless requested.
 - [T3's agent guide](T3-CODE-AGENTS.md) is a verbatim upstream reference, refreshed by sync. This file governs the experiment. Use the reference for relevant T3 engineering details only.

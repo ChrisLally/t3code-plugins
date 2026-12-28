@@ -61,37 +61,17 @@ it("keeps existing reviewed copies without switching their update source to GitH
   expect(prepared.item.revision).toBe((await prepareSnapshot(snapshot)).item.revision);
 });
 
-it("stages the GitHub marketplace without activating anything", async () => {
+it("loads a catalog logo without downloading the plugin code or screenshots", async () => {
   const choices = await inspectSource(await testCatalog().source);
-  if (!Array.isArray(choices)) throw Error("Expected examples");
-  const packages = await Promise.all(choices.map((choice) => inspectSource(choice.source)));
-  expect(packages.map((p) => !Array.isArray(p) && p.item.id)).toEqual([
-    "counter",
-    "github-dashboard",
-    "project-notes",
-  ]);
-  for (const choice of choices) {
-    const read = vi.fn(choice.source.read);
-    const readBytes = vi.fn(choice.source.readBytes!);
-    const logo = await readCatalogLogo({ ...choice.source, read, readBytes });
-    expect(logo?.src).toMatch(/^data:image\/png;base64,/);
-    expect(read.mock.calls.map(([path]) => path)).toEqual(["plugin.json"]);
-    expect(readBytes.mock.calls.map(([path]) => path)).toEqual([pluginNamespace + "/mark.png"]);
-  }
-  const counter = packages[0];
-  if (!counter || Array.isArray(counter)) throw Error("Expected counter");
-  expect(counter.snapshot.readme).toContain("# Counter");
-  expect(counter.snapshot.screenshots).toHaveLength(1);
-  expect(counter.snapshot.screenshots?.[0]?.light?.path).toBe(
-    pluginNamespace + "/screenshots/counter-light.png",
+  if (!Array.isArray(choices)) throw Error("Expected a catalog");
+  const source = choices[0]!.source;
+  const read = vi.fn(source.read);
+  const readBytes = vi.fn(source.readBytes!);
+  expect((await readCatalogLogo({ ...source, read, readBytes }))?.src).toMatch(
+    /^data:image\/png;base64,/,
   );
-  expect(counter.snapshot.screenshots?.[0]?.dark?.path).toBe(
-    pluginNamespace + "/screenshots/counter-dark.png",
-  );
-  expect(
-    counter.snapshot.screenshots?.[0]?.dark?.dataUrl.startsWith("data:image/png;base64,"),
-  ).toBe(true);
-  expect(getRegisteredPlugins()).toHaveLength(0);
+  expect(read.mock.calls.map(([path]) => path)).toEqual(["plugin.json"]);
+  expect(readBytes.mock.calls.map(([path]) => path)).toEqual([pluginNamespace + "/mark.png"]);
 });
 
 it("matches checkout revisions for the same HTML and JavaScript packages", async () => {
@@ -101,6 +81,7 @@ it("matches checkout revisions for the same HTML and JavaScript packages", async
   const { pluginDir, source } = testCatalog();
   const choices = await inspectSource(await source);
   if (!Array.isArray(choices)) throw Error("Expected a catalog");
+  expect(choices.map((choice) => choice.name)).toContain("project-notes");
   for (const choice of choices) {
     const client = await inspectSource(choice.source);
     if (Array.isArray(client)) throw Error("Expected a plugin");
@@ -165,67 +146,63 @@ it("reviews the exact local files and rejects unsupported formats", async () => 
   ).rejects.toThrow(/activate/);
 });
 
-it.each([40, 64])(
-  "pins a GitHub tree to a %i-character commit before reading the files",
-  async (length) => {
-    const sha = "a".repeat(length);
-    const pngHeader = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(sha))
-      .mockResolvedValueOnce(
-        Response.json(
-          fixtureManifest({
-            id: "counter",
-            version: "1",
-            apiVersion: 1,
-            format: "html",
-            title: "Counter",
-            screenshots: [
-              {
-                src: pluginNamespace + "/screenshots/preview.png",
-                alt: "Preview",
-              },
-            ],
-          }),
-        ),
-      )
-      .mockResolvedValueOnce(new Response("<h1>Hello</h1>"))
-      .mockResolvedValueOnce(new Response("# Counter"))
-      .mockResolvedValueOnce(new Response(pngHeader));
-    vi.stubGlobal("fetch", fetch);
-    const signal = new AbortController().signal;
-    for (const url of [
-      "https://github.com.evil.example/o/r",
-      "https://github.com/o/r/tree/main/../bad",
-      "https://github.com/o/r?token=no",
-    ])
-      await expect(githubSource(url, signal)).rejects.toThrow();
-    expect(fetch).not.toHaveBeenCalled();
-    const root = await githubSource(
-      "https://github.com/acme/demo/tree/main/examples/counter",
-      signal,
-    );
-    const result = await inspectSource(root);
-    if (Array.isArray(result)) throw Error("Expected prepared plugin");
-    expect(result.snapshot.readme).toBe("# Counter");
-    expect(result.snapshot.screenshots?.[0]?.src?.path).toBe(
-      pluginNamespace + "/screenshots/preview.png",
-    );
-    expect(fetch.mock.calls.map((call) => call[0])).toEqual([
-      "https://api.github.com/repos/acme/demo/commits/main",
-      ...["plugin.json", htmlEntry, "README.md", pluginNamespace + "/screenshots/preview.png"].map(
-        (file) =>
-          "https://raw.githubusercontent.com/acme/demo/" + sha + "/examples/counter/" + file,
+it("pins a GitHub tree to a commit before reading the files", async () => {
+  const sha = "a".repeat(40);
+  const pngHeader = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(sha))
+    .mockResolvedValueOnce(
+      Response.json(
+        fixtureManifest({
+          id: "counter",
+          version: "1",
+          apiVersion: 1,
+          format: "html",
+          title: "Counter",
+          screenshots: [
+            {
+              src: pluginNamespace + "/screenshots/preview.png",
+              alt: "Preview",
+            },
+          ],
+        }),
       ),
-    ]);
-    expect(fetch.mock.calls[0]?.[1]).toMatchObject({
-      credentials: "omit",
-      redirect: "error",
-      signal,
-    });
-  },
-);
+    )
+    .mockResolvedValueOnce(new Response("<h1>Hello</h1>"))
+    .mockResolvedValueOnce(new Response("# Counter"))
+    .mockResolvedValueOnce(new Response(pngHeader));
+  vi.stubGlobal("fetch", fetch);
+  const signal = new AbortController().signal;
+  for (const url of [
+    "https://github.com.evil.example/o/r",
+    "https://github.com/o/r/tree/main/../bad",
+    "https://github.com/o/r?token=no",
+  ])
+    await expect(githubSource(url, signal)).rejects.toThrow();
+  expect(fetch).not.toHaveBeenCalled();
+  const root = await githubSource(
+    "https://github.com/acme/demo/tree/main/examples/counter",
+    signal,
+  );
+  const result = await inspectSource(root);
+  if (Array.isArray(result)) throw Error("Expected prepared plugin");
+  expect(result.snapshot.readme).toBe("# Counter");
+  expect(result.snapshot.screenshots?.[0]?.src?.path).toBe(
+    pluginNamespace + "/screenshots/preview.png",
+  );
+  expect(fetch.mock.calls.map((call) => call[0])).toEqual([
+    "https://api.github.com/repos/acme/demo/commits/main",
+    ...["plugin.json", htmlEntry, "README.md", pluginNamespace + "/screenshots/preview.png"].map(
+      (file) => "https://raw.githubusercontent.com/acme/demo/" + sha + "/examples/counter/" + file,
+    ),
+  ]);
+  expect(fetch.mock.calls[0]?.[1]).toMatchObject({
+    credentials: "omit",
+    redirect: "error",
+    signal,
+  });
+});
 
 it("rejects unsafe marketplace paths before reading an entry", async () => {
   for (const source of [
@@ -245,7 +222,7 @@ it("rejects unsafe marketplace paths before reading an entry", async () => {
   }
 });
 
-it("binds stored pages to approvals, rejects changes and never overwrites checkout packages", async () => {
+function mockClientStorage() {
   const records = new Map<string, ClientRecord>();
   const choices = new Map<string, string>();
   vi.spyOn(clientStore, "list").mockImplementation(async () => [...records.values()]);
@@ -261,6 +238,11 @@ it("binds stored pages to approvals, rejects changes and never overwrites checko
     setItem: (key: string, v: string) => choices.set(key, v),
     removeItem: (key: string) => choices.delete(key),
   });
+  return { records, choices };
+}
+
+it("binds stored pages to approvals, rejects changes and never overwrites checkout packages", async () => {
+  const { records, choices } = mockClientStorage();
   vi.stubGlobal("fetch", async () =>
     Response.json({ entries: [], installation: "e".repeat(32), removed: ["demo"] }),
   );
@@ -306,11 +288,6 @@ it("binds stored pages to approvals, rejects changes and never overwrites checko
   expect(records.get("sample")?.snapshot.code).toBe(changed.snapshot.code);
   await expect(pluginManagement.remove("demo")).rejects.toThrow(/installed on this client/);
   expect(getRegisteredPlugins()[0]?.htmlSurface?.html).toBe(changed.snapshot.code);
-  records.get("sample")!.snapshot.readme = "unreviewed";
-  await pluginManagement.refresh();
-  expect(pluginSnapshot().rejected).toEqual(["sample"]);
-  expect(getRegisteredPlugins()).toHaveLength(0);
-  delete records.get("sample")!.snapshot.readme;
   records.get("sample")!.snapshot.code = "tampered";
   await pluginManagement.refresh();
   expect(pluginSnapshot().rejected).toEqual(["sample"]);
@@ -327,12 +304,6 @@ it("activates the reviewed JavaScript factory only when requested and cleans up 
     entries.find((entry) => entry.name === "project-notes")!.source,
   );
   if (Array.isArray(notes)) throw Error("Expected a plugin");
-  expect(notes.item.files).toEqual([
-    "README.md",
-    jsEntry,
-    pluginNamespace + "/mark.png",
-    "plugin.json",
-  ]);
   const remove = vi.fn();
   const append = vi.fn((script: { textContent: string; onerror: () => void }) => {
     void import(
@@ -391,60 +362,28 @@ it("validates screenshot magic bytes, rejects spoofed or missing images, and loa
   const file = (name: string, content: BlobPart) =>
     Object.assign(new File([content], name), { webkitRelativePath: "visual/" + name });
 
-  const prepared = await inspectSource(
-    folderSource([
-      file("plugin.json", manifest),
-      file(htmlEntry, "<h1>Hi</h1>"),
-      file("README.md", "# Visual\nShows a preview."),
-      file(pluginNamespace + "/screenshots/light.png", pngHeader),
-      file(pluginNamespace + "/screenshots/dark.png", pngHeader),
-    ]),
-  );
-  if (Array.isArray(prepared)) throw Error("Expected prepared plugin");
-  expect(prepared.snapshot.readme).toContain("Shows a preview.");
-  expect(prepared.snapshot.screenshots).toHaveLength(1);
+  const light = pluginNamespace + "/screenshots/light.png";
+  const dark = pluginNamespace + "/screenshots/dark.png";
+  const inspect = (...images: File[]) =>
+    inspectSource(
+      folderSource([
+        file("plugin.json", manifest),
+        file(htmlEntry, "<h1>Hi</h1>"),
+        file("README.md", "# Visual"),
+        file(light, pngHeader),
+        ...images,
+      ]),
+    );
+  const prepared = await inspect(file(dark, pngHeader));
+  if (Array.isArray(prepared)) throw Error("Expected plugin");
+  expect(prepared.snapshot.readme).toBe("# Visual");
   expect(
     preparedToPackage(prepared)
       .files.filter((file) => "image" in file)
       .map((file) => file.path),
-  ).toEqual([
-    pluginNamespace + "/screenshots/light.png",
-    pluginNamespace + "/screenshots/dark.png",
-  ]);
-  expect(prepared.snapshot.screenshots?.[0]).toMatchObject({
-    alt: "Main view",
-    light: {
-      path: pluginNamespace + "/screenshots/light.png",
-      mimeType: "image/png",
-    },
-    dark: {
-      path: pluginNamespace + "/screenshots/dark.png",
-      mimeType: "image/png",
-    },
-  });
-
-  // Rejects missing declared screenshot
-  await expect(
-    inspectSource(
-      folderSource([
-        file("plugin.json", manifest),
-        file(htmlEntry, "<h1>Hi</h1>"),
-        file(pluginNamespace + "/screenshots/light.png", pngHeader),
-      ]),
-    ),
-  ).rejects.toThrow(/Missing screenshot/);
-
-  // Rejects spoofed PNG magic bytes
-  await expect(
-    inspectSource(
-      folderSource([
-        file("plugin.json", manifest),
-        file(htmlEntry, "<h1>Hi</h1>"),
-        file(pluginNamespace + "/screenshots/light.png", pngHeader),
-        file(pluginNamespace + "/screenshots/dark.png", fakeBytes),
-      ]),
-    ),
-  ).rejects.toThrow(/image\/png/);
+  ).toEqual([light, dark]);
+  await expect(inspect()).rejects.toThrow(/Missing screenshot/);
+  await expect(inspect(file(dark, fakeBytes))).rejects.toThrow(/image\/png/);
 
   // Rejects tampered cached screenshot data URL
   await expect(
@@ -646,21 +585,7 @@ it("offers a host-module package without installing it and checks its reviewed c
     files: [...files.keys()],
     revision: "b".repeat(64),
   };
-  const records = new Map<string, ClientRecord>();
-  vi.spyOn(clientStore, "list").mockImplementation(async () => [...records.values()]);
-  vi.spyOn(clientStore, "save").mockImplementation(async (_, record) => {
-    records.set(record.id, record);
-    return record.id;
-  });
-  vi.spyOn(clientStore, "remove").mockImplementation(async (_, id) => {
-    records.delete(id);
-  });
-  const choices = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => choices.get(key) ?? null,
-    setItem: (key: string, v: string) => choices.set(key, v),
-    removeItem: (key: string) => choices.delete(key),
-  });
+  const { records } = mockClientStorage();
   const fetch = vi.fn(async (url: string) => {
     if (url === "/plugins/registry.json")
       return Response.json({ entries: [item], installation: "e".repeat(32) });

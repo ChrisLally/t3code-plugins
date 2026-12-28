@@ -1,0 +1,76 @@
+import { expect, it } from "vite-plus/test";
+import type { FrontendPlugin } from "./types";
+import {
+  parseQualifiedMenuAction,
+  qualifyMenuItems,
+  resolveToolsScopeHash,
+  validatePlugins,
+} from "./validate";
+
+function tab(id: string) {
+  return { id, label: id, hashSegment: id, Component: () => null };
+}
+
+const workspace: FrontendPlugin = {
+  id: "workspace",
+  contribute: { toolsTabs: [tab("apps")] },
+  replace: {
+    accountDialog: () => null,
+    toolsMcpPanel: {
+      Component: () => null,
+      hashSegments: ["servers"],
+      matchesHash: (hash) => hash.startsWith("servers/"),
+    },
+  },
+};
+
+it("rejects retired root providers and conflicting contribution owners", () => {
+  const old = { id: "previous", Provider: () => null };
+  expect(() => validatePlugins([old])).toThrow(/updated plugin/);
+  expect(() => validatePlugins([workspace, workspace])).toThrow(/duplicate plugin id/);
+  const widget = { id: "widget", value: () => null };
+  expect(() =>
+    validatePlugins([{ id: "alpha", contribute: { sidebarFooter: [widget, widget] } }]),
+  ).toThrow(/alpha\.widget/);
+  const other = { id: "other", replace: { accountDialog: () => null } };
+  expect(() => validatePlugins([workspace, other])).toThrow(/accountDialog.*workspace.*other/);
+});
+
+it("prevents a tab from taking another plugin's tab or MCP detail route", () => {
+  for (const id of ["apps", "servers"]) {
+    const other = { id: "other", contribute: { toolsTabs: [tab(id)] } };
+    expect(() => validatePlugins([workspace, other])).toThrow(/hash segment.*workspace.*other/);
+  }
+});
+
+it("routes nested menu actions to the owning plugin even when local IDs match", () => {
+  const child = { id: "toggle:ws_1", label: "Team A" };
+  for (const pluginId of ["workspace", "linear"]) {
+    const [group] = qualifyMenuItems(pluginId, [
+      { id: "group", label: "Workspaces", children: [child] },
+    ]);
+    expect(parseQualifiedMenuAction(group!.children![0]!.id)).toEqual({
+      pluginId,
+      localId: child.id,
+    });
+  }
+  expect(parseQualifiedMenuAction("project-settings")).toBeNull();
+});
+
+it("retains active Tools routes across scope changes and clears stale or unrelated targets", () => {
+  const linear = {
+    id: "linear",
+    contribute: {
+      toolsTabs: [{ ...tab("issues"), matchesHash: (hash: string) => hash.startsWith("issues/") }],
+    },
+  };
+  const plugins = [workspace, linear];
+  validatePlugins(plugins);
+  const resolve = (hash: string, pathname = "/settings/tools") =>
+    resolveToolsScopeHash({ pathname, hash }, plugins);
+  for (const hash of ["apps", "issues/team", "servers/team/details"])
+    expect(resolve(hash)).toBe(hash);
+  expect(resolve("mcp-servers")).toBe("");
+  expect(resolve("apps", "/settings/general")).toBe("");
+  expect(resolveToolsScopeHash({ pathname: "/settings/tools", hash: "apps" }, [])).toBe("");
+});

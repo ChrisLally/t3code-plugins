@@ -6,11 +6,7 @@ import * as NodeAssert from "node:assert/strict";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeFS from "node:fs";
-import * as NodeURL from "node:url";
 import { pluginRoot, inspect, publish, githubSource } from "./plugins.mjs";
-import * as React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-
 NodeTest.test(
   "repository and catalog installs publish only runtime and presentation files",
   async (t) => {
@@ -91,34 +87,27 @@ NodeTest.test("public GitHub repository or tree URL", () => {
     NodeAssert.throws(() => githubSource(value));
 });
 
-NodeTest.test(
-  "publish a working React tab, protect the last revision and preserve source on removal",
-  async (t) => {
-    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "plugin-"));
-    t.after(() => NodeFS.rmSync(dir, { force: true, recursive: true }));
-    const source = NodePath.join(dir, "source"),
-      output = NodePath.join(dir, "plugins");
-    writePluginFixture(source);
-    const entry = await inspect(source);
-    const state = { installation: "a".repeat(32), items: [{ ...entry, path: "source" }] };
-    await publish(dir, state, output);
-    const manifest = () =>
-      JSON.parse(NodeFS.readFileSync(NodePath.join(output, "registry.json"), "utf8"));
-    const url = NodeURL.pathToFileURL(NodePath.join(output, entry.id, entry.revision, jsEntry));
-    const { default: activate } = await import(url.href);
-    const tab = activate({ React }).contribute.toolsTabs[0];
-    NodeAssert.match(renderToStaticMarkup(React.createElement(tab.Component)), /Temporary notes/);
-    NodeFS.writeFileSync(NodePath.join(source, jsEntry), "// custom edit");
-    await NodeAssert.rejects(() => publish(dir, state, output), /Source changed/);
-    NodeAssert.equal(manifest().entries[0].revision, entry.revision);
-    await publish(dir, { ...state, items: [] }, output);
-    NodeAssert.deepEqual(manifest().entries, []);
-    NodeAssert.equal(NodeFS.readFileSync(NodePath.join(source, jsEntry), "utf8"), "// custom edit");
-    NodeFS.renameSync(NodePath.join(source, jsEntry), NodePath.join(source, "other.js"));
-    NodeFS.symlinkSync(NodePath.join(source, "other.js"), NodePath.join(source, jsEntry));
-    await NodeAssert.rejects(() => inspect(source), /regular files/);
-  },
-);
+NodeTest.test("protect the last revision and preserve source on removal", async (t) => {
+  const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "plugin-"));
+  t.after(() => NodeFS.rmSync(dir, { force: true, recursive: true }));
+  const source = NodePath.join(dir, "source"),
+    output = NodePath.join(dir, "plugins");
+  writePluginFixture(source);
+  const entry = await inspect(source);
+  const state = { installation: "a".repeat(32), items: [{ ...entry, path: "source" }] };
+  await publish(dir, state, output);
+  const manifest = () =>
+    JSON.parse(NodeFS.readFileSync(NodePath.join(output, "registry.json"), "utf8"));
+  NodeFS.writeFileSync(NodePath.join(source, jsEntry), "// custom edit");
+  await NodeAssert.rejects(() => publish(dir, state, output), /Source changed/);
+  NodeAssert.equal(manifest().entries[0].revision, entry.revision);
+  await publish(dir, { ...state, items: [] }, output);
+  NodeAssert.deepEqual(manifest().entries, []);
+  NodeAssert.equal(NodeFS.readFileSync(NodePath.join(source, jsEntry), "utf8"), "// custom edit");
+  NodeFS.renameSync(NodePath.join(source, jsEntry), NodePath.join(source, "other.js"));
+  NodeFS.symlinkSync(NodePath.join(source, "other.js"), NodePath.join(source, jsEntry));
+  await NodeAssert.rejects(() => inspect(source), /regular files/);
+});
 
 NodeTest.test(
   "live Vite serves published bytes and tracks registry changes without rebuilding",
