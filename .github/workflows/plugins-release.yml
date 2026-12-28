@@ -39,14 +39,15 @@ jobs:
           # Keep this release namespace stable and omit checkout paths and plugins.
           mkdir t3code-plugins/plugins
           echo '{"installation":"42d30981c4e34beb9a059d59c145a073","entries":[]}' > t3code-plugins/plugins/registry.json
+          echo "0.0.0-$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER" > t3code-plugins/VERSION.txt
           python3 -m zipfile -c t3code-plugins.zip t3code-plugins
           sha256sum t3code-plugins.zip > t3code-plugins.zip.sha256
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="plugins-$(date -u +%Y.%m.%d)-$GITHUB_RUN_NUMBER"
-          gh release create "$tag" --target "$GITHUB_SHA" --latest \
-            --title "Plugins for T3 Code Desktop · $tag" \
-            --notes "Download **t3code-plugins.zip** below. [Installation and updates]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/user/plugins.md)." \
+          version=$(cat t3code-plugins/VERSION.txt)
+          gh release create "v$version" --target "$GITHUB_SHA" --latest \
+            --title "Plugins for T3 Code Desktop · $version" \
+            --notes "Upgrading from the original plugin format? Save client-only edits before upgrading, then reinstall plugins from the updated catalog and review their new revisions. Download **t3code-plugins.zip** below. [Installation and updates]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/user/plugins.md)." \
             "$RUNNER_TEMP/t3code-plugins.zip" "$RUNNER_TEMP/t3code-plugins.zip.sha256"

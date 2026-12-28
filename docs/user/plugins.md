@@ -12,6 +12,8 @@ For a development checkout or before the first release, [build from source](http
 
 ## Update the frontend
 
+Check `VERSION.txt` in the extracted folder for the frontend version. The UTC date and release workflow run number identify each build independently of T3 Code Desktop.
+
 Download the latest ZIP and extract it separately. Quit Desktop, move the old folder aside and put the new folder at the **same path**. Check that `index.html` sits directly inside that folder. Reopen Desktop. Keeping the same path and Desktop profile lets the new release find your Settings plugins. Update those [separately](./plugins-install.md#update-or-remove).
 
 If the update fails, quit Desktop and put the previous folder back, or choose **View → Restore Bundled Frontend**. T3’s own updater manages the desktop application separately.
