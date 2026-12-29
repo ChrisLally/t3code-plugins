@@ -1,14 +1,45 @@
 import { environmentSource } from "./environmentSource";
 import { useEffect, useState } from "react";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
+import { resolveWorkspaceFilePath, workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { projectEnvironment } from "~/state/projects";
 import { useProjects } from "~/state/entities";
 import { useConnectedEnvironmentIds } from "~/state/environments";
 import type { SourceLocation } from "./SourceFileHeader";
 import type { InspectableFile } from "./inspectablePackage";
-import { environmentDirectory, pluginSourceDirectory, type Snapshot } from "./installSource";
+import {
+  environmentDirectory,
+  pluginSourceDirectory,
+  type InstallOrigin,
+  type Snapshot,
+} from "./installSource";
+
+export function usePluginFolderLocation(origin: InstallOrigin | undefined):
+  | {
+      readonly location: SourceLocation;
+      readonly isProject: boolean;
+    }
+  | undefined {
+  const projects = useProjects();
+  const connected = useConnectedEnvironmentIds();
+  if (origin?.kind !== "environment" || !connected.includes(origin.environmentId)) return undefined;
+  const dir = environmentDirectory(origin);
+  const project = projects
+    .filter(
+      (candidate) =>
+        candidate.environmentId === origin.environmentId &&
+        workspaceRelativeFilePath(dir, candidate.workspaceRoot) !== null,
+    )
+    .sort((a, b) => b.workspaceRoot.length - a.workspaceRoot.length)[0];
+  return {
+    location: {
+      environmentId: origin.environmentId,
+      absolutePath: project?.workspaceRoot ?? dir,
+    },
+    isProject: Boolean(project),
+  };
+}
 
 export function usePluginSourceLocation(
   snapshot: Snapshot | undefined,

@@ -44,7 +44,7 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Spinner } from "~/components/ui/spinner";
 import { toastManager } from "~/components/ui/toast";
 import { PluginLogo } from "./PluginLogo";
-import { PluginPackagePreview, PluginReviewLayout } from "./PluginPackagePreview";
+import { PluginPackagePreview, PluginReviewLayout, PluginSourceText } from "./PluginPackagePreview";
 import { pluginDisplayName } from "./catalog";
 import { preparedToPackage } from "./inspectablePackage";
 import {
@@ -487,6 +487,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                       key={item.id + ":" + item.revision}
                       item={item}
                       pkg={preparedToPackage(review)}
+                      origin={review.snapshot.origin}
                     />
                   }
                 >
@@ -512,7 +513,17 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                         </>
                       )}
                       <dt>Source</dt>
-                      <dd className="break-all">{item.source}</dd>
+                      <dd className="break-all">
+                        {item.source ? <PluginSourceText source={item.source} /> : null}
+                      </dd>
+                      {item.repository && item.repository !== item.source && (
+                        <>
+                          <dt>Repository</dt>
+                          <dd className="break-all">
+                            <PluginSourceText source={item.repository} />
+                          </dd>
+                        </>
+                      )}
                       {item.format === "html" && (
                         <>
                           <dt>API origins</dt>

@@ -31,16 +31,17 @@ import { SourceTreeContext } from "./sourceTreeContext";
 
 export type SourceLocation = { environmentId: EnvironmentId; absolutePath: string };
 
-function SourceEditorPicker({ environmentId, absolutePath }: SourceLocation) {
-  const environment = useEnvironment(environmentId);
+export function useSourceEditorPickerConfig(location: SourceLocation | undefined) {
+  const environment = useEnvironment(location?.environmentId ?? null);
   const config = environment?.serverConfig;
-  const remote = useRemoteOpenState(environmentId);
+  const remote = useRemoteOpenState(location?.environmentId ?? null);
   const primaryEnvironmentId = useAtomValue(primaryEnvironmentIdAtom);
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
+  if (!location) return null;
   if (
     !shouldShowOpenInPicker({
-      activeProjectName: absolutePath,
-      activeThreadEnvironmentId: environmentId,
+      activeProjectName: location.absolutePath,
+      activeThreadEnvironmentId: location.environmentId,
       primaryEnvironmentId,
       hostEnvironmentId,
       remoteOpenMode: remote.mode,
@@ -48,6 +49,17 @@ function SourceEditorPicker({ environmentId, absolutePath }: SourceLocation) {
   )
     return null;
   if (!config || environment.connection.phase !== "connected") return null;
+  return config;
+}
+
+export function SourceEditorPicker({
+  environmentId,
+  absolutePath,
+  isFolder = false,
+  tooltipTitle,
+}: SourceLocation & { readonly isFolder?: boolean; readonly tooltipTitle?: string }) {
+  const config = useSourceEditorPickerConfig({ environmentId, absolutePath });
+  if (!config) return null;
   return (
     <OpenInPicker
       environmentId={environmentId}
@@ -56,15 +68,20 @@ function SourceEditorPicker({ environmentId, absolutePath }: SourceLocation) {
       enableShortcut={false}
       primaryTooltip={
         <span className="flex flex-col gap-1">
-          <span>Open original file in preferred editor</span>
+          <span>
+            {tooltipTitle ??
+              (isFolder
+                ? "Open source folder in preferred editor"
+                : "Open original file in preferred editor")}
+          </span>
           <TooltipPath>{absolutePath}</TooltipPath>
         </span>
       }
       openInCwd={absolutePath}
-      openInCwdIsFile
+      openInCwdIsFile={!isFolder}
       compact
       fileManagerAction={fileManagerActionForPath({
-        isFolder: false,
+        isFolder,
         isSettled: true,
         canReveal: config.shellRevealInFileManager === true,
       })}

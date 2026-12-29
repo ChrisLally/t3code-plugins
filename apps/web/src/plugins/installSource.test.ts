@@ -600,12 +600,18 @@ it("reads only the T3 namespace and reports unsupported top-level fields", async
     source: "folder",
     manifest: JSON.stringify({
       ...pkg,
+      repository: "https://github.com/ChrisLally/sample-plugin",
       hostModules: true,
       extensions: { ...pkg.extensions, "org.example.other": { hostModules: true } },
     }),
     code: "export default function activate() {}",
   });
-  expect(result.item).toMatchObject({ id: "sample", title: "Sample", author: "Author" });
+  expect(result.item).toMatchObject({
+    id: "sample",
+    title: "Sample",
+    author: "Author",
+    repository: "https://github.com/ChrisLally/sample-plugin",
+  });
   expect(result.item.hostModules).toBeUndefined();
   expect(warn).toHaveBeenCalledWith("Ignoring unknown plugin.json field", "hostModules");
 });
@@ -613,6 +619,8 @@ it("reads only the T3 namespace and reports unsupported top-level fields", async
 it.each([
   { $schema: "https://example.com/unknown" },
   { author: "wrong type" },
+  { repository: "javascript:alert(1)" },
+  { repository: "http://example.com/repo" },
   { extensions: { "org.example.other": { apiVersion: 1 } } },
   { extensions: { [pluginNamespace]: { apiVersion: 2 } } },
   { extensions: { [pluginNamespace]: { apiVersion: 1, icon: "outside.png" } } },

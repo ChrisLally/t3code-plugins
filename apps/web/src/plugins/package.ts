@@ -5,6 +5,7 @@ import {
   pluginIdPattern,
   parseCatalog,
   parseIcon,
+  parseRepositoryUrl,
   parseScreenshots,
   presentationImages,
   type Installed,
@@ -128,6 +129,7 @@ export function pluginMetadata(text: string) {
   )
     throw Error("Expected a supported T3 Code plugin extension with apiVersion 1.");
   const icon = parseIcon(ui.icon);
+  const repository = parseRepositoryUrl(data.repository);
   const screenshots = parseScreenshots(ui.screenshots);
   const meta = {
     id: name,
@@ -136,6 +138,7 @@ export function pluginMetadata(text: string) {
     ...(typeof data.description === "string" ? { description: data.description } : {}),
     ...(typeof data.version === "string" ? { version: data.version } : {}),
     ...(typeof author?.name === "string" ? { author: author.name } : {}),
+    ...(repository ? { repository } : {}),
     ...(icon ? { icon } : {}),
     ...(screenshots ? { screenshots } : {}),
   };

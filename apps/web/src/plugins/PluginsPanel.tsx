@@ -57,6 +57,7 @@ import {
   PluginPackagePreview,
   PluginReviewLayout,
   PluginSourceFiles,
+  PluginSourceText,
 } from "./PluginPackagePreview";
 import { pluginDisplayName as displayName } from "./catalog";
 import { preparedToPackage, type InspectablePackage } from "./inspectablePackage";
@@ -730,6 +731,7 @@ export function PluginsPanel() {
                             key={pendingUpdate.item.revision}
                             item={pendingUpdate.item}
                             pkg={preparedToPackage(pendingUpdate)}
+                            origin={pendingUpdate.snapshot.origin}
                           />
                         )}
                       </section>
@@ -762,7 +764,20 @@ export function PluginsPanel() {
                           {pendingUpdate.item.revision.slice(0, 12)}
                         </dd>
                         <dt>Source</dt>
-                        <dd className="break-all">{pendingUpdate.item.source}</dd>
+                        <dd className="break-all">
+                          {pendingUpdate.item.source ? (
+                            <PluginSourceText source={pendingUpdate.item.source} />
+                          ) : null}
+                        </dd>
+                        {pendingUpdate.item.repository &&
+                          pendingUpdate.item.repository !== pendingUpdate.item.source && (
+                            <>
+                              <dt>Repository</dt>
+                              <dd className="break-all">
+                                <PluginSourceText source={pendingUpdate.item.repository} />
+                              </dd>
+                            </>
+                          )}
                         {pendingUpdate.item.format === "html" && (
                           <>
                             <dt>API origins</dt>
@@ -829,7 +844,11 @@ export function PluginsPanel() {
                           Loading plugin files…
                         </div>
                       ) : inspectable.pkg ? (
-                        <PluginPackagePreview item={selected} pkg={inspectable.pkg} />
+                        <PluginPackagePreview
+                          item={selected}
+                          pkg={inspectable.pkg}
+                          origin={origin}
+                        />
                       ) : (
                         <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">
                           {inspectable.error ?? "Source preview unavailable for this revision."}
@@ -855,7 +874,21 @@ export function PluginsPanel() {
                         <dt>ID</dt>
                         <dd className="break-all font-mono">{selected.id}</dd>
                         <dt>Source</dt>
-                        <dd className="break-all">{selected.source ?? "Local build"}</dd>
+                        <dd className="break-all">
+                          {selected.source ? (
+                            <PluginSourceText source={selected.source} />
+                          ) : (
+                            "Local build"
+                          )}
+                        </dd>
+                        {selected.repository && selected.repository !== selected.source && (
+                          <>
+                            <dt>Repository</dt>
+                            <dd className="break-all">
+                              <PluginSourceText source={selected.repository} />
+                            </dd>
+                          </>
+                        )}
                         {selected.format === "html" && (
                           <>
                             <dt>API origins</dt>
@@ -898,6 +931,7 @@ export function PluginsPanel() {
                   </PluginReviewLayout>
                 ) : activeDetailTab === "Source" && inspectable.pkg ? (
                   <PluginSourceFiles
+                    item={selected}
                     snapshot={clientSnapshot}
                     root={selected.id}
                     files={inspectable.pkg.files}
@@ -921,7 +955,7 @@ export function PluginsPanel() {
                   />
                 ) : activeDetailTab === "Overview" ? (
                   <div className="mx-auto w-full max-w-3xl space-y-6">
-                    <PluginOverview item={selected} pkg={inspectable.pkg} />
+                    <PluginOverview item={selected} pkg={inspectable.pkg} origin={origin} />
                     {inspectable.loading && (
                       <p role="status" className="text-sm text-muted-foreground">
                         Loading plugin details…
@@ -994,7 +1028,21 @@ export function PluginsPanel() {
                           <dt>Format</dt>
                           <dd>{selected.format === "html" ? "HTML surface" : "JavaScript"}</dd>
                           <dt>Source</dt>
-                          <dd className="break-all">{selected.source ?? "Local build"}</dd>
+                          <dd className="break-all">
+                            {selected.source ? (
+                              <PluginSourceText source={selected.source} />
+                            ) : (
+                              "Local build"
+                            )}
+                          </dd>
+                          {selected.repository && selected.repository !== selected.source && (
+                            <>
+                              <dt>Repository</dt>
+                              <dd className="break-all">
+                                <PluginSourceText source={selected.repository} />
+                              </dd>
+                            </>
+                          )}
                           {formatOrigin(clientSnapshot) && (
                             <>
                               <dt>Update source</dt>

@@ -12,6 +12,7 @@ export interface Installed {
   version?: string;
   description?: string;
   author?: string;
+  repository?: string;
   icon?: PluginIcon;
   screenshots?: PluginScreenshot[];
   revision: string;
@@ -141,6 +142,42 @@ export function parseScreenshots(value: unknown): PluginScreenshot[] | undefined
   });
 }
 
+export function parseRepositoryUrl(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") throw Error("Invalid plugin.json repository URL.");
+  const trimmed = value.trim();
+  const parsed = URL.parse(trimmed);
+  if (!parsed || parsed.protocol !== "https:" || !parsed.hostname)
+    throw Error("Expected an https:// URL for repository in plugin.json.");
+  return parsed.href;
+}
+
+export function pluginSourceWebUrl(
+  item: Pick<Installed, "repository" | "source">,
+): string | undefined {
+  if (item.repository) return item.repository;
+  if (!item.source) return undefined;
+  const parsed = URL.parse(item.source.trim());
+  if (
+    parsed &&
+    parsed.protocol === "https:" &&
+    parsed.hostname.toLowerCase() === "github.com" &&
+    parsed.pathname.split("/").filter(Boolean).length >= 2
+  )
+    return parsed.href;
+  return undefined;
+}
+
+export function formatSourceUrlLabel(url: string): string {
+  const parsed = URL.parse(url);
+  if (!parsed) return "Source repository";
+  const segments = parsed.pathname.split("/").filter(Boolean);
+  if (parsed.hostname.toLowerCase() === "github.com" && segments.length >= 2)
+    return `${segments[0]}/${segments[1]}`;
+  const path = parsed.pathname.replace(/\/$/, "");
+  return path ? `${parsed.hostname}${path}` : parsed.hostname;
+}
+
 export function checkOrigins(origins: readonly string[]) {
   if (
     !Array.isArray(origins) ||
@@ -199,6 +236,7 @@ export function parseCatalog(value: unknown): Catalog {
     )
       throw new Error("Invalid or duplicate plugin entry. Check the generated registry.");
     parseIcon(item.icon);
+    parseRepositoryUrl(item.repository);
     if (item.screenshots !== undefined) parseScreenshots(item.screenshots);
     if (item.format === "html") checkOrigins(item.connect);
     ids.add(item.id);

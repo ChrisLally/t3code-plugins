@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { jsEntry, parseCatalog, parseIcon } from "./catalog";
+import {
+  formatSourceUrlLabel,
+  jsEntry,
+  parseCatalog,
+  parseIcon,
+  parseRepositoryUrl,
+  pluginSourceWebUrl,
+} from "./catalog";
 const sample = {
   id: "sample",
   version: "1",
@@ -26,9 +33,39 @@ describe("on-disk catalog", () => {
     { screenshots: ["../escape.png"] },
     { screenshots: [{ src: "a.png" }, { src: "a.png" }] },
     { screenshots: [{ src: "a.png", dark: "b.png" }] },
+    { repository: "javascript:alert(1)" },
+    { repository: "http://example.com/repo" },
+    { repository: "file:///etc/passwd" },
   ])("rejects %j", (bad) =>
     expect(() => parseCatalog({ ...registry, entries: [{ ...sample, ...bad }] })).toThrow(),
   );
+});
+
+describe("repository links", () => {
+  it("accepts https repository URLs, prefers repository over GitHub source, and formats labels", () => {
+    expect(parseRepositoryUrl("https://github.com/ChrisLally/t3code-plugin-catalog")).toBe(
+      "https://github.com/ChrisLally/t3code-plugin-catalog",
+    );
+    expect(parseRepositoryUrl(undefined)).toBeUndefined();
+    expect(
+      pluginSourceWebUrl({
+        repository: "https://github.com/ChrisLally/academy",
+        source: "https://github.com/ChrisLally/dist/tree/" + "a".repeat(40),
+      }),
+    ).toBe("https://github.com/ChrisLally/academy");
+    expect(
+      pluginSourceWebUrl({
+        source: "https://github.com/ChrisLally/t3code-plugin-catalog/tree/" + "a".repeat(40),
+      }),
+    ).toBe("https://github.com/ChrisLally/t3code-plugin-catalog/tree/" + "a".repeat(40));
+    expect(pluginSourceWebUrl({ source: "Local folder · academy" })).toBeUndefined();
+    expect(
+      formatSourceUrlLabel("https://github.com/ChrisLally/t3code-plugin-catalog/tree/main"),
+    ).toBe("ChrisLally/t3code-plugin-catalog");
+    expect(formatSourceUrlLabel("https://git.example.com/team/plugin/")).toBe(
+      "git.example.com/team/plugin",
+    );
+  });
 });
 
 describe("plugin icons", () => {

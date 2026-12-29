@@ -1,20 +1,28 @@
 import { PluginLogo } from "./PluginLogo";
-import { usePluginSourceLocation } from "./usePluginSourceLocation";
-import type { Snapshot } from "./installSource";
+import { usePluginFolderLocation, usePluginSourceLocation } from "./usePluginSourceLocation";
+import type { InstallOrigin, Snapshot } from "./installSource";
 import { SourceFileBrowser, SourceMarkdown, SourcePreview } from "./SourceFileBrowser";
+import { SourceEditorPicker, useSourceEditorPickerConfig } from "./SourceFileHeader";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ExpandIcon,
+  ExternalLinkIcon,
   ImageIcon,
   MoonIcon,
   SunIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { pluginDisplayName, type Installed } from "./catalog";
+import {
+  formatSourceUrlLabel,
+  pluginDisplayName,
+  pluginSourceWebUrl,
+  type Installed,
+} from "./catalog";
 import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
+import { Button, InlineButton } from "~/components/ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "~/components/ui/dialog";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
@@ -38,18 +46,85 @@ export function PluginReviewLayout({
 
 type PreviewTab = "Overview" | "Source";
 
+export function PluginSourceText({ source }: { readonly source: string }) {
+  const parsed = URL.parse(source.trim());
+  if (parsed && parsed.protocol === "https:" && parsed.hostname) {
+    return (
+      <a
+        href={parsed.href}
+        target="_blank"
+        rel="noreferrer noopener"
+        className="break-all text-foreground underline-offset-2 hover:underline"
+      >
+        {source}
+      </a>
+    );
+  }
+  return <>{source}</>;
+}
+
+export function PluginSourceJump({
+  item,
+  origin,
+  label,
+  className,
+}: {
+  readonly item: Pick<Installed, "repository" | "source">;
+  readonly origin?: InstallOrigin | undefined;
+  readonly label?: string;
+  readonly className?: string;
+}) {
+  const webUrl = pluginSourceWebUrl(item);
+  const folder = usePluginFolderLocation(origin);
+  const canOpenFolder = Boolean(useSourceEditorPickerConfig(folder?.location));
+  if (!webUrl && !canOpenFolder) return null;
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs", className)}>
+      {label && <span className="text-muted-foreground">{label}</span>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        {folder && canOpenFolder && (
+          <SourceEditorPicker
+            {...folder.location}
+            isFolder
+            tooltipTitle={
+              folder.isProject
+                ? "Open project in preferred editor"
+                : "Open source folder in preferred editor"
+            }
+          />
+        )}
+        {webUrl && (
+          <SharedTooltipTrigger
+            label={webUrl}
+            render={
+              <InlineButton
+                render={<a href={webUrl} target="_blank" rel="noreferrer noopener" />}
+              />
+            }
+          >
+            {formatSourceUrlLabel(webUrl)}
+            <ExternalLinkIcon aria-hidden className="size-3" />
+          </SharedTooltipTrigger>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function PluginOverview({
   item,
   pkg,
+  origin,
 }: {
   readonly item: Installed;
   readonly pkg: InspectablePackage | null;
+  readonly origin?: InstallOrigin | undefined;
 }) {
   return (
     <div className="space-y-5">
       <div className="flex items-start gap-4">
         <PluginLogo item={item} pkg={pkg} />
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-lg font-semibold wrap-anywhere">{pluginDisplayName(item)}</h3>
             {item.version && (
@@ -64,6 +139,7 @@ export function PluginOverview({
           {item.description && (
             <p className="text-sm leading-relaxed wrap-anywhere">{item.description}</p>
           )}
+          <PluginSourceJump item={item} origin={origin} className="pt-1" />
         </div>
       </div>
       {pkg?.screenshots?.length ? <ScreenshotGallery screenshots={pkg.screenshots} /> : null}
@@ -79,9 +155,11 @@ export function PluginOverview({
 export function PluginPackagePreview({
   item,
   pkg,
+  origin,
 }: {
   readonly item: Installed;
   readonly pkg: InspectablePackage;
+  readonly origin?: InstallOrigin | undefined;
 }) {
   const [tab, setTab] = useState<PreviewTab>("Overview");
   const views: { id: PreviewTab; label: string }[] = [
@@ -112,10 +190,10 @@ export function PluginPackagePreview({
         </ToggleGroup>
       )}
       {activeTab === "Source" ? (
-        <PluginSourceFiles root={item.id} files={pkg.files} />
+        <PluginSourceFiles item={item} origin={origin} root={item.id} files={pkg.files} />
       ) : (
         <div className="min-h-0 flex-1 space-y-5 rounded-lg border p-5 lg:overflow-y-auto lg:overscroll-contain">
-          <PluginOverview item={item} pkg={pkg} />
+          <PluginOverview item={item} pkg={pkg} origin={origin} />
         </div>
       )}
     </section>
@@ -305,16 +383,20 @@ export function ScreenshotGallery({
 }
 
 export function PluginSourceFiles({
+  item,
   snapshot,
+  origin,
   files,
   root,
   editing,
   onEditing,
   onReview,
 }: {
+  item?: Pick<Installed, "repository" | "source"> | undefined;
   files: readonly InspectableFile[];
   root: string;
   snapshot?: Snapshot | undefined;
+  origin?: InstallOrigin | undefined;
   editing?: boolean;
   onEditing?: (value: boolean) => void;
   onReview?: ((path: string, text: string) => Promise<void>) | undefined;
@@ -322,27 +404,38 @@ export function PluginSourceFiles({
   const [path, setPath] = useState<string>();
   const file = files.find((item) => item.path === path);
   const external = usePluginSourceLocation(snapshot, file);
+  const effectiveOrigin = origin ?? snapshot?.origin;
   return (
-    <SourceFileBrowser
-      paths={files.map((item) => item.path)}
-      path={file?.path}
-      onBrowse={() => setPath(undefined)}
-      onSelect={setPath}
-      lockSelection={editing}
-      label="Plugin files"
-    >
-      {file && (
-        <SourcePreview
-          key={file.path}
-          file={file}
-          root={root}
-          location={external?.location}
-          installedCopy={!!snapshot}
-          notice={external?.message}
-          onReview={onEditing && onReview ? (text) => onReview(file.path, text) : undefined}
-          onEditing={onEditing}
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      {item && (
+        <PluginSourceJump
+          item={item}
+          origin={effectiveOrigin}
+          label="Original source"
+          className="justify-between rounded-lg border bg-muted/20 px-3 py-1.5"
         />
       )}
-    </SourceFileBrowser>
+      <SourceFileBrowser
+        paths={files.map((item) => item.path)}
+        path={file?.path}
+        onBrowse={() => setPath(undefined)}
+        onSelect={setPath}
+        lockSelection={editing}
+        label="Plugin files"
+      >
+        {file && (
+          <SourcePreview
+            key={file.path}
+            file={file}
+            root={root}
+            location={external?.location}
+            installedCopy={!!snapshot}
+            notice={external?.message}
+            onReview={onEditing && onReview ? (text) => onReview(file.path, text) : undefined}
+            onEditing={onEditing}
+          />
+        )}
+      </SourceFileBrowser>
+    </div>
   );
 }
