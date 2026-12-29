@@ -4,7 +4,7 @@ import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
 import * as NodeUtil from "node:util";
 import { copyPath, selectedFrontend } from "./activation.mjs";
-import { frontendPath, install, source } from "./installer.mjs";
+import { frontendPath, install, source, versionKey } from "./installer.mjs";
 
 const { stdin, stdout } = process;
 const mb = (bytes) => (bytes / 1_000_000).toFixed(1) + " MB";
@@ -51,8 +51,48 @@ function progress(bytes) {
   stdout.write("\r  Downloading " + mb(bytes));
 }
 
-try {
-  const args = process.argv.slice(2);
+const args = process.argv.slice(2);
+const background = args.length === 2 && args[0] === "--yes" && args[1] === "--json";
+
+async function updateSelected() {
+  const { T3_PLUGINS_FROM: from, T3_PLUGINS_TO: to } = process.env;
+  const emit = (phase, percent) =>
+    console.log(JSON.stringify({ frontendUpdate: phase, version: to, percent }));
+  if (
+    !from ||
+    !to ||
+    versionKey(to) <= versionKey(from) ||
+    !(await selectedFrontend(frontendPath(root)))
+  ) {
+    throw Error("Cannot verify the active managed frontend.");
+  }
+  emit("checking");
+  let total;
+  let previous = -1;
+  const result = await install(root, {
+    confirm: async ({ current, version, size, live }) => {
+      if (current !== from || version !== to || !(await selectedFrontend(live))) {
+        throw Error("The selected build or release changed. Check for updates again.");
+      }
+      total = size;
+      return true;
+    },
+    progress: (bytes) => {
+      const percent = Math.min(100, Math.floor((bytes * 100) / total));
+      if (previous !== percent) emit("downloading", percent);
+      previous = percent;
+    },
+    phase: emit,
+    beforeSwap: async (live, current) => {
+      if (current !== from || !(await selectedFrontend(live)))
+        throw Error("Desktop’s active frontend changed during the download.");
+    },
+  });
+  if (result.version !== to) throw Error("The installed version changed. Reload the frontend.");
+  emit("ready");
+}
+
+async function interactive() {
   if (args.length > 1 || (args.length && args[0] !== "--rollback")) {
     throw Error("Usage: t3code-plugins [--rollback]");
   }
@@ -96,8 +136,23 @@ try {
       }
     }
   }
+}
+
+try {
+  if (background) await updateSelected();
+  else await interactive();
 } catch (error) {
-  if (lastMB >= 0) console.log();
-  console.error("t3code-plugins:", error.message);
+  if (background)
+    console.error(
+      JSON.stringify({
+        frontendUpdate: "failed",
+        version: process.env.T3_PLUGINS_TO,
+        message: error.message,
+      }),
+    );
+  else {
+    if (lastMB >= 0) console.log();
+    console.error("t3code-plugins:", error.message);
+  }
   process.exitCode = 1;
 }

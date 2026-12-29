@@ -12,7 +12,7 @@ const archive = "t3code-plugins.zip";
 const marker = "t3code-plugins-cli.json";
 const MiB = 1024 * 1024;
 
-function versionKey(version) {
+export function versionKey(version) {
   const match = /^0\.0\.0-(\d{8})\.(\d{1,15})$/.exec(version);
   if (!match) throw Error("Unsupported frontend version: " + version);
   return match[1] + match[2].padStart(15, "0");
@@ -34,7 +34,7 @@ async function latest(signal) {
   return { version: tag_name.slice(1), size };
 }
 
-async function download(version, path, signal, progress) {
+async function download(version, path, signal, progress, phase) {
   const url = source + "/releases/download/v" + version + "/" + archive;
   const checksum = (await (await response(url + ".sha256", signal)).text()).trim();
   if (!/^[a-f0-9]{64}  t3code-plugins\.zip$/.test(checksum))
@@ -55,6 +55,7 @@ async function download(version, path, signal, progress) {
     },
     NodeFS.createWriteStream(path, { flags: "wx" }),
   );
+  phase?.("verifying");
   if (hash.digest("hex") !== checksum.slice(0, 64)) throw Error("Release checksum mismatch");
 }
 
@@ -173,7 +174,15 @@ export function frontendPath(root) {
 
 export async function install(
   root,
-  { confirm, progress, rollback = false, getLatest = latest, getArchive = download } = {},
+  {
+    confirm,
+    progress,
+    phase,
+    beforeSwap,
+    rollback = false,
+    getLatest = latest,
+    getArchive = download,
+  } = {},
 ) {
   await NodeFSP.mkdir(root, { recursive: true, mode: 0o700 });
   await directory(root);
@@ -222,7 +231,8 @@ export async function install(
       temp = await NodeFSP.mkdtemp(NodePath.join(root, "stage-"));
       next = NodePath.join(temp, "build");
       const zip = NodePath.join(temp, archive);
-      await getArchive(version, zip, signal, progress);
+      await getArchive(version, zip, signal, progress, phase);
+      phase?.("installing");
       signal.throwIfAborted();
       await extract(zip, next, signal);
       await NodeFSP.writeFile(
@@ -232,6 +242,7 @@ export async function install(
       );
     }
     await validate(next, version);
+    if (beforeSwap) await beforeSwap(live, await managed(live));
     signal.throwIfAborted();
     if (current) await NodeFSP.rename(live, parked);
     try {
