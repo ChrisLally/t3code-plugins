@@ -294,15 +294,23 @@ async function installOnClient(
     { id: item.id, revision: item.revision, snapshot, ...(development ? { development } : {}) },
     prior ? savedRecord(prior) : undefined,
   );
+  // Updates and edits keep the switch as it is. Read it after the save so an opt-out made
+  // during review or in another window wins.
+  const staysOff =
+    expectedRevision !== undefined &&
+    prior !== undefined &&
+    localStorage.getItem(key(catalog.installation, prior)) !== approval(prior);
   const row = { ...item, clientInstalled: true };
-  localStorage.setItem(key(catalog.installation, row), approval(row));
+  if (!staysOff) localStorage.setItem(key(catalog.installation, row), approval(row));
   await refreshPlugins();
   const installed = runtime.state.rows.find(
     (entry) => entry.id === item.id && entry.clientInstalled && entry.revision === item.revision,
   );
-  if (!installed?.enabled || installed.error)
+  if (!installed)
+    throw Error(runtime.state.error ?? "Could not load the saved plugin. Refresh and try again.");
+  if (!staysOff && (!installed.enabled || installed.error))
     throw Error(
-      installed?.error ??
+      installed.error ??
         runtime.state.error ??
         "Could not activate the plugin. Refresh and try again.",
     );

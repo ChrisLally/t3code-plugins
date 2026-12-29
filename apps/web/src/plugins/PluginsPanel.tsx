@@ -800,9 +800,11 @@ export function PluginsPanel() {
                       )}
 
                       <p className="rounded-lg border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
-                        {pendingUpdate.item.format === "html"
-                          ? "HTML surfaces replace immediately on update. Review the diff before applying."
-                          : "JavaScript updates run with full frontend privileges. Review every changed line before applying."}
+                        {!selected.enabled
+                          ? "This plugin is off and stays off after the update. You can review it again when you turn it on."
+                          : pendingUpdate.item.format === "html"
+                            ? "HTML surfaces replace immediately on update. Review the diff before applying."
+                            : "JavaScript updates run with full frontend privileges. Review every changed line before applying."}
                       </p>
 
                       <label className="flex cursor-pointer items-start gap-2.5 text-xs">

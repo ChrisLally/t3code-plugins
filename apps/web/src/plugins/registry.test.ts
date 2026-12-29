@@ -203,6 +203,19 @@ it("runs the reviewed client revision, preserves approvals and respects removal"
       clientInstalled: true,
     });
     expect(getRegisteredPlugins()[0]).toBe(pluginInstance);
+    const edited = await prepareSnapshot({ ...prepared.snapshot, readme: "Updated" });
+    await togglePlugin(pluginSnapshot().rows[1]!);
+    activateClient.mockClear();
+    await pluginManagement.install(edited, prepared.item.revision);
+    expect(pluginSnapshot().rows[1]).toMatchObject({
+      enabled: false,
+      revision: edited.item.revision,
+    });
+    expect(getRegisteredPlugins()).toHaveLength(0);
+    expect(activateClient).not.toHaveBeenCalled();
+    // Installing over a disabled copy is an explicit request to enable it.
+    await pluginManagement.install(edited);
+    expect(pluginSnapshot().rows[1]?.enabled).toBe(true);
   } finally {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
