@@ -1,3 +1,4 @@
+import { FrontendInstallerPrompt } from "./plugins/FrontendInstallerPrompt";
 import { usePrimaryManagedPolicy } from "./state/managedPolicy";
 import { startFrontendChecks } from "./plugins/frontendUpdates";
 import { RouterProvider } from "@tanstack/react-router";
@@ -104,6 +105,7 @@ export function AppRoot({ router }: { readonly router: AppRouter }) {
     <I18nProvider>
       <AppAtomRegistryProvider>
         <PluginRuntimes />
+        <FrontendInstallerPrompt />
         <PluginDevelopment router={router} />
         <AppNotifications router={router} />
         <RouterProvider router={router} />

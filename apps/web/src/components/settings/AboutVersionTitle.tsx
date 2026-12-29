@@ -9,10 +9,10 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function AboutVersionTitle() {
   const version = useRunningAppVersion();
-  return <VersionTitle label={<T>Version</T>} version={version} />;
+  return <VersionTitle version={version} />;
 }
 
-export function VersionTitle({ label, version }: { label: React.ReactNode; version: string }) {
+export function VersionTitle({ version }: { version: string }) {
   const gt = useGT();
   const messages = useMessages();
   const { copyToClipboard } = useCopyToClipboard<void>({
@@ -34,7 +34,9 @@ export function VersionTitle({ label, version }: { label: React.ReactNode; versi
 
   return (
     <span className="inline-flex items-baseline gap-2">
-      <span>{label}</span>
+      <span>
+        <T>Version</T>
+      </span>
       <code className="text-2xs font-medium">
         <SharedTooltipTrigger
           render={

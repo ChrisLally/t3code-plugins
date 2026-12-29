@@ -1,4 +1,8 @@
-import { FrontendUpdateRow } from "../../plugins/FrontendUpdateRow";
+import {
+  FrontendUpdateRow,
+  frontendSectionTitle,
+  appSectionTitle,
+} from "../../plugins/FrontendUpdateRow";
 import { checkFrontendUpdate } from "../../plugins/frontendUpdates";
 import { scopedIdleCompaction } from "@t3tools/client-runtime/provider-advanced";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -2807,9 +2811,18 @@ export function AboutSettingsPanel() {
   // The Welcome page sets up this computer, so it needs one.
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const telemetryOff = managedTelemetryOffMessage(primaryPolicy, messages);
+  const showFrontendSection = isElectron && !import.meta.env.DEV;
   return (
     <SettingsPageContainer>
-      <SettingsSection {...subsection("about")}>
+      {showFrontendSection ? (
+        <SettingsSection title={frontendSectionTitle}>
+          <FrontendUpdateRow />
+        </SettingsSection>
+      ) : null}
+      <SettingsSection
+        {...subsection("about")}
+        {...(showFrontendSection ? { title: appSectionTitle } : {})}
+      >
         {primaryPolicy ? (
           <SettingsRow
             title={gt`Organization`}
@@ -2840,7 +2853,6 @@ export function AboutSettingsPanel() {
             />
           </>
         )}
-        {isElectron ? <FrontendUpdateRow /> : null}
         <MobileAppSettingsRow />
         {primaryEnvironmentId === null ? null : (
           <SettingsRow

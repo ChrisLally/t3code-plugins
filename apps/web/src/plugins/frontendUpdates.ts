@@ -2,12 +2,8 @@ import { create } from "zustand";
 
 const repo = "ChrisLally/t3code-plugins";
 export const releases = "https://github.com/" + repo + "/releases";
-export const frontendNotice = {
-  title: "Plugins frontend update",
-  action: "View update",
-  available: (version: string) => `Plugins frontend ${version} is available.`,
-};
 export const updateCommand = "npx t3code-plugins@latest";
+export const frontendVersionSearchTitle = "Frontend version";
 export const runningVersion: string | undefined = import.meta.env.VITE_PLUGINS_RELEASE;
 
 function versionKey(version: string) {
@@ -52,7 +48,7 @@ export function installationKind(current: string, fileVersion: string, marker: u
   throw Error("Could not verify the frontend installer marker.");
 }
 
-async function installation(current: string, signal: AbortSignal) {
+export async function installation(current: string, signal: AbortSignal) {
   const options = { cache: "no-store", signal } as const;
   const [version, marker] = await Promise.all([
     fetch("/VERSION.txt", options),
@@ -94,9 +90,10 @@ export async function checkFrontendUpdate(automatic = false) {
   useFrontendUpdate.setState({ checking: true, error: null });
   const owner = active;
   let retry = false;
+  let verifiedKind: "managed" | "zip" | null = null;
   try {
     const signal = AbortSignal.any([owner.signal, AbortSignal.timeout(15000)]);
-    const kind = await installation(runningVersion, signal);
+    verifiedKind = await installation(runningVersion, signal);
     const response = await fetch("https://api.github.com/repos/" + repo + "/releases/latest", {
       cache: "no-store",
       credentials: "omit",
@@ -109,14 +106,22 @@ export async function checkFrontendUpdate(automatic = false) {
           : "GitHub returned HTTP " + response.status + ".",
       );
     const available = availableRelease(runningVersion, await response.json());
-    if (active === owner) useFrontendUpdate.setState({ kind, available, checked: true });
+    if (active === owner)
+      useFrontendUpdate.setState({ kind: verifiedKind, available, checked: true });
   } catch (error) {
     if (active !== owner) return;
-    useFrontendUpdate.setState({
-      available: null,
-      checked: false,
-      error: error instanceof Error ? error.message : String(error),
-    });
+    const message = error instanceof Error ? error.message : String(error);
+    const existing = useFrontendUpdate.getState().available;
+    if (verifiedKind && existing) {
+      useFrontendUpdate.setState({ kind: verifiedKind, error: automatic ? null : message });
+    } else {
+      useFrontendUpdate.setState({
+        kind: verifiedKind,
+        available: null,
+        checked: false,
+        error: message,
+      });
+    }
     retry = automatic;
   } finally {
     if (active === owner) {
@@ -162,4 +167,56 @@ export function nativeTerminalAllowed(input: {
     input.clientOS === input.serverOS &&
     ["darwin", "linux", "win32"].includes(input.clientOS),
   );
+}
+
+// The local connection or offered release can change while the shell starts.
+export function installerWrite(
+  shell: { supportsConditionalWrites?: boolean | undefined; pid: number | null; status: string },
+  home: string | null,
+  available: string | null,
+  expected: { cwd: string; version: string },
+) {
+  if (
+    !shell.supportsConditionalWrites ||
+    !shell.pid ||
+    shell.status !== "running" ||
+    home !== expected.cwd ||
+    available !== expected.version
+  )
+    return null;
+  return { expectedPid: shell.pid, data: "npx -y t3code-plugins@latest --yes --json\r" };
+}
+
+// Shell prompts, npm notices and partial lines can surround the CLI's JSON records.
+export function installerEvent(output: string, version: string) {
+  const lines = output.split("\n");
+  for (let i = lines.length - 2; i >= 0; i--) {
+    const line = lines[i]!;
+    const start = line.indexOf('{"frontendUpdate":');
+    if (start < 0) continue;
+    let event;
+    try {
+      event = JSON.parse(line.slice(start));
+    } catch {
+      continue;
+    }
+    if (event.version !== version) continue;
+    switch (event.frontendUpdate) {
+      case "checking":
+        return "Checking release…";
+      case "downloading":
+        if (Number.isInteger(event.percent) && event.percent >= 0 && event.percent <= 100)
+          return `Downloading ${event.percent}%`;
+        break;
+      case "verifying":
+        return "Verifying…";
+      case "installing":
+        return "Installing…";
+      case "ready":
+        return "ready";
+      case "failed":
+        return "failed";
+    }
+  }
+  return null;
 }

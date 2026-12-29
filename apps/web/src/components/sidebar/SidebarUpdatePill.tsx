@@ -1,9 +1,5 @@
-import { Link } from "@tanstack/react-router";
-import {
-  checkFrontendUpdate,
-  frontendNotice,
-  useFrontendUpdate,
-} from "../../plugins/frontendUpdates";
+import { checkFrontendUpdate, useFrontendUpdate } from "../../plugins/frontendUpdates";
+import { startInstaller, useInstall } from "../../plugins/frontendInstall";
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
@@ -246,22 +242,17 @@ export async function confirmAndInstallLocalUpdate(
 }
 
 function ManualUpdateNotice({
-  frontend,
   version,
   channel,
 }: {
-  frontend: string | null;
-  version: string | null;
-  channel: DesktopUpdateState["channel"] | undefined;
+  version: string;
+  channel: DesktopUpdateState["channel"];
 }) {
   const gt = useGT();
   const messages = useMessages();
   const [dismissed, dismiss] = useLocalStorage("t3code:dismissed-manual-update", "", Schema.String);
-  const [hidden, hide] = useLocalStorage("t3code:dismissed-frontend-update", "", Schema.String);
-  const desktop = version && channel && dismissed !== version;
-  const plugins = frontend && hidden !== frontend;
-  if (!desktop && !plugins) return null;
-  const title = desktop ? gt`Update ${{ version }} available` : frontendNotice.title;
+  if (dismissed === version) return null;
+  const title = gt`Update ${{ version }} available`;
   return (
     <SidebarMenuItem data-sidebar-update="" className="ms-auto shrink-0">
       <Popover>
@@ -278,40 +269,17 @@ function ManualUpdateNotice({
         </PopoverTrigger>
         <PopoverPopup side="top" align="end" width="md">
           <PopoverTitle>{title}</PopoverTitle>
-          {desktop && (
-            <p className="mt-2 text-sm text-muted-foreground">{messages(manualUpdateGuidance)}</p>
-          )}
-          {plugins && (
-            <p className="mt-2 text-sm text-muted-foreground">
-              {frontendNotice.available(frontend)}
-            </p>
-          )}
+          <p className="mt-2 text-sm text-muted-foreground">{messages(manualUpdateGuidance)}</p>
           <div className="mt-3 flex justify-end gap-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                if (desktop) dismiss(version);
-                if (plugins) hide(frontend);
-              }}
-            >
+            <Button size="sm" variant="ghost" onClick={() => dismiss(version)}>
               <T>Dismiss</T>
             </Button>
-            {plugins && (
-              <Button size="sm" render={<Link to="/settings/about" />}>
-                {frontendNotice.action}
-              </Button>
-            )}
-            {desktop && (
-              <Button
-                size="sm"
-                onClick={() =>
-                  void ensureLocalApi().shell.openExternal(desktopDownloadPage(channel))
-                }
-              >
-                <T>Open downloads</T>
-              </Button>
-            )}
+            <Button
+              size="sm"
+              onClick={() => void ensureLocalApi().shell.openExternal(desktopDownloadPage(channel))}
+            >
+              <T>Open downloads</T>
+            </Button>
           </div>
         </PopoverPopup>
       </Popover>
@@ -367,57 +335,67 @@ function SidebarUpdateControl() {
     undefined,
     isConfirmingEverything && action === "download",
   );
+  const frontend = useFrontendUpdate((s) => s.available);
   const checkProviderUpdates = useCheckProviderUpdates();
   const providerCheckFailed = useAtomValue(providerUpdateCheckFailedAtom);
   // With nothing else to update, the button still opens the dialog that says why a server is behind.
   const showsRefusalOnly =
     everything.hasRefusedServer && !everything.hasUpdates && action === "none";
   const runsEverything = (everything.hasUpdates || showsRefusalOnly) && !isDownloading;
-  // A local update alone still confirms through the dialog when it would leave servers behind.
+  // Use the combined confirmation when Desktop will leave another update pending.
   const confirmsEverything =
     runsEverything ||
     (localUpdateVersion !== null &&
       !isDownloading &&
-      everything.rows.some((row) => row.skipped !== null));
+      (frontend !== null || everything.rows.some((row) => row.skipped !== null)));
   const run = useUpdateEverythingRun();
   const isRunningEverything = run !== null;
+  const progress = useInstall((s) => s.progress);
+  const frontendOnly =
+    frontend && !confirmsEverything && !run && action === "none" && !isDownloading;
   const showCheckIcon = shouldShowDesktopUpdateCheckIcon({
     isAnimationLatched: isCheckAnimationLatched,
     isChecking: updateStatus === "checking" || isCheckingProviders,
     prefersReducedMotion,
   });
   const { iconStatus, showUpdateDetails, showUpdateIconState } = resolveSidebarUpdatePresentation({
-    action,
+    action: frontendOnly || progress ? "download" : action,
     showsEverything: runsEverything,
     run,
-    isDownloading,
+    isDownloading: isDownloading || !!progress,
     showCheckIcon,
   });
   const idleTooltip =
     !showUpdateDetails && !showCheckIcon
       ? getDesktopUpdateIdleTooltip(state, updatesDenial, messages)
       : null;
-  const tooltip = runsEverything
-    ? showsRefusalOnly
-      ? gt`Update available`
-      : everything.summary
-    : showUpdateDetails
-      ? state
-        ? getDesktopUpdateButtonTooltip(state, messages)
-        : gt`Update available`
-      : showCheckIcon
-        ? gt`Checking for updates…`
-        : (idleTooltip?.title ?? gt`Check for updates`);
+  const tooltip =
+    progress ??
+    (frontendOnly && !showCheckIcon
+      ? `Update plugins frontend to ${frontend}`
+      : runsEverything
+        ? showsRefusalOnly
+          ? gt`Update available`
+          : everything.summary
+        : showUpdateDetails
+          ? state
+            ? getDesktopUpdateButtonTooltip(state, messages)
+            : gt`Update available`
+          : showCheckIcon
+            ? gt`Checking for updates…`
+            : (idleTooltip?.title ?? gt`Check for updates`));
   const disabled = showCheckIcon
     ? true
-    : runsEverything
+    : runsEverything || frontendOnly
       ? false
       : showUpdateDetails
         ? isDesktopUpdateButtonDisabled(state)
         : !canCheckForUpdate(state);
-  const isInteractionDisabled = disabled || isActionPending || isRunningEverything;
+  const isInteractionDisabled = !!progress || disabled || isActionPending || isRunningEverything;
   const showReleaseNotesPopover =
-    !isRunningEverything && shouldUseSidebarUpdateReleaseNotesPopover(showUpdateDetails, state);
+    !frontendOnly &&
+    !isRunningEverything &&
+    shouldUseSidebarUpdateReleaseNotesPopover(showUpdateDetails, state);
 
   const [releaseNotesOpen, setReleaseNotesOpen] = useState(false);
   const [releaseNotesTriggerFocusVisible, setReleaseNotesTriggerFocusVisible] = useState(false);
@@ -432,6 +410,11 @@ function SidebarUpdateControl() {
   const handleAction = async () => {
     const bridge = window.desktopBridge;
     if (isInteractionDisabled) return;
+
+    if (frontendOnly) {
+      void startInstaller();
+      return;
+    }
 
     if (confirmsEverything) {
       // A screen reader's press can move focus to the dialog without Base UI closing the popover.
@@ -543,7 +526,6 @@ function SidebarUpdateControl() {
     );
   };
 
-  const frontend = useFrontendUpdate((s) => s.available);
   const manualVersion =
     state?.status === "manual" && !updatesDenial ? state.availableVersion : null;
   const confirmDialog = (
@@ -556,7 +538,9 @@ function SidebarUpdateControl() {
       rows={everything.rows}
       notes={[
         ...(frontend
-          ? [`Plugins frontend ${frontend} is available separately in Settings → About.`]
+          ? [
+              `Update the plugins frontend to ${frontend} after T3 Code finishes. Use this same sidebar button or Settings → About.`,
+            ]
           : []),
         ...(manualVersion
           ? [gt`Update T3 Code to ${{ version: manualVersion }} manually on this machine.`]
@@ -585,7 +569,11 @@ function SidebarUpdateControl() {
     const statusIcon = (
       <DesktopUpdateStatusIcon
         key={showCheckIcon ? checkAnimationKey : iconStatus}
-        downloadPercent={state?.downloadPercent ?? null}
+        downloadPercent={
+          progress
+            ? Number(progress.match(/(\d+)%/)?.[1]) || null
+            : (state?.downloadPercent ?? null)
+        }
         isCheckAnimating={showCheckIcon && !prefersReducedMotion}
         onCheckAnimationIteration={handleCheckAnimationIteration}
         status={iconStatus}
@@ -765,8 +753,8 @@ function SidebarUpdateControl() {
 
   return (
     <>
-      {(manualVersion || frontend) && !run ? (
-        <ManualUpdateNotice frontend={frontend} version={manualVersion} channel={state?.channel} />
+      {manualVersion && state && !run ? (
+        <ManualUpdateNotice version={manualVersion} channel={state.channel} />
       ) : null}
       {control}
       {confirmDialog}

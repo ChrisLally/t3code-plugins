@@ -1,5 +1,11 @@
 import { expect, it, vi } from "vite-plus/test";
-import { availableRelease, installationKind, nativeTerminalAllowed } from "./frontendUpdates";
+import {
+  availableRelease,
+  installerEvent,
+  installerWrite,
+  installationKind,
+  nativeTerminalAllowed,
+} from "./frontendUpdates";
 
 const current = "0.0.0-20261228.9";
 const next = "0.0.0-20261228.10";
@@ -48,20 +54,22 @@ it("requires a permitted native desktop host, independent of the active project"
   }
 });
 
-it("retries a failed automatic check once, then checks hourly and never treats failure as current", async () => {
+it("retries a failed automatic check once, preserves a known update across transient failures, and clears it on disk mismatch", async () => {
   vi.useFakeTimers();
   vi.resetModules();
   vi.stubEnv("DEV", false);
   vi.stubEnv("VITE_PLUGINS_RELEASE", current);
   vi.stubGlobal("window", Object.assign(new EventTarget(), { desktopBridge: {} }));
+  let versionOnDisk = current;
   const github = vi
     .fn()
     .mockRejectedValueOnce(Error("offline"))
     .mockResolvedValueOnce(new Response(null, { status: 429 }))
-    .mockResolvedValueOnce(Response.json({ tag_name: "v" + next, assets }));
+    .mockResolvedValueOnce(Response.json({ tag_name: "v" + next, assets }))
+    .mockRejectedValueOnce(Error("offline"));
   vi.stubGlobal("fetch", (url: string) =>
     url === "/VERSION.txt"
-      ? new Response(current)
+      ? new Response(versionOnDisk)
       : url.startsWith("/")
         ? new Response(null, { status: 404 })
         : github(),
@@ -82,14 +90,63 @@ it("retries a failed automatic check once, then checks hourly and never treats f
       kind: "zip",
       error: null,
     });
+    // Transient offline check an hour later keeps the known update visible.
+    await vi.advanceTimersByTimeAsync(3600000);
+    expect(github).toHaveBeenCalledTimes(4);
+    expect(useFrontendUpdate.getState()).toMatchObject({
+      checked: true,
+      available: next,
+      kind: "zip",
+      error: null,
+    });
+    // Once files on disk change, clear the update and tell the user to reload.
+    versionOnDisk = next;
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(useFrontendUpdate.getState()).toMatchObject({
+      checked: false,
+      available: null,
+      kind: null,
+    });
+    expect(useFrontendUpdate.getState().error).toContain("Reload");
     stop();
     await vi.advanceTimersByTimeAsync(3600000);
-    expect(github).toHaveBeenCalledTimes(3);
+    expect(github).toHaveBeenCalledTimes(4);
   } finally {
     stop();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     vi.resetModules();
+  }
+});
+
+it("waits for a complete installer record for this release, ignoring shell output", () => {
+  const record = (frontendUpdate: string, version = next, percent = 45) =>
+    JSON.stringify({ frontendUpdate, version, percent });
+  const start = "npx -y t3code-plugins@latest --yes --json\r\nnpm notice\r\n";
+  expect(installerEvent(start + record("ready", current) + "\n", next)).toBeNull();
+  const progress = start + "\x1b[0m" + record("downloading") + "\r\n";
+  expect(installerEvent(progress + record("ready").slice(0, -1), next)).toBe("Downloading 45%");
+  expect(installerEvent(progress + record("ready") + "\r\n", next)).toBe("ready");
+  expect(installerEvent(progress + record("failed") + "\r\n", next)).toBe("failed");
+  expect(installerEvent(record("downloading", next, 200) + "\n", next)).toBeNull();
+});
+
+it("only writes to the original shell if the local home and offered version still match", () => {
+  const shell = { pid: 42, status: "running", supportsConditionalWrites: true };
+  const expected = { cwd: "/home/user", version: next };
+  expect(installerWrite(shell, expected.cwd, next, expected)).toEqual({
+    expectedPid: 42,
+    data: "npx -y t3code-plugins@latest --yes --json\r",
+  });
+  expect(installerWrite(shell, null, next, expected)).toBeNull();
+  expect(installerWrite(shell, "/other", next, expected)).toBeNull();
+  expect(installerWrite(shell, expected.cwd, current, expected)).toBeNull();
+  for (const change of [
+    { supportsConditionalWrites: false },
+    { pid: null },
+    { status: "closed" },
+  ]) {
+    expect(installerWrite({ ...shell, ...change }, expected.cwd, next, expected)).toBeNull();
   }
 });

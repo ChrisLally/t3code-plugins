@@ -1,3 +1,4 @@
+import { frontendVersionSearchTitle } from "../../plugins/frontendUpdates";
 import { HOSTED_APP_CHANNEL } from "~/branding";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
@@ -1193,6 +1194,15 @@ const SETTINGS_ROWS = [
     to: "/settings/threads",
     scope: "project-defaults",
     searchTerms: [msg("generated thread titles prompt custom style naming rename regenerate")],
+  },
+  {
+    id: "frontend-version",
+    title: frontendVersionSearchTitle,
+    to: "/settings/about",
+    desktopOnly: true,
+    searchTerms: [
+      "frontend t3code-plugins custom frontend check for updates update release version",
+    ],
   },
   {
     id: "app-version",
