@@ -83,6 +83,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "v$VITE_PLUGINS_RELEASE" --target "$GITHUB_SHA" --latest \
-            --title "Plugins for T3 Code Desktop · $VITE_PLUGINS_RELEASE" \
+            --title "T3 Code Plugins v$VITE_PLUGINS_RELEASE" \
             --notes "Upgrading from the original plugin format? Save client-only edits before upgrading, then reinstall plugins from the updated catalog and review their new revisions. To install or update to the latest frontend, run \`npx t3code-plugins@latest\` on the computer running T3 Code Desktop with Node.js 22.14 or newer. For this exact release or without Node.js, download **t3code-plugins.zip** below. [Installation and updates]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/user/plugins.md)." \
             "$RUNNER_TEMP/t3code-plugins.zip" "$RUNNER_TEMP/t3code-plugins.zip.sha256"

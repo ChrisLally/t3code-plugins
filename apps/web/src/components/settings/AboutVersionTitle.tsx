@@ -8,9 +8,13 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function AboutVersionTitle() {
+  const version = useRunningAppVersion();
+  return <VersionTitle label={<T>Version</T>} version={version} />;
+}
+
+export function VersionTitle({ label, version }: { label: React.ReactNode; version: string }) {
   const gt = useGT();
   const messages = useMessages();
-  const version = useRunningAppVersion();
   const { copyToClipboard } = useCopyToClipboard<void>({
     target: {
       target: "version",
@@ -30,9 +34,7 @@ export function AboutVersionTitle() {
 
   return (
     <span className="inline-flex items-baseline gap-2">
-      <span>
-        <T>Version</T>
-      </span>
+      <span>{label}</span>
       <code className="text-2xs font-medium">
         <SharedTooltipTrigger
           render={

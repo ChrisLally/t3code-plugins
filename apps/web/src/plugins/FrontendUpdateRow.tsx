@@ -4,6 +4,7 @@ import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
 import { usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { lazy, Suspense, useState } from "react";
+import { VersionTitle } from "~/components/settings/AboutVersionTitle";
 import { SettingsRow } from "~/components/settings/settingsLayout";
 import { useUpdateEverythingRun } from "~/components/sidebar/updateEverythingRun";
 import { Button } from "~/components/ui/button";
@@ -161,33 +162,29 @@ export function FrontendUpdateRow() {
   const policy = usePrimaryManagedPolicy();
   const { available, checking, kind, checked, error } = useFrontendUpdate();
   if (import.meta.env.DEV) return null;
+  const title = runningVersion ? (
+    <VersionTitle label="Frontend Version" version={runningVersion} />
+  ) : (
+    "Frontend Version"
+  );
   if (policy?.limits?.updates?.mode === "off")
-    return (
-      <SettingsRow
-        title={runningVersion ? "Plugins frontend · " + runningVersion : "Plugins frontend"}
-        description="Your organization manages updates."
-      />
-    );
+    return <SettingsRow title={title} description="Your organization manages updates." />;
   if (!runningVersion)
     return (
       <SettingsRow
-        title="Plugins frontend"
+        title={title}
         description="Source build. Pull the latest changes with Git and rebuild the frontend."
       />
     );
   return (
     <SettingsRow
-      title={"Plugins frontend · " + runningVersion}
+      title={title}
       description={
         error
           ? "Could not check for updates. " + error
           : available
             ? "Update " + available + " available."
-            : checking
-              ? "Checking for updates…"
-              : checked
-                ? "Up to date."
-                : "Community frontend for T3 Code Desktop."
+            : "Current version of the t3code-plugins frontend."
       }
       control={
         <Button
@@ -196,7 +193,7 @@ export function FrontendUpdateRow() {
           disabled={checking}
           onClick={() => void checkFrontendUpdate()}
         >
-          {checking ? "Checking…" : "Check for Updates"}
+          {checking ? "Checking…" : checked && !available ? "Up to Date" : "Check for Updates"}
         </Button>
       }
     >
