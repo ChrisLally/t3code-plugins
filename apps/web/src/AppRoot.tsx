@@ -1,3 +1,5 @@
+import { usePrimaryManagedPolicy } from "./state/managedPolicy";
+import { startFrontendChecks } from "./plugins/frontendUpdates";
 import { RouterProvider } from "@tanstack/react-router";
 import { isElectron } from "./env";
 import { startDesktopUpdateLaunchNotice } from "./components/sidebar/updateEverythingRun";
@@ -26,6 +28,11 @@ import { AppAtomRegistryProvider } from "./rpc/atomRegistry";
 import type { AppRouter } from "./router";
 
 function AppNotifications({ router }: { readonly router: AppRouter }) {
+  const updatesOff = usePrimaryManagedPolicy()?.limits?.updates?.mode === "off";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Stop the release timer when the local update policy changes.
+  useEffect(() => {
+    if (isElectron && !updatesOff) return startFrontendChecks();
+  }, [updatesOff]);
   const m = useStableCallback(useMessages());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep notification history and shortcut registrations across language changes.
   useEffect(() => {

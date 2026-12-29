@@ -29,6 +29,8 @@ jobs:
         run: |
           pnpm --dir apps/web exec vp test run --project unit src/plugins/ src/lib/desktopCompatibility.test.ts
           node --test apps/web/scripts/plugins.test.mjs
+      - name: Set frontend version
+        run: echo "VITE_PLUGINS_RELEASE=0.0.0-$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
       - name: Build standalone frontend
         env:
           T3CODE_WEB_SOURCEMAP: "0"
@@ -41,9 +43,7 @@ jobs:
           # Keep this release namespace stable and omit checkout paths and plugins.
           mkdir t3code-plugins/plugins
           echo '{"installation":"42d30981c4e34beb9a059d59c145a073","entries":[]}' > t3code-plugins/plugins/registry.json
-          version="0.0.0-$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER"
-          echo "$version" > t3code-plugins/VERSION.txt
-          echo "FRONTEND_VERSION=$version" >> "$GITHUB_ENV"
+          echo "$VITE_PLUGINS_RELEASE" > t3code-plugins/VERSION.txt
           python3 -m zipfile -c t3code-plugins.zip t3code-plugins
           sha256sum t3code-plugins.zip > t3code-plugins.zip.sha256
       - name: Verify release archive
@@ -64,7 +64,7 @@ jobs:
                       raise SystemExit(f"Empty file: {path}")
                   return data
 
-              if read("VERSION.txt").decode().strip() != os.environ["FRONTEND_VERSION"]:
+              if read("VERSION.txt").decode().strip() != os.environ["VITE_PLUGINS_RELEASE"]:
                   raise SystemExit("Frontend version does not match release tag")
               if not json.loads(read("third-party-licenses.json"))["entries"]:
                   raise SystemExit("Missing third-party notices")
@@ -82,7 +82,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$FRONTEND_VERSION" --target "$GITHUB_SHA" --latest \
-            --title "Plugins for T3 Code Desktop · $FRONTEND_VERSION" \
+          gh release create "v$VITE_PLUGINS_RELEASE" --target "$GITHUB_SHA" --latest \
+            --title "Plugins for T3 Code Desktop · $VITE_PLUGINS_RELEASE" \
             --notes "Upgrading from the original plugin format? Save client-only edits before upgrading, then reinstall plugins from the updated catalog and review their new revisions. To install or update to the latest frontend, run \`npx t3code-plugins@latest\` on the computer running T3 Code Desktop with Node.js 22.14 or newer. For this exact release or without Node.js, download **t3code-plugins.zip** below. [Installation and updates]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/user/plugins.md)." \
             "$RUNNER_TEMP/t3code-plugins.zip" "$RUNNER_TEMP/t3code-plugins.zip.sha256"
