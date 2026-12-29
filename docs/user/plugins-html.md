@@ -4,7 +4,7 @@ An HTML plugin contributes one thread surface. Start with [the two-file tutorial
 
 ## Theme and scripts
 
-To write a surface, copy [Counter](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/counter/plugin.json) and its [self-contained page](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/counter/com.christopherlally.t3code-plugins/index.html). Give the manifest a unique lowercase hyphenated `name` and a `displayName`. Keep scripts and styles inline. The host sets the color scheme and CSS variables such as `--background` and `--foreground`.
+To write a surface, copy [Counter](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/counter/plugin.json) and its [self-contained page](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/counter/com.christopherlally.t3code-plugins/index.html). Give the manifest a unique lowercase hyphenated `name` and a `displayName`. Keep scripts and styles inline. The host sets the color scheme (`data-theme`) and the [HTML theme CSS variables](./plugins-ui.md#sandboxed-html-plugin-tokens).
 
 ## Connect to an API
 

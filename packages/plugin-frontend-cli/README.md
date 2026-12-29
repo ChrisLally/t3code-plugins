@@ -27,3 +27,7 @@ npx t3code-plugins@latest --rollback
 To return to stock T3 Code, choose **View → Restore Bundled Frontend**.
 
 See the [installation guide](https://github.com/ChrisLally/t3code-plugins/blob/main/docs/user/plugins.md) for ZIP installation without Node.js and how to try your first plugin.
+
+## Building plugins
+
+Install `t3code-plugins` as a dev dependency to use the shared Vite plugin (`t3code-plugins/vite`) and TypeScript definitions (`t3code-plugins/types`, `t3code-plugins/host`). See the [Plugin UI and theme reference](https://github.com/ChrisLally/t3code-plugins/blob/main/docs/user/plugins-ui.md).

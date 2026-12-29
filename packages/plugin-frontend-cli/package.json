@@ -1,6 +1,6 @@
 {
   "name": "t3code-plugins",
-  "version": "0.0.0-20261229.4",
+  "version": "0.0.0-20261229.5",
   "description": "Install and update a community frontend for T3 Code Desktop",
   "license": "MIT",
   "repository": {
@@ -14,17 +14,34 @@
   "files": [
     "activation.mjs",
     "cli.mjs",
-    "installer.mjs"
+    "host.d.ts",
+    "installer.mjs",
+    "types.d.ts",
+    "vite.d.mts",
+    "vite.mjs"
   ],
   "type": "module",
+  "exports": {
+    "./vite": {
+      "types": "./vite.d.mts",
+      "default": "./vite.mjs"
+    },
+    "./types": {
+      "types": "./types.d.ts"
+    },
+    "./host": {
+      "types": "./host.d.ts"
+    }
+  },
   "scripts": {
-    "test": "node --test installer.test.mjs"
+    "test": "node --test installer.test.mjs vite.test.mjs"
   },
   "dependencies": {
     "proper-lockfile": "4.1.2",
     "yauzl": "3.4.0"
   },
   "devDependencies": {
+    "@types/react": "catalog:",
     "jszip": "catalog:"
   },
   "engines": {
