@@ -1,3 +1,4 @@
+import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { create } from "zustand";
 
 export const repo = "ChrisLally/t3code-plugins";
@@ -7,19 +8,79 @@ export const updateCommand = "npx t3code-plugins@latest";
 export const frontendVersionSearchTitle = "Frontend version";
 export const runningVersion: string | undefined = import.meta.env.VITE_PLUGINS_RELEASE;
 
+const versionPattern = /^0\.0\.0-(\d{8})\.(\d{1,15})$/;
 function versionKey(version: string) {
-  const parts = /^0\.0\.0-(\d{8})\.(\d{1,15})$/.exec(version);
+  const parts = versionPattern.exec(version);
   if (!parts?.[1] || !parts[2]) throw Error("Unrecognized frontend version.");
   return parts[1] + parts[2].padStart(15, "0");
 }
 
-export function availableRelease(
+type Release = {
+  tag_name?: string;
+  assets?: Array<{ name: string }>;
+  draft?: boolean;
+  prerelease?: boolean;
+  body?: string | null;
+  published_at?: string | null;
+};
+
+export type FrontendNotes = Pick<DesktopUpdateState, "releaseNotes" | "omittedReleaseCount">;
+const emptyNotes: FrontendNotes = { releaseNotes: [], omittedReleaseCount: 0 };
+
+export function frontendNotes(
   current: string,
-  release: {
-    tag_name?: string;
-    assets?: Array<{ name: string }>;
-  },
-) {
+  target: string,
+  latest: Release,
+  history: Release[],
+): FrontendNotes {
+  const versions = new Map([[target, latest]]);
+  for (const release of history) {
+    if (
+      typeof release?.tag_name !== "string" ||
+      !release.tag_name.startsWith("v") ||
+      release.draft ||
+      release.prerelease
+    )
+      continue;
+    const version = release.tag_name.slice(1);
+    if (
+      !versionPattern.test(version) ||
+      versionKey(version) <= versionKey(current) ||
+      versionKey(version) >= versionKey(target)
+    )
+      continue;
+    versions.set(version, release);
+  }
+  const ordered = [...versions].sort(([a], [b]) => versionKey(b).localeCompare(versionKey(a)));
+  const releaseNotes = ordered.slice(0, 6).map(([version, release]) => {
+    const body = typeof release.body === "string" ? release.body : "";
+    const changes = body.split(/^##\s+Full changelog\b/im, 1)[0] ?? "";
+    const items = [...changes.matchAll(/^[-*][ \t]+(.+)$/gm)]
+      .map((match) => match[1]?.trim() ?? "")
+      .filter(Boolean);
+    const date = release.published_at;
+    return {
+      version,
+      items: items.slice(0, 8),
+      totalItems: items.length,
+      ...(date && Number.isFinite(Date.parse(date)) ? { releasedAt: date } : {}),
+    };
+  });
+  return { releaseNotes, omittedReleaseCount: ordered.length - releaseNotes.length };
+}
+
+async function readHistory(signal: AbortSignal): Promise<Release[]> {
+  const response = await fetch("https://api.github.com/repos/" + repo + "/releases?per_page=10", {
+    credentials: "omit",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
+  });
+  if (!response.ok) throw Error("Release history returned HTTP " + response.status);
+  const releases = await response.json();
+  if (!Array.isArray(releases)) throw Error("Invalid release history");
+  return releases;
+}
+
+export function availableRelease(current: string, release: Release) {
   if (!release.tag_name?.startsWith("v")) throw Error("Missing release tag.");
   const next = release.tag_name.slice(1);
   if (
@@ -65,6 +126,7 @@ export async function installation(current: string, signal: AbortSignal) {
 }
 
 type Update = {
+  notes: FrontendNotes;
   kind: "managed" | "zip" | null;
   available: string | null;
   checking: boolean;
@@ -72,6 +134,7 @@ type Update = {
   error: string | null;
 };
 export const useFrontendUpdate = create<Update>(() => ({
+  notes: emptyNotes,
   kind: null,
   available: null,
   checking: false,
@@ -106,9 +169,18 @@ export async function checkFrontendUpdate(automatic = false) {
           ? "GitHub limited the request. Try again later."
           : "GitHub returned HTTP " + response.status + ".",
       );
-    const available = availableRelease(runningVersion, await response.json());
+    const latest: Release = await response.json();
+    const available = availableRelease(runningVersion, latest);
+    let notes = emptyNotes;
+    if (available) {
+      const history = await readHistory(signal).catch((error) => {
+        if (!owner.signal.aborted) console.warn("Could not load earlier frontend releases", error);
+        return [];
+      });
+      notes = frontendNotes(runningVersion, available, latest, history);
+    }
     if (active === owner)
-      useFrontendUpdate.setState({ kind: verifiedKind, available, checked: true });
+      useFrontendUpdate.setState({ kind: verifiedKind, available, notes, checked: true });
   } catch (error) {
     if (active !== owner) return;
     const message = error instanceof Error ? error.message : String(error);
@@ -119,6 +191,7 @@ export async function checkFrontendUpdate(automatic = false) {
       useFrontendUpdate.setState({
         kind: verifiedKind,
         available: null,
+        notes: emptyNotes,
         checked: false,
         error: message,
       });

@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vite-plus/test";
 import {
   availableRelease,
+  frontendNotes,
   installerEvent,
   installerWrite,
   installationKind,
@@ -65,14 +66,16 @@ it("retries a failed automatic check once, preserves a known update across trans
     .fn()
     .mockRejectedValueOnce(Error("offline"))
     .mockResolvedValueOnce(new Response(null, { status: 429 }))
-    .mockResolvedValueOnce(Response.json({ tag_name: "v" + next, assets }))
+    .mockResolvedValueOnce(Response.json({ tag_name: "v" + next, assets, body: "- Latest change" }))
     .mockRejectedValueOnce(Error("offline"));
   vi.stubGlobal("fetch", (url: string) =>
     url === "/VERSION.txt"
       ? new Response(versionOnDisk)
       : url.startsWith("/")
         ? new Response(null, { status: 404 })
-        : github(),
+        : url.includes("per_page=")
+          ? Promise.resolve(new Response(null, { status: 503 }))
+          : github(),
   );
   const { startFrontendChecks, useFrontendUpdate } = await import("./frontendUpdates");
   const stop = startFrontendChecks();
@@ -87,6 +90,7 @@ it("retries a failed automatic check once, preserves a known update across trans
     expect(useFrontendUpdate.getState()).toMatchObject({
       checked: true,
       available: next,
+      notes: { releaseNotes: [{ version: next, items: ["Latest change"] }] },
       kind: "zip",
       error: null,
     });
@@ -96,6 +100,7 @@ it("retries a failed automatic check once, preserves a known update across trans
     expect(useFrontendUpdate.getState()).toMatchObject({
       checked: true,
       available: next,
+      notes: { releaseNotes: [{ version: next, items: ["Latest change"] }] },
       kind: "zip",
       error: null,
     });
@@ -149,4 +154,35 @@ it("only writes to the original shell if the local home and offered version stil
   ]) {
     expect(installerWrite({ ...shell, ...change }, expected.cwd, next, expected)).toBeNull();
   }
+});
+
+it("keeps the designated latest release and limits change previews to six groups of eight", () => {
+  const version = (n: number) => "0.0.0-20261228." + n;
+  const body = [
+    "## What's changed",
+    ...Array.from({ length: 9 }, (_, i) => "- Change " + i),
+    "## Full changelog",
+    "- Install instructions",
+  ].join("\n");
+  const date = "2026-12-28T10:00:00Z";
+  const notes = frontendNotes(version(1), version(11), { body, published_at: date }, [
+    ...[1, 2, 3, 4, 5, 6, 7, 7, 10, 11, 12].map((n) => ({
+      tag_name: "v" + version(n),
+      body: "- Old",
+    })),
+    { tag_name: "v" + version(9), draft: true },
+    { tag_name: "v" + version(8), prerelease: true },
+    { tag_name: "vbad" },
+  ]);
+  expect(notes.releaseNotes.map((n) => n.version)).toEqual([11, 10, 7, 6, 5, 4].map(version));
+  expect(notes.omittedReleaseCount).toBe(2);
+  expect(notes.releaseNotes[0]).toMatchObject({ releasedAt: date, totalItems: 9 });
+  expect(notes.releaseNotes[0]?.items).toHaveLength(8);
+});
+
+it("keeps a release link without treating the old installation paragraph as changes", () => {
+  expect(
+    frontendNotes(current, next, { body: "Install the frontend", published_at: "bad" }, [])
+      .releaseNotes,
+  ).toEqual([{ version: next, items: [], totalItems: 0 }]);
 });

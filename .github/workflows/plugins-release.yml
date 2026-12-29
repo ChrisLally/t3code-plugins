@@ -17,6 +17,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: package.json
@@ -82,7 +83,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          previous=$(gh release view --json tagName --jq .tagName)
+          [[ "$previous" =~ ^v0\.0\.0-[0-9]{8}\.[0-9]+$ ]]
+          git merge-base --is-ancestor "$previous" "$GITHUB_SHA"
+          {
+            echo "## What's changed"
+            echo
+            git log --first-parent --format='- %s' "$previous..$GITHUB_SHA"
+            echo
+            echo "## Full changelog"
+            echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$previous...$GITHUB_SHA"
+            echo
+            echo "Upgrading from the original plugin format? Save client-only edits before upgrading, then reinstall plugins from the updated catalog and review their new revisions. To install or update to the latest frontend, run \`npx t3code-plugins@latest\` on the computer running T3 Code Desktop with Node.js 22.14 or newer. For this exact release or without Node.js, download **t3code-plugins.zip** below. [Installation and updates]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/user/plugins.md)."
+          } > "$RUNNER_TEMP/notes.md"
           gh release create "v$VITE_PLUGINS_RELEASE" --target "$GITHUB_SHA" --latest \
             --title "T3 Code Plugins v$VITE_PLUGINS_RELEASE" \
-            --notes "Upgrading from the original plugin format? Save client-only edits before upgrading, then reinstall plugins from the updated catalog and review their new revisions. To install or update to the latest frontend, run \`npx t3code-plugins@latest\` on the computer running T3 Code Desktop with Node.js 22.14 or newer. For this exact release or without Node.js, download **t3code-plugins.zip** below. [Installation and updates]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/user/plugins.md)." \
+            --notes-file "$RUNNER_TEMP/notes.md" \
             "$RUNNER_TEMP/t3code-plugins.zip" "$RUNNER_TEMP/t3code-plugins.zip.sha256"
