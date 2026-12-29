@@ -10,7 +10,7 @@ On the computer running Desktop, open a terminal with Node.js 22.14 or newer. On
 npx t3code-plugins@latest
 ```
 
-If npm asks to install the package, check that it lists `t3code-plugins` and proceed only if you trust it. When the installer opens, review the GitHub source, frontend version, download size and destination. Confirm to download and verify the build. Save unfinished work, open **View → Use Custom Frontend…**, paste the printed path and choose **Trust and Use**. The installer keeps the active build in `~/.t3/frontends/t3code-plugins/current`.
+If npm asks to install the package, check that it lists `t3code-plugins` and proceed only if you trust it. When the installer opens, review the GitHub source, frontend version, download size and destination. Confirm to download and verify the build. The installer reads Desktop’s saved selection. If it can’t confirm that this folder is selected, it prints the path and offers to copy it to your clipboard. Save unfinished work, open **View → Use Custom Frontend…**, paste the printed path and choose **Trust and Use**. The installer keeps the active build in `~/.t3/frontends/t3code-plugins/current`.
 
 ### Install from a ZIP without Node.js
 

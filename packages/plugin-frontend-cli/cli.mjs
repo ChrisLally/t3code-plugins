@@ -3,6 +3,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
 import * as NodeUtil from "node:util";
+import { copyPath, selectedFrontend } from "./activation.mjs";
 import { frontendPath, install, source } from "./installer.mjs";
 
 const { stdin, stdout } = process;
@@ -21,9 +22,13 @@ async function confirm({ current, version, size, rollback, live, signal }) {
       : "\n  You choose when to activate this frontend in T3 Code Desktop.",
   );
   if (!stdin.isTTY || !stdout.isTTY) throw Error("Run in an interactive terminal to confirm.");
+  return ask(action + " frontend?", signal);
+}
+
+async function ask(question, signal) {
   const prompt = NodeReadline.createInterface({ input: stdin, output: stdout, signal });
   try {
-    prompt.setPrompt("\n  " + action + " frontend? (Y/n) ");
+    prompt.setPrompt("\n  " + question + " (Y/n) ");
     prompt.prompt();
     for await (const line of prompt) {
       const answer = line.trim().toLowerCase();
@@ -71,9 +76,25 @@ try {
       current: "Already up to date",
     }[status];
     console.log("  " + NodeUtil.styleText("green", "✓") + " " + label + " · Frontend " + version);
-    console.log("\n  To activate, open View → Use Custom Frontend… in T3 Code Desktop.");
-    console.log("  Paste this path and choose Trust and Use if you trust the build.\n");
-    console.log("  " + NodeUtil.styleText("bold", frontendPath(root)) + "\n");
+    const directory = frontendPath(root);
+    const selected = await selectedFrontend(directory);
+    if (selected) {
+      console.log("\n  T3 Code Desktop is configured to use this frontend.");
+      if (status !== "current") console.log("  If running, Desktop should reload automatically.");
+    } else {
+      if (selected === undefined)
+        console.log("\n  Could not confirm Desktop’s frontend selection.");
+      console.log("\n  To activate, open View → Use Custom Frontend… in T3 Code Desktop.");
+      console.log("  Paste this path and choose Trust and Use if you trust the build.\n");
+      console.log("  " + NodeUtil.styleText("bold", directory));
+      if (stdin.isTTY && stdout.isTTY && (await ask("Copy path to clipboard?"))) {
+        console.log(
+          copyPath(directory)
+            ? "  Path copied."
+            : "  Clipboard unavailable. Copy the path above manually.",
+        );
+      }
+    }
   }
 } catch (error) {
   if (lastMB >= 0) console.log();

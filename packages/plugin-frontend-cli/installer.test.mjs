@@ -9,6 +9,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeTest from "node:test";
 import JSZip from "jszip";
+import { copyPath, selectedFrontend } from "./activation.mjs";
 import { install as runInstaller } from "./installer.mjs";
 
 const install = (root, options) => runInstaller(root, { confirm: async () => true, ...options });
@@ -251,3 +252,67 @@ NodeTest.test(
     NodeAssert.equal(await version(), first);
   },
 );
+
+NodeTest.test(
+  "activation follows the exact Desktop selection and leaves settings untouched",
+  async (t) => {
+    const { root, path, update } = await setup(t);
+    await update(first);
+    const directory = path("current");
+    const real = await NodeFSP.realpath(directory);
+    NodeAssert.equal(await selectedFrontend(directory, root, {}), false);
+    for (const [folder, env] of [
+      [".t3/userdata", {}],
+      [".t3/dev", { VITE_DEV_SERVER_URL: "https://dev.example" }],
+      ["custom/userdata", { T3CODE_HOME: "~/custom" }],
+      ["profile/userdata", { T3CODE_HOME: path("profile") }],
+    ]) {
+      await NodeFSP.mkdir(path(folder), { recursive: true });
+      const file = path(folder + "/desktop-settings.json");
+      for (const customFrontend of [
+        null,
+        { server: "https://dev.example" },
+        { directory: path("other") },
+        { directory: real },
+      ]) {
+        const data = JSON.stringify({ customFrontend });
+        await NodeFSP.writeFile(file, data);
+        NodeAssert.equal(
+          await selectedFrontend(directory, root, env),
+          customFrontend?.directory === real,
+        );
+        NodeAssert.equal(await NodeFSP.readFile(file, "utf8"), data);
+      }
+      await NodeFSP.writeFile(file, "{");
+      NodeAssert.equal(await selectedFrontend(directory, root, env), undefined);
+    }
+  },
+);
+
+NodeTest.test("clipboard tools receive the literal path on stdin and report failures", () => {
+  const directory = "Chris's folder $(example) 日本語";
+  for (const [platform, env, command] of [
+    ["darwin", {}, "/usr/bin/pbcopy"],
+    ["win32", { SystemRoot: "C:\\Windows" }, "C:\\Windows\\System32\\clip.exe"],
+    ["linux", { WAYLAND_DISPLAY: "wayland-0" }, "wl-copy"],
+    ["linux", { DISPLAY: ":0" }, "xclip"],
+  ]) {
+    NodeAssert.equal(
+      copyPath(directory, platform, env, (exe, args, options) => {
+        NodeAssert.equal(exe, command);
+        NodeAssert.deepEqual(args, command === "xclip" ? ["-selection", "clipboard"] : []);
+        NodeAssert.equal(
+          options.input.toString(platform === "win32" ? "utf16le" : "utf8"),
+          directory,
+        );
+        return { status: 0 };
+      }),
+      true,
+    );
+  }
+  NodeAssert.equal(copyPath(directory, "linux", {}, NodeAssert.fail), false);
+  NodeAssert.equal(
+    copyPath(directory, "darwin", {}, () => ({ status: 1 })),
+    false,
+  );
+});

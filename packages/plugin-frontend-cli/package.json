@@ -1,6 +1,6 @@
 {
   "name": "t3code-plugins",
-  "version": "0.0.0-20261228.3",
+  "version": "0.0.0-20261229.1",
   "description": "Install and update a community frontend for T3 Code Desktop",
   "license": "MIT",
   "repository": {
@@ -12,6 +12,7 @@
     "t3code-plugins": "./cli.mjs"
   },
   "files": [
+    "activation.mjs",
     "cli.mjs",
     "installer.mjs"
   ],
