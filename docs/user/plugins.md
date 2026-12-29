@@ -22,9 +22,15 @@ For a development checkout, [build from source](https://github.com/ChrisLally/t3
 
 ## Update the frontend
 
-Open **Settings → About** and look for **Frontend ([ChrisLally/t3code-plugins](https://github.com/ChrisLally/t3code-plugins))**. Release builds check GitHub shortly after startup and hourly while running. When an update is available, choose **Update** in that row or use the existing sidebar update button. If T3 Code has other updates, finish those first and use the same button again. Replacing the frontend can reload the window and interrupt other updates.
+Open **Settings → About** and look for **Frontend ([ChrisLally/t3code-plugins](https://github.com/ChrisLally/t3code-plugins))**. Release builds check GitHub shortly after startup and hourly while running. When an update is available, choose **Update** in that row or use the existing sidebar update button.
 
-Save your work before choosing **Update**. For an installer-managed frontend, this click authorizes Desktop to run the latest npm installer in a verified local terminal without further prompts. You can follow progress in About. The terminal opens if the installer needs attention. Desktop may reload when the update finishes. If no native local terminal is available, copy the command and run it on the computer running Desktop. Use PowerShell outside WSL on Windows. ZIP installations offer a download instead.
+When several updates are available, the sidebar opens **Update Everything**. Check that the dialog includes the plugins frontend and save your work before confirming. On a managed installation with a verified local terminal, the window reloads into the new frontend before Desktop restarts. Choosing **Later** during the countdown postpones both. If only servers or providers also need updates, expect a window reload without a Desktop restart.
+
+If the dialog says to update the frontend separately, finish T3 Code’s updates first, then use **Settings → About**. If the window reloads but Desktop doesn’t restart, check both versions in About and use the sidebar to finish any remaining update.
+
+When only the frontend needs updating, hover over the sidebar button or focus it with the keyboard to preview changes when available. Follow a release link for the full notes on GitHub.
+
+For an installer-managed frontend with a verified local terminal, **Update** opens a confirmation with the target version and release notes. Save your work before confirming. Confirmation authorizes Desktop to run the latest npm installer without further prompts. Cancelling leaves your installation unchanged. You can follow progress in About. The terminal opens if the installer needs attention. Desktop may reload when the update finishes. If no native local terminal is available, copy the command and run it on the computer running Desktop. Use PowerShell outside WSL on Windows. ZIP installations offer a download instead.
 
 Check the running version in About after Desktop reloads. If it hasn’t reloaded, reload the window. Older builds without this row need one manual update. Source builds use Git and a rebuild, and development servers skip release checks.
 

@@ -1,9 +1,11 @@
+import { armRestart, cancelRestart, type RestartTarget } from "./frontendRestart";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { terminalOutputText } from "@t3tools/client-runtime/state/terminal";
 import { AuthTerminalOperateScope, AuthTerminalReadScope } from "@t3tools/contracts/auth";
 import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID, type DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { create } from "zustand";
+import { confirmFrontendUpdate } from "./FrontendReleaseNotes";
 import { randomUUID } from "~/lib/utils";
 import { appAtomRegistry as registry } from "~/rpc/atomRegistry";
 import { readEnvironment, readPrimaryEnvironmentId } from "~/state/environments";
@@ -79,7 +81,12 @@ export function closeInstaller() {
   useInstall.setState({ prompt: null });
 }
 
-function observe(session: Session, version: string, pid: number) {
+function observe(
+  session: Session,
+  version: string,
+  pid: number,
+  finish: (success: boolean) => void,
+) {
   const { environmentId, terminalId } = session;
   const atom = terminal.observe({ environmentId, input: { threadId: updateThread, terminalId } });
   let stopped = false;
@@ -96,6 +103,7 @@ function observe(session: Session, version: string, pid: number) {
   function fail(reason: string) {
     if (stopped) return;
     stop();
+    finish(false);
     useInstall.setState({ progress: null, prompt: { version, managed: true, reason, session } });
   }
   let last = "";
@@ -122,7 +130,9 @@ function observe(session: Session, version: string, pid: number) {
           if ((await installation(version, AbortSignal.timeout(5000))) !== "managed")
             throw Error("Missing installer marker.");
           window.location.reload();
+          finish(true);
         } catch {
+          finish(false);
           useInstall.setState({
             progress: null,
             prompt: {
@@ -145,16 +155,44 @@ function observe(session: Session, version: string, pid: number) {
   return fail;
 }
 
+function localInstaller() {
+  const environmentId = readPrimaryEnvironmentId();
+  const cwd = environmentId && localHome(environmentId);
+  return environmentId && cwd ? { environmentId, cwd } : null;
+}
+
 export async function startInstaller() {
-  const { available: version, kind } = useFrontendUpdate.getState();
+  const { available: version, kind, notes } = useFrontendUpdate.getState();
   const { progress, prompt } = useInstall.getState();
   if (!version || !kind || progress || prompt) return;
-  const managed = kind === "managed";
-  const environmentId = readPrimaryEnvironmentId();
-  const cwd = managed && environmentId ? localHome(environmentId) : null;
-  if (!environmentId || !cwd || !runningVersion) {
-    useInstall.setState({ prompt: { version, managed } });
+  const local = kind === "managed" && localInstaller();
+  if (!local || !runningVersion) {
+    useInstall.setState({ prompt: { version, managed: kind === "managed" } });
     return;
+  }
+  if (await confirmFrontendUpdate(version, notes)) await installApprovedFrontend(version, local);
+}
+
+// A combined run has already confirmed this exact build in Update Everything.
+async function installApprovedFrontend(
+  version: string,
+  { environmentId, cwd }: NonNullable<ReturnType<typeof localInstaller>>,
+  restart?: RestartTarget,
+) {
+  const offer = useFrontendUpdate.getState();
+  const install = useInstall.getState();
+  if (
+    !runningVersion ||
+    install.progress ||
+    install.prompt ||
+    offer.available !== version ||
+    offer.kind !== "managed" ||
+    localHome(environmentId) !== cwd
+  ) {
+    useFrontendUpdate.setState({
+      error: "The update or local environment changed. Check for updates again.",
+    });
+    return false;
   }
   const terminalId = "update-" + randomUUID();
   const env = { T3_PLUGINS_FROM: runningVersion, T3_PLUGINS_TO: version };
@@ -180,20 +218,67 @@ export async function startInstaller() {
     closeSession(session);
     useInstall.setState({
       progress: null,
-      prompt: { version, managed, reason: "Could not verify a local update terminal." },
+      prompt: { version, managed: true, reason: "Could not verify a local update terminal." },
     });
-    return;
+    return false;
   }
-  const fail = observe(session, version, write.expectedPid);
-  if (!useInstall.getState().progress) return;
-  const written = await runAtomCommand(
-    registry,
-    terminal.write,
-    {
-      environmentId,
-      input: { ...input, ...write },
+  const { promise: completion, resolve: finish } = Promise.withResolvers<boolean>();
+  const fail = observe(session, version, write.expectedPid, finish);
+  try {
+    if (!useInstall.getState().progress) return false;
+    if (restart) armRestart(restart);
+    const written = await runAtomCommand(
+      registry,
+      terminal.write,
+      { environmentId, input: { ...input, ...write } },
+      { signal: AbortSignal.timeout(10000), reportFailure: false },
+    );
+    if (written._tag !== "Success") fail("Could not send the update command.");
+  } catch (error) {
+    fail(error instanceof Error ? error.message : "Could not start the frontend update.");
+  }
+  const success = await completion;
+  if (!success && restart) cancelRestart();
+  return success;
+}
+
+export function combinedFrontend(
+  frontend: string,
+  desktop: string | null,
+  state: DesktopUpdateState | null,
+) {
+  const local = localInstaller();
+  if (!local) return null;
+  return {
+    version: frontend,
+    async install(
+      version: string | null,
+      savedAt: number | null,
+      report: (title: string, reason: string) => void,
+    ) {
+      try {
+        if (savedAt === null) throw Error("Could not save the update result. Check local storage.");
+        if (version !== desktop || (version && !state))
+          throw Error("The Desktop release changed. Check for updates again.");
+        const target =
+          version && state
+            ? {
+                desktop: version,
+                frontend,
+                savedAt,
+                currentVersion: state.currentVersion,
+                channel: state.channel,
+              }
+            : undefined;
+        if (await installApprovedFrontend(frontend, local, target)) return true;
+        throw Error("Check Settings → About to finish updating.");
+      } catch (error) {
+        report(
+          "Frontend update stopped",
+          error instanceof Error ? error.message : "Check for updates again.",
+        );
+        return false;
+      }
     },
-    { signal: AbortSignal.timeout(10000), reportFailure: false },
-  );
-  if (written._tag !== "Success") fail("Could not send the update command.");
+  };
 }

@@ -70,10 +70,36 @@ export function SidebarUpdateReleaseNotes({
   readonly shell: DesktopUpdateShell | undefined;
   readonly state: DesktopUpdateState;
 }) {
+  const m = useMessages();
+  return (
+    <ReleaseNotesCard
+      title={getDesktopUpdateCardTitle(state, m)}
+      version={getDesktopUpdateDownloadedVersion(state)}
+      notes={state}
+      shell={shell}
+      embedded={embedded}
+    />
+  );
+}
+
+export function ReleaseNotesCard({
+  title,
+  version,
+  notes,
+  repository,
+  shell,
+  embedded = false,
+}: {
+  title: string;
+  version: string | null;
+  notes: Pick<DesktopUpdateState, "releaseNotes" | "omittedReleaseCount">;
+  repository?: string;
+  shell: DesktopUpdateShell | undefined;
+  embedded?: boolean;
+}) {
   const gt = useGT();
   const m = useMessages();
-  const version = getDesktopUpdateDownloadedVersion(state);
-  const releasedAt = state.releaseNotes.find(
+  const releasedAt = notes.releaseNotes.find(
     (releaseNote) => releaseNote.version === version,
   )?.releasedAt;
 
@@ -86,7 +112,7 @@ export function SidebarUpdateReleaseNotes({
       )}
     >
       <div className={cn("shrink-0", !embedded && "px-1")}>
-        <div className="text-sm leading-5 font-medium">{getDesktopUpdateCardTitle(state, m)}</div>
+        <div className="text-sm leading-5 font-medium">{title}</div>
         {version ? (
           <div className="mt-0.5 text-xs leading-4 text-muted-foreground">
             {releasedAt ? `${version} · ${formatReleaseAge(releasedAt, m)}` : version}
@@ -99,8 +125,8 @@ export function SidebarUpdateReleaseNotes({
           !embedded && "min-h-0 max-h-[min(28rem,calc(100vh-6rem))] overflow-y-auto px-1",
         )}
       >
-        {state.releaseNotes.map((releaseNote, index) => {
-          const releaseUrl = getDesktopUpdateReleaseUrl(releaseNote.version);
+        {notes.releaseNotes.map((releaseNote, index) => {
+          const releaseUrl = getDesktopUpdateReleaseUrl(releaseNote.version, repository);
           const omittedItemCount = Math.max(0, releaseNote.totalItems - releaseNote.items.length);
           const linkLabel =
             releaseNote.stats ??
@@ -169,14 +195,14 @@ export function SidebarUpdateReleaseNotes({
             </section>
           );
         })}
-        {state.omittedReleaseCount > 0 ? (
+        {notes.omittedReleaseCount > 0 ? (
           <div className="mt-3">
-            <ReleaseLink releaseUrl={getDesktopUpdateReleaseHistoryUrl()} shell={shell}>
+            <ReleaseLink releaseUrl={getDesktopUpdateReleaseHistoryUrl(repository)} shell={shell}>
               {gt`${plural(
-                { count: state.omittedReleaseCount },
+                { count: notes.omittedReleaseCount },
                 {
-                  one: part`${{ count: state.omittedReleaseCount }} older release on GitHub`,
-                  other: part`${{ count: state.omittedReleaseCount }} older releases on GitHub`,
+                  one: part`${{ count: notes.omittedReleaseCount }} older release on GitHub`,
+                  other: part`${{ count: notes.omittedReleaseCount }} older releases on GitHub`,
                 },
               )}`}
             </ReleaseLink>

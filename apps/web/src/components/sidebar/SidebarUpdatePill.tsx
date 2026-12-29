@@ -1,5 +1,6 @@
+import { FrontendReleaseNotes } from "../../plugins/FrontendReleaseNotes";
 import { checkFrontendUpdate, useFrontendUpdate } from "../../plugins/frontendUpdates";
-import { startInstaller, useInstall } from "../../plugins/frontendInstall";
+import { startInstaller, useInstall, combinedFrontend } from "../../plugins/frontendInstall";
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
@@ -335,7 +336,13 @@ function SidebarUpdateControl() {
     undefined,
     isConfirmingEverything && action === "download",
   );
+  const frontendNotes = useFrontendUpdate((s) => s.notes);
   const frontend = useFrontendUpdate((s) => s.available);
+  const managed = useFrontendUpdate((s) => s.kind === "managed");
+  const combined =
+    isConfirmingEverything && frontend && managed && !updatesDenial
+      ? combinedFrontend(frontend, localUpdateVersion, state)
+      : null;
   const checkProviderUpdates = useCheckProviderUpdates();
   const providerCheckFailed = useAtomValue(providerUpdateCheckFailedAtom);
   // With nothing else to update, the button still opens the dialog that says why a server is behind.
@@ -393,9 +400,10 @@ function SidebarUpdateControl() {
         : !canCheckForUpdate(state);
   const isInteractionDisabled = !!progress || disabled || isActionPending || isRunningEverything;
   const showReleaseNotesPopover =
-    !frontendOnly &&
     !isRunningEverything &&
-    shouldUseSidebarUpdateReleaseNotesPopover(showUpdateDetails, state);
+    (frontendOnly
+      ? !progress && frontendNotes.releaseNotes.some((note) => note.items.length > 0)
+      : shouldUseSidebarUpdateReleaseNotesPopover(showUpdateDetails, state));
 
   const [releaseNotesOpen, setReleaseNotesOpen] = useState(false);
   const [releaseNotesTriggerFocusVisible, setReleaseNotesTriggerFocusVisible] = useState(false);
@@ -412,6 +420,7 @@ function SidebarUpdateControl() {
     if (isInteractionDisabled) return;
 
     if (frontendOnly) {
+      setReleaseNotesOpen(false);
       void startInstaller();
       return;
     }
@@ -490,6 +499,7 @@ function SidebarUpdateControl() {
     setIsActionPending(true);
     const result = await settlePromise(() =>
       everything.run({
+        ...(combined ? { frontend: combined } : {}),
         ...(bridge && action === "download"
           ? {
               downloadLocal: (reportError) =>
@@ -539,7 +549,9 @@ function SidebarUpdateControl() {
       notes={[
         ...(frontend
           ? [
-              `Update the plugins frontend to ${frontend} after T3 Code finishes. Use this same sidebar button or Settings → About.`,
+              combined
+                ? `Update the plugins frontend to ${frontend}. Save your work. The window will reload${localUpdateVersion ? " before Desktop restarts" : ""}.`
+                : `Update the plugins frontend to ${frontend} after T3 Code finishes. Use this same sidebar button or Settings → About.`,
             ]
           : []),
         ...(manualVersion
@@ -548,8 +560,16 @@ function SidebarUpdateControl() {
         ...(everything.uncheckedProvidersNote === null ? [] : [everything.uncheckedProvidersNote]),
       ]}
       releaseNotes={
-        localUpdateVersion !== null && state && state.releaseNotes.length > 0 ? (
-          <SidebarUpdateReleaseNotes embedded shell={window.desktopBridge} state={state} />
+        (localUpdateVersion !== null && state && state.releaseNotes.length > 0) ||
+        (frontend && combined) ? (
+          <div className="space-y-4">
+            {localUpdateVersion !== null && state && state.releaseNotes.length > 0 ? (
+              <SidebarUpdateReleaseNotes embedded shell={window.desktopBridge} state={state} />
+            ) : null}
+            {frontend && combined ? (
+              <FrontendReleaseNotes embedded version={frontend} notes={frontendNotes} />
+            ) : null}
+          </div>
         ) : null
       }
       restarts={everything.restarts}
@@ -580,7 +600,7 @@ function SidebarUpdateControl() {
       />
     );
 
-    if (run !== null) {
+    if (run !== null && !progress) {
       const local: UpdateRunLocalState =
         run.localVersion === null
           ? null
@@ -725,7 +745,7 @@ function SidebarUpdateControl() {
                 </TooltipPopup>
               ) : null}
             </Tooltip>
-            {showReleaseNotesPopover && state ? (
+            {showReleaseNotesPopover ? (
               <PopoverPopup
                 align="center"
                 aria-label={gt`Update release notes`}
@@ -742,7 +762,11 @@ function SidebarUpdateControl() {
                 side="top"
                 tooltipStyle
               >
-                <SidebarUpdateReleaseNotes shell={window.desktopBridge} state={state} />
+                {frontendOnly && frontend ? (
+                  <FrontendReleaseNotes version={frontend} notes={frontendNotes} />
+                ) : state ? (
+                  <SidebarUpdateReleaseNotes shell={window.desktopBridge} state={state} />
+                ) : null}
               </PopoverPopup>
             ) : null}
           </Popover>

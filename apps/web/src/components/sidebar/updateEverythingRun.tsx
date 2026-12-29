@@ -1,3 +1,5 @@
+import { runningVersion } from "~/plugins/frontendUpdates";
+import { resumeRestart, takeRestart } from "~/plugins/frontendRestart";
 import { useAtomValue } from "@effect/atom-react";
 import { AVAILABLE_CONNECTION_STATE } from "@t3tools/client-runtime/connection";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -227,6 +229,7 @@ const HandedOffServer = Schema.Struct({
 type HandedOffServer = typeof HandedOffServer.Type;
 
 const SavedResult = Schema.Struct({
+  frontendVersion: Schema.optionalKey(Schema.String),
   savedAt: Schema.Number,
   localVersion: Schema.NullOr(Schema.String),
   updatedServers: Schema.Number,
@@ -238,7 +241,11 @@ const SavedResult = Schema.Struct({
 });
 const decodeSavedResult = Schema.decodeUnknownOption(Schema.fromJsonString(SavedResult));
 
-export function saveUpdateEverythingResult(result: UpdateEverythingResult): void {
+export function saveUpdateEverythingResult(
+  result: UpdateEverythingResult,
+  frontendVersion?: string,
+) {
+  const savedAt = Date.now();
   const run = appAtomRegistry.get(updateEverythingRunAtom);
   const handedOff = (run?.machines ?? []).flatMap((machine): HandedOffServer[] => {
     if (machine.result !== null) return [];
@@ -263,7 +270,8 @@ export function saveUpdateEverythingResult(result: UpdateEverythingResult): void
     window.localStorage.setItem(
       SAVED_RESULT_KEY,
       JSON.stringify({
-        savedAt: Date.now(),
+        savedAt,
+        ...(frontendVersion ? { frontendVersion } : {}),
         localVersion: result.localVersion,
         updatedServers: result.updatedServers,
         updatedProviders: result.updatedProviders,
@@ -272,7 +280,10 @@ export function saveUpdateEverythingResult(result: UpdateEverythingResult): void
         ...(run?.trackSwitch ? { trackSwitch: true } : {}),
       } satisfies typeof SavedResult.Type),
     );
-  } catch {}
+    return savedAt;
+  } catch {
+    return null;
+  }
 }
 
 export function clearSavedUpdateEverythingResult(): void {
@@ -281,11 +292,10 @@ export function clearSavedUpdateEverythingResult(): void {
   } catch {}
 }
 
-function takeSavedUpdateEverythingResult(): typeof SavedResult.Type | null {
+function readSavedUpdateEverythingResult(): typeof SavedResult.Type | null {
   try {
     const raw = window.localStorage.getItem(SAVED_RESULT_KEY);
     if (raw === null) return null;
-    window.localStorage.removeItem(SAVED_RESULT_KEY);
     return Option.getOrNull(
       Option.filter(
         decodeSavedResult(raw),
@@ -459,20 +469,68 @@ function followHandedOffServers(
   }
 }
 
-/** Reports, once per launch, how the update run that restarted the app ended. */
-export function startDesktopUpdateLaunchNotice(m: M = mSource): () => void {
-  const saved = takeSavedUpdateEverythingResult();
-  if (saved) {
+let resuming = false;
+function restoreResult(m: M) {
+  if (resuming) return;
+  const saved = readSavedUpdateEverythingResult();
+  const report = (failure?: string) => {
+    clearSavedUpdateEverythingResult();
+    if (!saved) return;
     const handedOff = saved.handedOff ?? [];
-    void readRunningAppVersion(window.desktopBridge).then((appVersion) =>
+    const failures = [...saved.failures];
+    if (failure) failures.push(failure);
+    if (saved.frontendVersion && saved.frontendVersion !== runningVersion)
+      failures.push("The approved plugins frontend is not running. Check Settings → About.");
+    void readRunningAppVersion(window.desktopBridge).then((appVersion) => {
+      if (
+        !failure &&
+        saved.frontendVersion &&
+        saved.localVersion &&
+        saved.localVersion !== appVersion
+      )
+        failures.push("Desktop has not restarted on the approved release. Check Settings → About.");
       showUpdateEverythingResult(
-        { ...saved, restarting: handedOff.map((server) => server.label) },
+        { ...saved, failures, restarting: handedOff.map((server) => server.label) },
         m,
         appVersion,
-      ),
-    );
+      );
+    });
     followHandedOffServers(handedOff, saved.trackSwitch === true, m);
+  };
+  let target;
+  try {
+    target =
+      window.sessionStorage &&
+      takeRestart(
+        window.sessionStorage,
+        Date.now(),
+        saved,
+        (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)
+          ?.type === "reload",
+      );
+  } catch {
+    return report(
+      saved?.frontendVersion
+        ? "Could not verify restart approval. Finish updating from the sidebar."
+        : undefined,
+    );
   }
+  const bridge = window.desktopBridge;
+  if (!target || !bridge) return report();
+  // Leave T3's result intact for the native relaunch. Never replay approval.
+  resuming = true;
+  void resumeRestart(bridge, target).catch((error) => {
+    resuming = false;
+    report(
+      (error instanceof Error ? error.message : "Desktop restart failed.") +
+        " Check for updates again.",
+    );
+  });
+}
+
+/** Reports, once per launch, how the update run that restarted the app ended. */
+export function startDesktopUpdateLaunchNotice(m: M = mSource): () => void {
+  restoreResult(m);
 
   let notifiedNotAppliedVersion: string | null = null;
   return appAtomRegistry.subscribe(

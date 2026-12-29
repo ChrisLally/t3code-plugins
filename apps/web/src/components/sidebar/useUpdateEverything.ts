@@ -1,3 +1,4 @@
+import type { combinedFrontend } from "~/plugins/frontendInstall";
 import { getMessages, useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
@@ -143,9 +144,11 @@ export function useUpdateEverything(
     run: async ({
       downloadLocal,
       resolveInstallVersion,
+      frontend,
       installLocal,
     }: {
       downloadLocal?: (reportError: ReportLocalUpdateError) => Promise<string | null>;
+      frontend?: NonNullable<ReturnType<typeof combinedFrontend>>;
       resolveInstallVersion?: (reportError: ReportLocalUpdateError) => Promise<string | null>;
       installLocal?: (reportError: ReportLocalUpdateError, version: string) => Promise<boolean>;
     }) => {
@@ -288,6 +291,16 @@ export function useUpdateEverything(
             },
             resolve,
           );
+        const updateFrontend = async (version: string | null) => {
+          if (!frontend) return false;
+          const savedAt = saveUpdateEverythingResult(
+            { ...result(finishedServers), localVersion: version },
+            frontend.version,
+          );
+          if (await frontend.install(version, savedAt, reportLocalError)) return true;
+          clearSavedUpdateEverythingResult();
+          return false;
+        };
         if (
           outcome.localVersion !== null &&
           installLocal &&
@@ -298,10 +311,17 @@ export function useUpdateEverything(
             ? await resolveInstallVersion(reportLocalError)
             : outcome.localVersion;
           if (version !== null) {
-            saveUpdateEverythingResult({ ...result(finishedServers), localVersion: version });
-            if (await installLocal(reportLocalError, version)) return;
-            clearSavedUpdateEverythingResult();
+            if (frontend) {
+              if (await updateFrontend(version)) return;
+            } else {
+              saveUpdateEverythingResult({ ...result(finishedServers), localVersion: version });
+              if (await installLocal(reportLocalError, version)) return;
+              clearSavedUpdateEverythingResult();
+            }
           }
+        } else if (frontend && localVersion === null) {
+          await Promise.all(outcome.servers);
+          if (await updateFrontend(null)) return;
         }
         setUpdateEverythingRun(
           (run) =>
