@@ -1462,16 +1462,29 @@ function AgentRow({
   );
 }
 
-function AgentInstallTerminal({
+export function AgentInstallTerminal({
   session,
   onCommandFinished,
   onClose,
 }: {
-  readonly session: AgentTerminalSession;
+  readonly session: Omit<AgentTerminalSession, "providerInstanceId"> & {
+    readonly providerInstanceId?: AgentTerminalSession["providerInstanceId"];
+    readonly threadId?: ThreadId;
+    readonly canPrepare?: () => boolean;
+  };
   readonly onCommandFinished: () => void;
   readonly onClose: () => void;
 }) {
-  const { agent, command, cwd, environmentId, keybindings, providerInstanceId } = session;
+  const {
+    threadId = AGENT_ONBOARDING_THREAD_ID,
+    canPrepare,
+    agent,
+    command,
+    cwd,
+    environmentId,
+    keybindings,
+    providerInstanceId,
+  } = session;
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const gt = useGT();
   const [advancedTypography] = useLocalStorage(
@@ -1485,8 +1498,10 @@ function AgentInstallTerminal({
   const setupQueueRef = useRef(Promise.resolve());
   const setupGenerationRef = useRef(0);
   const activeSetupGenerationRef = useRef<number | null>(null);
-  const [terminalId] = useState(() => `onboarding-${providerInstanceId}-${randomUUID()}`);
-  const threadRef = scopeThreadRef(environmentId, AGENT_ONBOARDING_THREAD_ID);
+  const [terminalId] = useState(
+    () => `onboarding-${providerInstanceId ?? threadId}-${randomUUID()}`,
+  );
+  const threadRef = scopeThreadRef(environmentId, threadId);
   const [setupAttempt, setSetupAttempt] = useState(0);
   const [setupState, setSetupState] = useState<
     "preparing" | "ready" | "openFailed" | "writeFailed"
@@ -1494,7 +1509,7 @@ function AgentInstallTerminal({
   const terminalReady = setupState === "ready" || setupState === "writeFailed";
   const commandRunning = useThreadRunningTerminalIds({
     environmentId,
-    threadId: AGENT_ONBOARDING_THREAD_ID,
+    threadId,
   }).includes(terminalId);
   const commandStartedRef = useRef(false);
   const handleCommandFinished = useEffectEvent(onCommandFinished);
@@ -1521,17 +1536,20 @@ function AgentInstallTerminal({
 
     setupQueueRef.current = setupQueueRef.current.then(async () => {
       if (activeSetupGenerationRef.current !== generation) return;
-      if (!readEnvironmentScope(environmentId, AuthTerminalOperateScope)) {
+      if (
+        canPrepare?.() === false ||
+        !readEnvironmentScope(environmentId, AuthTerminalOperateScope)
+      ) {
         setSetupState("openFailed");
         return;
       }
       const opened = await openTerminal({
         environmentId,
         input: {
-          threadId: AGENT_ONBOARDING_THREAD_ID,
+          threadId,
           terminalId,
           cwd,
-          providerInstanceId,
+          ...(providerInstanceId ? { providerInstanceId } : {}),
         },
       });
       if (opened._tag !== "Success") {
@@ -1540,14 +1558,17 @@ function AgentInstallTerminal({
       }
 
       if (activeSetupGenerationRef.current !== generation) return;
-      if (!readEnvironmentScope(environmentId, AuthTerminalOperateScope)) {
+      if (
+        canPrepare?.() === false ||
+        !readEnvironmentScope(environmentId, AuthTerminalOperateScope)
+      ) {
         setSetupState("writeFailed");
         return;
       }
 
       const wrote = await writeTerminal({
         environmentId,
-        input: { threadId: AGENT_ONBOARDING_THREAD_ID, terminalId, data: command },
+        input: { threadId, terminalId, data: command },
       });
       if (activeSetupGenerationRef.current !== generation) return;
       setSetupState(wrote._tag === "Success" ? "ready" : "writeFailed");
@@ -1562,11 +1583,13 @@ function AgentInstallTerminal({
         if (!readEnvironmentScope(environmentId, AuthTerminalOperateScope)) return;
         await closeTerminal({
           environmentId,
-          input: { threadId: AGENT_ONBOARDING_THREAD_ID, terminalId, deleteHistory: true },
+          input: { threadId, terminalId, deleteHistory: true },
         });
       });
     };
   }, [
+    canPrepare,
+    threadId,
     closeTerminal,
     command,
     cwd,
@@ -1628,11 +1651,11 @@ function AgentInstallTerminal({
         {terminalReady ? (
           <TerminalViewport
             threadRef={threadRef}
-            threadId={AGENT_ONBOARDING_THREAD_ID}
+            threadId={threadId}
             terminalId={terminalId}
             terminalLabel={gt`Set up ${{ agent }}`}
             cwd={cwd}
-            providerInstanceId={providerInstanceId}
+            {...(providerInstanceId ? { providerInstanceId } : {})}
             advancedTypography={advancedTypography}
             onSessionExited={onClose}
             autoFocus

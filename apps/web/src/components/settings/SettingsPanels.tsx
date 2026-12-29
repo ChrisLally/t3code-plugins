@@ -1,3 +1,5 @@
+import { FrontendUpdateRow } from "../../plugins/FrontendUpdateRow";
+import { checkFrontendUpdate } from "../../plugins/frontendUpdates";
 import { scopedIdleCompaction } from "@t3tools/client-runtime/provider-advanced";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
@@ -252,6 +254,7 @@ function AboutVersionSection() {
     }
 
     if (typeof bridge.checkForUpdate !== "function") return;
+    void checkFrontendUpdate();
     void checkProviderUpdates();
     void bridge
       .checkForUpdate()
@@ -2837,6 +2840,7 @@ export function AboutSettingsPanel() {
             />
           </>
         )}
+        {isElectron ? <FrontendUpdateRow /> : null}
         <MobileAppSettingsRow />
         {primaryEnvironmentId === null ? null : (
           <SettingsRow

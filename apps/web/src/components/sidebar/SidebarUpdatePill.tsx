@@ -1,3 +1,9 @@
+import { Link } from "@tanstack/react-router";
+import {
+  checkFrontendUpdate,
+  frontendNotice,
+  useFrontendUpdate,
+} from "../../plugins/frontendUpdates";
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
@@ -240,17 +246,22 @@ export async function confirmAndInstallLocalUpdate(
 }
 
 function ManualUpdateNotice({
+  frontend,
   version,
   channel,
 }: {
-  version: string;
-  channel: DesktopUpdateState["channel"];
+  frontend: string | null;
+  version: string | null;
+  channel: DesktopUpdateState["channel"] | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const [dismissed, dismiss] = useLocalStorage("t3code:dismissed-manual-update", "", Schema.String);
-  if (dismissed === version) return null;
-  const title = gt`Update ${{ version }} available`;
+  const [hidden, hide] = useLocalStorage("t3code:dismissed-frontend-update", "", Schema.String);
+  const desktop = version && channel && dismissed !== version;
+  const plugins = frontend && hidden !== frontend;
+  if (!desktop && !plugins) return null;
+  const title = desktop ? gt`Update ${{ version }} available` : frontendNotice.title;
   return (
     <SidebarMenuItem data-sidebar-update="" className="ms-auto shrink-0">
       <Popover>
@@ -267,17 +278,40 @@ function ManualUpdateNotice({
         </PopoverTrigger>
         <PopoverPopup side="top" align="end" width="md">
           <PopoverTitle>{title}</PopoverTitle>
-          <p className="mt-2 text-sm text-muted-foreground">{messages(manualUpdateGuidance)}</p>
+          {desktop && (
+            <p className="mt-2 text-sm text-muted-foreground">{messages(manualUpdateGuidance)}</p>
+          )}
+          {plugins && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              {frontendNotice.available(frontend)}
+            </p>
+          )}
           <div className="mt-3 flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={() => dismiss(version)}>
-              <T>Dismiss</T>
-            </Button>
             <Button
               size="sm"
-              onClick={() => void ensureLocalApi().shell.openExternal(desktopDownloadPage(channel))}
+              variant="ghost"
+              onClick={() => {
+                if (desktop) dismiss(version);
+                if (plugins) hide(frontend);
+              }}
             >
-              <T>Open downloads</T>
+              <T>Dismiss</T>
             </Button>
+            {plugins && (
+              <Button size="sm" render={<Link to="/settings/about" />}>
+                {frontendNotice.action}
+              </Button>
+            )}
+            {desktop && (
+              <Button
+                size="sm"
+                onClick={() =>
+                  void ensureLocalApi().shell.openExternal(desktopDownloadPage(channel))
+                }
+              >
+                <T>Open downloads</T>
+              </Button>
+            )}
           </div>
         </PopoverPopup>
       </Popover>
@@ -436,6 +470,7 @@ function SidebarUpdateControl() {
       setIsCheckAnimationLatched(true);
       setCheckAnimationKey((key) => key + 1);
     }
+    void checkFrontendUpdate();
     const appCheck = bridge
       .checkForUpdate()
       .then((result) => {
@@ -508,6 +543,7 @@ function SidebarUpdateControl() {
     );
   };
 
+  const frontend = useFrontendUpdate((s) => s.available);
   const manualVersion =
     state?.status === "manual" && !updatesDenial ? state.availableVersion : null;
   const confirmDialog = (
@@ -519,6 +555,9 @@ function SidebarUpdateControl() {
       providerCount={everything.providerCount}
       rows={everything.rows}
       notes={[
+        ...(frontend
+          ? [`Plugins frontend ${frontend} is available separately in Settings → About.`]
+          : []),
         ...(manualVersion
           ? [gt`Update T3 Code to ${{ version: manualVersion }} manually on this machine.`]
           : []),
@@ -726,8 +765,8 @@ function SidebarUpdateControl() {
 
   return (
     <>
-      {manualVersion && state && !run ? (
-        <ManualUpdateNotice version={manualVersion} channel={state.channel} />
+      {(manualVersion || frontend) && !run ? (
+        <ManualUpdateNotice frontend={frontend} version={manualVersion} channel={state?.channel} />
       ) : null}
       {control}
       {confirmDialog}

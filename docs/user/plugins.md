@@ -22,6 +22,12 @@ For a development checkout, [build from source](https://github.com/ChrisLally/t3
 
 ## Update the frontend
 
+Open **Settings → About** and look for **Plugins frontend**. Release builds check GitHub shortly after startup and hourly while running. Select **Check for Updates** to check immediately. When a newer release is available, the sidebar update notice links to About. Dismissing the notice hides it for that version. **Update Everything** can tell you about a new frontend, but you install it separately after other updates finish.
+
+For a managed installation, select **Open local terminal** if available. Review the prefilled command and press Enter. Keep the terminal open through the npm and installer prompts. If Desktop cannot verify a native local environment with terminal access, use **Copy command** and run it on the computer running Desktop. On Windows, use PowerShell outside WSL. Never run the update on a remote project server.
+
+After installation, check the running version in About. If Desktop hasn’t reloaded, reload the window. Older builds without this row need one manual update. Source builds use Git and a rebuild, and development servers skip release checks.
+
 For an installer-managed frontend, save your work and run `npx t3code-plugins@latest` again. Desktop may reload after the update. To restore the previous build, run `npx t3code-plugins@latest --rollback` and confirm. The command gets the installer from npm and checks GitHub Releases for the latest frontend. They ship independently, so their version numbers can differ.
 
 If you previously selected an extracted ZIP or an older installation folder, the installer leaves it in place. Select the new folder once in **View → Use Custom Frontend…** to switch to managed updates.
