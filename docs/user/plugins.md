@@ -22,7 +22,7 @@ For a development checkout, [build from source](https://github.com/ChrisLally/t3
 
 ## Update the frontend
 
-Open **Settings → About** and look for **Frontend (t3code-plugins)**. Release builds check GitHub shortly after startup and hourly while running. When an update is available, choose **Update** in that row or use the existing sidebar update button. If T3 Code has other updates, finish those first and use the same button again. Replacing the frontend can reload the window and interrupt other updates.
+Open **Settings → About** and look for **Frontend ([ChrisLally/t3code-plugins](https://github.com/ChrisLally/t3code-plugins))**. Release builds check GitHub shortly after startup and hourly while running. When an update is available, choose **Update** in that row or use the existing sidebar update button. If T3 Code has other updates, finish those first and use the same button again. Replacing the frontend can reload the window and interrupt other updates.
 
 Save your work before choosing **Update**. For an installer-managed frontend, this click authorizes Desktop to run the latest npm installer in a verified local terminal without further prompts. You can follow progress in About. The terminal opens if the installer needs attention. Desktop may reload when the update finishes. If no native local terminal is available, copy the command and run it on the computer running Desktop. Use PowerShell outside WSL on Windows. ZIP installations offer a download instead.
 

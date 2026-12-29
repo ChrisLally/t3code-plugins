@@ -3,12 +3,29 @@ import { VersionTitle } from "~/components/settings/AboutVersionTitle";
 import { SettingsRow } from "~/components/settings/settingsLayout";
 import { useSearchableSetting } from "~/components/settings/settingsSearch";
 import { useUpdateEverythingRun } from "~/components/sidebar/updateEverythingRun";
-import { Button } from "~/components/ui/button";
-import { checkFrontendUpdate, runningVersion, useFrontendUpdate } from "./frontendUpdates";
+import { Button, InlineButton } from "~/components/ui/button";
+import {
+  checkFrontendUpdate,
+  repo,
+  repoUrl,
+  runningVersion,
+  useFrontendUpdate,
+} from "./frontendUpdates";
 import { startInstaller, useInstall } from "./frontendInstall";
 
-export const frontendSectionTitle = "Frontend (t3code-plugins)";
 export const appSectionTitle = "App (T3 Code)";
+
+export function FrontendSectionTitle() {
+  return (
+    <>
+      Frontend (
+      <InlineButton render={<a href={repoUrl} target="_blank" rel="noreferrer noopener" />}>
+        {repo}
+      </InlineButton>
+      )
+    </>
+  );
+}
 
 export function FrontendUpdateRow() {
   const setting = useSearchableSetting();

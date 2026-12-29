@@ -1,7 +1,8 @@
 import { create } from "zustand";
 
-const repo = "ChrisLally/t3code-plugins";
-export const releases = "https://github.com/" + repo + "/releases";
+export const repo = "ChrisLally/t3code-plugins";
+export const repoUrl = "https://github.com/" + repo;
+export const releases = repoUrl + "/releases";
 export const updateCommand = "npx t3code-plugins@latest";
 export const frontendVersionSearchTitle = "Frontend version";
 export const runningVersion: string | undefined = import.meta.env.VITE_PLUGINS_RELEASE;

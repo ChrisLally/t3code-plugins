@@ -1,6 +1,6 @@
 import {
+  FrontendSectionTitle,
   FrontendUpdateRow,
-  frontendSectionTitle,
   appSectionTitle,
 } from "../../plugins/FrontendUpdateRow";
 import { checkFrontendUpdate } from "../../plugins/frontendUpdates";
@@ -2815,7 +2815,7 @@ export function AboutSettingsPanel() {
   return (
     <SettingsPageContainer>
       {showFrontendSection ? (
-        <SettingsSection title={frontendSectionTitle}>
+        <SettingsSection title={<FrontendSectionTitle />}>
           <FrontendUpdateRow />
         </SettingsSection>
       ) : null}
