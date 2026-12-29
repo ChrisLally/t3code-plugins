@@ -1,5 +1,6 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+import themes from "./preview-themes.json" with { type: "json" };
 
 const DEFAULT_OUT_FILE = "com.christopherlally.t3code-plugins/index.js";
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
@@ -179,6 +180,13 @@ function formatLicenseBanner(licenseText, noticesText) {
   return `/*!\n${body}\n*/\n`;
 }
 
+function themeCss(mode) {
+  const variables = Object.entries(themes[mode])
+    .map(([key, value]) => key + ":" + value)
+    .join(";");
+  return ":root." + mode + "{color-scheme:" + mode + ";" + variables + "}";
+}
+
 const previewPage = `<!doctype html>
 <html lang="en">
 <head>
@@ -186,10 +194,27 @@ const previewPage = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Plugin preview</title>
   <style>
-    :root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+    ${themeCss("light")}
+    ${themeCss("dark")}
+    :root { background: var(--background); color: var(--foreground); font: 14px var(--font-sans); }
     body { margin: 0; }
     #root { height: 100dvh; display: flex; flex-direction: column; overflow: auto; }
   </style>
+  <script>
+    (() => {
+      const mode = new URLSearchParams(location.search).get("theme");
+      const system = matchMedia("(prefers-color-scheme: dark)");
+      function applyTheme() {
+        const root = document.documentElement;
+        const dark = mode === "dark" || (mode !== "light" && system.matches);
+        root.classList.toggle("dark", dark);
+        root.classList.toggle("light", !dark);
+        root.dataset.theme = dark ? "dark" : "light";
+      }
+      applyTheme();
+      if (mode !== "dark" && mode !== "light") system.addEventListener("change", applyTheme);
+    })();
+  </script>
 </head>
 <body><div id="root"></div><script type="module" src="/__t3_surface.js"></script></body>
 </html>`;

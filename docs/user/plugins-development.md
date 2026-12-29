@@ -30,6 +30,8 @@ Run `pnpm exec vite`, or `pnpm dev` if your dev script runs Vite. Open the repor
 
 The generated page fills the viewport. Your own `index.html` takes precedence. Set `preview: false` to disable the generated page. The surface starts active with preview IDs, project name **Preview** and no workspace path.
 
+The generated preview uses T3’s standard HTML preview colors, font stacks and radius. It follows the browser’s color preference. Open `/?theme=light` or `/?theme=dark` to check contrast, or `/?theme=system` to follow the browser again. Use [semantic CSS variables](./plugins-ui.md) such as `--background`, `--foreground` and `--primary`. Check custom themes and installed fonts in Desktop.
+
 ### Use test data
 
 If your production entry imports T3-only modules, create a separate factory that imports the same view with local data, styles and providers. Select it in the plugin options.
@@ -44,7 +46,7 @@ t3Plugin({
 });
 ```
 
-Both entries must default-export a [plugin factory](./plugins-javascript.md#react-thread-surface). Only the surface mounts. The preview supplies no T3 UI modules, theme, runtime or workspace services. Keep credentials and private data out of fixtures. Plugin code can still make real network requests.
+Both entries must default-export a [plugin factory](./plugins-javascript.md#react-thread-surface). Only the surface mounts. The preview supplies no T3 UI modules, custom client theme, runtime or workspace services. Keep credentials and private data out of fixtures. Plugin code can still make real network requests.
 
 Use `pnpm exec vite build` to package the production entry. Install that build to verify T3 styling, permissions and real workspace behavior.
 
