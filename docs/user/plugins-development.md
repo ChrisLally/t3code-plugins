@@ -4,6 +4,50 @@ The development frontend uses the same plugin catalog and runs the same reviewed
 
 After editing the source, rebuild if needed. In **Settings → Plugins**, use the [update button](./plugins-install.md#update-or-remove) beside the plugin’s switch to review the new package. Reload the frontend when prompted to switch to a new JavaScript revision.
 
+## Preview a React surface in T3 Browser
+
+For a JavaScript plugin that contributes `contribute.surface`, run Vite in the plugin project. You can edit the surface without installing it or reloading Desktop. The preview uses your own code and dependencies. It has a separate React state and no T3 session.
+
+Install the development dependencies in the plugin project.
+
+```sh
+pnpm add -D t3code-plugins vite @vitejs/plugin-react react react-dom
+```
+
+Use the same plugin factory for development and production in `vite.config.ts`.
+
+```ts
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import { t3Plugin } from "t3code-plugins/vite";
+
+export default defineConfig({
+  plugins: [react(), t3Plugin({ entry: "src/entry.tsx" })],
+});
+```
+
+Run `pnpm exec vite`, or `pnpm dev` if your dev script runs Vite. Open the reported port in T3 Browser on the environment running Vite. Ask your agent to inspect the preview, try interactions and recheck after edits. Keep the surface component in its own file for Fast Refresh. Some edits reload the preview page.
+
+The generated page fills the viewport. Your own `index.html` takes precedence. Set `preview: false` to disable the generated page. The surface starts active with preview IDs, project name **Preview** and no workspace path.
+
+### Use test data
+
+If your production entry imports T3-only modules, create a separate factory that imports the same view with local data, styles and providers. Select it in the plugin options.
+
+```ts
+t3Plugin({
+  entry: "src/entry.tsx",
+  preview: {
+    entry: "src/preview.tsx",
+    context: { projectName: "Sample course", threadId: "lesson-1" },
+  },
+});
+```
+
+Both entries must default-export a [plugin factory](./plugins-javascript.md#react-thread-surface). Only the surface mounts. The preview supplies no T3 UI modules, theme, runtime or workspace services. Keep credentials and private data out of fixtures. Plugin code can still make real network requests.
+
+Use `pnpm exec vite build` to package the production entry. Install that build to verify T3 styling, permissions and real workspace behavior.
+
 ## Development mode
 
 Install through **Environment** on a connected local computer or VM. Open **Settings → Plugins**, select the installed plugin, open **Settings** and turn on **Development mode**. This is optional and off by default. A catalog is optional too.

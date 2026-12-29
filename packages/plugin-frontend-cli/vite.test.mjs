@@ -131,3 +131,29 @@ NodeTest.test("supportedUiModules exposes the button and badge primitives", () =
   NodeAssert.deepEqual(supportedUiModules["~/components/ui/button"], ["Button", "InlineButton"]);
   NodeAssert.deepEqual(supportedUiModules["~/components/ui/badge"], ["Badge"]);
 });
+
+NodeTest.test("preview entry and fixture data stay out of the installable plugin", () => {
+  const options = {
+    entry: "src/real.tsx",
+    preview: { entry: "src/demo.tsx", context: { projectName: "Sample course" } },
+    extraHostModules: ["~/state/session"],
+    lazyHostImports: true,
+  };
+  const dev = t3Plugin(options);
+  NodeAssert.equal(dev.config({}, { command: "serve" }), undefined);
+  dev.configResolved({ root: import.meta.dirname });
+  dev.configureServer({});
+  const id = dev.resolveId("/__t3_surface.js");
+  const source = dev.load(id);
+  NodeAssert.match(source, /import activate from "\.\/src\/demo\.tsx"/);
+  NodeAssert.match(source, /Sample course/);
+  NodeAssert.doesNotMatch(source, /__t3PluginHost|real\.tsx/);
+  for (const name of ["react", "react/jsx-runtime", "~/state/session"]) {
+    NodeAssert.equal(dev.resolveId(name), undefined);
+  }
+  NodeAssert.equal(dev.transform('import("~/state/session")', "/src/entry.tsx"), undefined);
+  const prod = t3Plugin(options);
+  NodeAssert.equal(prod.config({}, { command: "build" }).build.lib.entry, "src/real.tsx");
+  NodeAssert.equal(prod.resolveId("/__t3_surface.js"), undefined);
+  NodeAssert.equal(prod.resolveId("react"), "\0host:react");
+});

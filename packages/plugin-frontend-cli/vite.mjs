@@ -179,6 +179,54 @@ function formatLicenseBanner(licenseText, noticesText) {
   return `/*!\n${body}\n*/\n`;
 }
 
+const previewPage = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plugin preview</title>
+  <style>
+    :root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+    body { margin: 0; }
+    #root { height: 100dvh; display: flex; flex-direction: column; overflow: auto; }
+  </style>
+</head>
+<body><div id="root"></div><script type="module" src="/__t3_surface.js"></script></body>
+</html>`;
+
+function previewModule(root, entry, preview) {
+  const relative = NodePath.relative(root, NodePath.resolve(root, preview?.entry ?? entry));
+  if (relative.startsWith(".." + NodePath.sep) || NodePath.isAbsolute(relative)) {
+    throw new Error("The preview entry must be inside the Vite project root.");
+  }
+  const context = {
+    active: true,
+    environmentId: "preview",
+    threadId: "preview",
+    projectId: "preview",
+    projectName: "Preview",
+    workspaceRoot: undefined,
+    ...preview?.context,
+  };
+  return `
+import * as React from "react";
+import { createRoot } from "react-dom/client";
+import activate from ${JSON.stringify("./" + relative.split(NodePath.sep).join("/"))};
+
+const plugin = activate({React});
+const surface = plugin?.contribute?.surface;
+const container = document.getElementById("root");
+if (!surface?.Component) {
+  container.textContent = "This preview requires a React plugin with contribute.surface.Component.";
+  throw new Error(container.textContent);
+}
+document.title = surface.title + " · Plugin preview";
+const root = createRoot(container);
+root.render(React.createElement(surface.Component, ${JSON.stringify(context)}));
+if (import.meta.hot) import.meta.hot.dispose(() => root.unmount());
+`;
+}
+
 /**
  * Vite plugin for compiling a self-contained JavaScript plugin for T3 Code Desktop.
  *
@@ -198,11 +246,15 @@ export function t3Plugin(options = {}) {
   } = options;
 
   let rootDir = process.cwd();
+  let serving = false;
+  let previewId;
 
   return {
     name: "t3code-plugin",
     enforce: "pre",
-    config(userConfig) {
+    config(userConfig, env) {
+      serving = env?.command === "serve";
+      if (serving) return;
       const existingBuild = userConfig.build ?? {};
       const nextBuild = {
         write: false,
@@ -227,19 +279,46 @@ export function t3Plugin(options = {}) {
     configResolved(config) {
       rootDir = config.root;
     },
+    configureServer(server) {
+      // Leave the author's own playground alone. Never write generated files to the project.
+      if (options.preview === false || NodeFS.existsSync(NodePath.join(rootDir, "index.html")))
+        return;
+      previewId = NodePath.resolve(rootDir, "__t3_surface.js").split(NodePath.sep).join("/");
+      return () =>
+        server.middlewares.use((req, res, next) => {
+          const path = req.url?.split("?")[0];
+          if (req.method !== "GET" || (path !== "/" && path !== "/index.html")) return next();
+          void server
+            .transformIndexHtml("/index.html", previewPage)
+            .then((html) => {
+              res.setHeader("Content-Type", "text/html; charset=utf-8");
+              res.setHeader("Cache-Control", "no-store");
+              res.end(html);
+            })
+            .catch(next);
+        });
+    },
     resolveId(id) {
+      if (serving) {
+        if (previewId && (id === "/__t3_surface.js" || id === previewId)) return previewId;
+        return;
+      }
       if (builtInModules.has(id) || matchesExtra(id, extraHostModules)) {
         return "\0host:" + id;
       }
     },
     load(id) {
+      if (serving) {
+        if (id === previewId) return previewModule(rootDir, entry, options.preview);
+        return;
+      }
       if (!id.startsWith("\0host:")) return;
       const key = id.slice(6);
       const named = builtInModules.get(key) ?? extraNamedExports(key, extraHostModules);
       return renderHostModule(key, named);
     },
     transform(code, id) {
-      if (!lazyHostImports) return;
+      if (serving || !lazyHostImports) return;
       if (id.includes("/src/") && !id.includes("node_modules")) {
         const replaced = code.replace(
           /import\(["'](~\/[^"']+)["']\)/g,
@@ -251,6 +330,7 @@ export function t3Plugin(options = {}) {
     generateBundle: {
       order: "post",
       handler(_, bundle) {
+        if (serving) return;
         const entryChunk = bundle["index.js"];
         if (entryChunk?.type !== "chunk") {
           throw new Error("Expected a bundled index.js entry chunk");

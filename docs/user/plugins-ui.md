@@ -92,7 +92,7 @@ export default defineConfig({
 });
 ```
 
-`t3Plugin()` rewrites `react`, `react/jsx-runtime` and supported `~/components/ui/*` imports to `globalThis.__t3PluginHost`, bundles your plugin into a self-contained `com.christopherlally.t3code-plugins/index.js` with `export default function activate(context)` and checks the 2 MiB install size limit.
+During a production build, `t3Plugin()` rewrites `react`, `react/jsx-runtime` and supported `~/components/ui/*` imports to `globalThis.__t3PluginHost`, bundles your plugin into a self-contained `com.christopherlally.t3code-plugins/index.js` with `export default function activate(context)` and checks the 2 MiB install size limit.
 
 For TypeScript autocomplete and type checking, add the host types to `tsconfig.json` (or `src/env.d.ts`):
 
@@ -101,3 +101,5 @@ For TypeScript autocomplete and type checking, add the host types to `tsconfig.j
 ```
 
 Import plugin API types such as `FrontendPlugin` and `PluginSurfaceProps` from `"t3code-plugins/types"`.
+
+For local iteration, [preview a React surface in T3 Browser](./plugins-development.md#preview-a-react-surface-in-t3-browser).

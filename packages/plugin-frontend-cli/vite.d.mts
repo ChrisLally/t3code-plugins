@@ -1,6 +1,15 @@
 export interface T3PluginOptions {
   /** Entry file exporting a default `activate(context)` function. Defaults to `"src/entry.ts"`. */
   readonly entry?: string;
+  /** Standalone development surface. A project index.html takes precedence. */
+  readonly preview?:
+    | false
+    | {
+        /** Optional development-only plugin factory, relative to the Vite root. */
+        readonly entry?: string;
+        /** Synthetic surface props. These values are public in the development page. */
+        readonly context?: Partial<import("./types.js").PluginSurfaceProps>;
+      };
   /** Output path relative to Vite root. Defaults to `"com.christopherlally.t3code-plugins/index.js"`. */
   readonly outFile?: string;
   /** Maximum allowed bundle size in bytes. Defaults to 2 MiB (2,097,152 bytes). */
