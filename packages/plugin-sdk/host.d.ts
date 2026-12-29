@@ -1,5 +1,5 @@
 // Ambient module declarations for supported host UI imports exposed via globalThis.__t3PluginHost.
-// Reference with: /// <reference types="t3code-plugins/host" />
+// Reference with: /// <reference types="t3code-plugins-sdk/host" />
 
 declare var __t3PluginHost: Record<string, Record<string, unknown>> | undefined;
 

@@ -75,17 +75,17 @@ Only the `~/components/ui/*` modules listed here are supported UI imports. Other
 
 ## TypeScript and Vite setup
 
-Install `t3code-plugins` as a dev dependency to get the shared Vite plugin and TypeScript definitions for `~/components/ui/*` and the plugin API without cloning the frontend repository.
+Install `t3code-plugins-sdk` as a dev dependency to get the shared Vite plugin and TypeScript definitions for `~/components/ui/*` and the plugin API without cloning the frontend repository.
 
 ```sh
-pnpm add -D t3code-plugins
+pnpm add -D t3code-plugins-sdk
 ```
 
 In `vite.config.ts`:
 
 ```ts
 import { defineConfig } from "vite";
-import { t3Plugin } from "t3code-plugins/vite";
+import { t3Plugin } from "t3code-plugins-sdk/vite";
 
 export default defineConfig({
   plugins: [t3Plugin({ entry: "src/entry.tsx" })],
@@ -97,9 +97,9 @@ During a production build, `t3Plugin()` rewrites `react`, `react/jsx-runtime` an
 For TypeScript autocomplete and type checking, add the host types to `tsconfig.json` (or `src/env.d.ts`):
 
 ```ts
-/// <reference types="t3code-plugins/host" />
+/// <reference types="t3code-plugins-sdk/host" />
 ```
 
-Import plugin API types such as `FrontendPlugin` and `PluginSurfaceProps` from `"t3code-plugins/types"`.
+Import plugin API types such as `FrontendPlugin` and `PluginSurfaceProps` from `"t3code-plugins-sdk/types"`.
 
 For local iteration, [preview a React surface in T3 Browser](./plugins-development.md#preview-a-react-surface-in-t3-browser).

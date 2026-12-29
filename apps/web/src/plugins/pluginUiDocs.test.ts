@@ -3,12 +3,12 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { pluginHostImports } from "../../vite/pluginRuntime";
-import { supportedUiModules } from "../../../../packages/plugin-frontend-cli/vite.mjs";
+import { supportedUiModules } from "../../../../packages/plugin-sdk/vite.mjs";
 
 const repoRoot = NodePath.resolve(import.meta.dirname, "../../../..");
 const uiDocs = NodeFS.readFileSync(NodePath.join(repoRoot, "docs/user/plugins-ui.md"), "utf8");
 const hostDts = NodeFS.readFileSync(
-  NodePath.join(repoRoot, "packages/plugin-frontend-cli/host.d.ts"),
+  NodePath.join(repoRoot, "packages/plugin-sdk/host.d.ts"),
   "utf8",
 );
 const indexCss = NodeFS.readFileSync(NodePath.join(repoRoot, "apps/web/src/index.css"), "utf8");
@@ -55,14 +55,14 @@ describe("Plugin UI docs, Vite helper and host.d.ts stay aligned with pluginRunt
     expect(parseDocumentedUiTable(uiDocs)).toEqual(hostUiEntries);
   });
 
-  it("exposes the exact supported ~/components/ui/* map in t3code-plugins/vite", () => {
+  it("exposes the exact supported ~/components/ui/* map in t3code-plugins-sdk/vite", () => {
     const normalized = Object.fromEntries(
       Object.entries(supportedUiModules).map(([id, exports]) => [id, [...exports].toSorted()]),
     );
     expect(normalized).toEqual(hostUiEntries);
   });
 
-  it("declares every supported ~/components/ui/* module and export in t3code-plugins/host", () => {
+  it("declares every supported ~/components/ui/* module and export in t3code-plugins-sdk/host", () => {
     expect(parseDeclaredHostModules(hostDts)).toEqual(hostUiEntries);
   });
 

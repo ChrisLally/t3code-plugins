@@ -1,0 +1,41 @@
+{
+  "name": "t3code-plugins-sdk",
+  "version": "0.0.0-20261229.1",
+  "description": "Build and preview plugins for the T3 Code community frontend",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ChrisLally/t3code-plugins.git",
+    "directory": "packages/plugin-sdk"
+  },
+  "files": [
+    "host.d.ts",
+    "preview-themes.json",
+    "types.d.ts",
+    "vite.d.mts",
+    "vite.mjs"
+  ],
+  "type": "module",
+  "exports": {
+    "./vite": {
+      "types": "./vite.d.mts",
+      "default": "./vite.mjs"
+    },
+    "./types": {
+      "types": "./types.d.ts"
+    },
+    "./host": {
+      "types": "./host.d.ts"
+    }
+  },
+  "scripts": {
+    "generate:themes": "node --experimental-strip-types generate-preview-themes.mjs",
+    "test": "pnpm run generate:themes --check && node --test vite.test.mjs"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.14"
+  }
+}

@@ -11,15 +11,17 @@ For a JavaScript plugin that contributes `contribute.surface`, run Vite in the p
 Install the development dependencies in the plugin project.
 
 ```sh
-pnpm add -D t3code-plugins vite @vitejs/plugin-react react react-dom
+pnpm add -D t3code-plugins-sdk vite @vitejs/plugin-react react react-dom
 ```
+
+Migrating an existing project? Replace the `t3code-plugins` development dependency with `t3code-plugins-sdk`. Update the package name in imports and TypeScript references for `/vite`, `/types` and `/host`. Keep the manifest key, output folder and Desktop installation command unchanged.
 
 Use the same plugin factory for development and production in `vite.config.ts`.
 
 ```ts
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import { t3Plugin } from "t3code-plugins/vite";
+import { t3Plugin } from "t3code-plugins-sdk/vite";
 
 export default defineConfig({
   plugins: [react(), t3Plugin({ entry: "src/entry.tsx" })],

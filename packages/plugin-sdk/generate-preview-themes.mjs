@@ -13,9 +13,7 @@ const themes = {
 const file = new URL("./preview-themes.json", import.meta.url);
 if (process.argv.includes("--check")) {
   if (JSON.stringify(JSON.parse(NodeFS.readFileSync(file, "utf8"))) !== JSON.stringify(themes)) {
-    throw Error(
-      "Preview themes changed. Run pnpm run generate:themes in packages/plugin-frontend-cli.",
-    );
+    throw Error("Preview themes changed. Run pnpm run generate:themes in packages/plugin-sdk.");
   }
 } else {
   NodeFS.writeFileSync(file, JSON.stringify(themes, null, 2) + "\n");

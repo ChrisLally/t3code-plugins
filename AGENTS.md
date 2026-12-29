@@ -35,7 +35,7 @@ When explicitly authorized to publish, run **Actions → Release plugins fronten
 Identify how the selected frontend was installed before updating it. Follow [Update the frontend](docs/user/plugins.md#update-the-frontend) for installer-managed builds and manual ZIPs.
 
 - For a managed install, run `npx t3code-plugins@latest` only for an approved update in an interactive terminal on the computer running Desktop. Leave npm and installer confirmations to the user. If the environment is remote or uncertain, give the user the command instead. A version check alone should compare the installed `VERSION.txt` with the latest GitHub release without running the installer.
-- The npm package and GitHub frontend release ship independently. Publish the CLI only when the installer package changes, with explicit approval.
+- The installer (`t3code-plugins`), developer SDK (`t3code-plugins-sdk`) and GitHub frontend release ship independently. Publish only the changed package with explicit approval.
 
 The steps below apply to source checkouts.
 

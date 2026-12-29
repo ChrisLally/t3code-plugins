@@ -30,4 +30,4 @@ See the [installation guide](https://github.com/ChrisLally/t3code-plugins/blob/m
 
 ## Building plugins
 
-Install `t3code-plugins` as a dev dependency to use the shared Vite plugin (`t3code-plugins/vite`) and TypeScript definitions (`t3code-plugins/types`, `t3code-plugins/host`). See the [Plugin UI and theme reference](https://github.com/ChrisLally/t3code-plugins/blob/main/docs/user/plugins-ui.md).
+Use [t3code-plugins-sdk](https://www.npmjs.com/package/t3code-plugins-sdk) for Vite previews, builds and TypeScript definitions. The installer and SDK ship independently.
