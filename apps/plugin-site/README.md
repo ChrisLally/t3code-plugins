@@ -10,14 +10,16 @@ For verification while the dev server is running, use
 
 ## Cloudflare Workers Builds
 
-Connect this repository to a Worker named `t3code-plugin-site` with these settings.
+Connect this repository to a Worker named `t3code-plugins` with these settings.
 
-| Setting           | Value                 |
-| ----------------- | --------------------- |
-| Production branch | `main`                |
-| Root directory    | `apps/plugin-site`    |
-| Build command     | `pnpm build`          |
-| Deploy command    | `npx wrangler deploy` |
+- Production branch `main`
+- Root directory `apps/plugin-site`
+- Build variable `SKIP_DEPENDENCY_INSTALL=true`
+- Build command `pnpm --filter t3code-plugin-site install --frozen-lockfile && pnpm build`
+- Deploy command `npx wrangler deploy`
+
+The filter selects the website workspace package so the build skips unrelated
+dependencies such as Expo and React Native.
 
 Wrangler deploys the static site and attaches `plugins.christopherlally.com` using
 `wrangler.jsonc`. Use the Cloudflare account that manages `christopherlally.com`.

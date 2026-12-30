@@ -1,5 +1,5 @@
 {
-  "name": "t3code-plugin-site",
+  "name": "t3code-plugins",
   "compatibility_date": "2026-12-30",
   "routes": [{ "pattern": "plugins.christopherlally.com", "custom_domain": true }],
   "assets": {
