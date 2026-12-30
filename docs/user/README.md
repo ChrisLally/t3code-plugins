@@ -51,9 +51,10 @@ To work from a [phone or browser](./remote-access.md), keep that computer awake.
 
 ### Plugins (community frontend)
 
-- [Plugins overview](./plugins.md)
+- [Install and manage the frontend](./plugins.md)
 - [Install and manage plugins](./plugins-install.md)
 - [Plugin catalog](./plugins-catalog.md)
+- [Troubleshooting](./plugins-troubleshooting.md)
 - [Build your first plugin](./plugins-first.md)
 - [HTML plugins](./plugins-html.md)
 - [JavaScript plugins](./plugins-javascript.md)
