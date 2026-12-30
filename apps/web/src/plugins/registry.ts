@@ -33,6 +33,7 @@ export type Row = Installed & {
   clientInstalled?: boolean;
   enabled: boolean;
   running?: string;
+  failures?: readonly string[];
   error?: string;
   pending?: boolean;
 };
@@ -89,6 +90,18 @@ function publish(next: State) {
   runtime.state = next;
   for (const fn of runtime.listeners) fn();
 }
+export function reportPluginFailure(id: string, part: string) {
+  const state = runtime.state;
+  const row = state.rows.find((item) => item.id === id);
+  if (!row?.running || row.failures?.includes(part)) return;
+  publish({
+    ...state,
+    rows: state.rows.map((item) =>
+      item === row ? { ...row, failures: [...(row.failures ?? []), part] } : item,
+    ),
+  });
+}
+
 export const pluginSnapshot = () => runtime.state;
 export const getRegisteredPlugins = () => runtime.plugins;
 export function usePluginState() {
@@ -208,6 +221,12 @@ export async function refreshPlugins() {
         return load(row, signal);
       },
     );
+    const previous = new Map(runtime.state.rows.map((row) => [row.id, row]));
+    for (const row of rows) {
+      const prior = previous.get(row.id);
+      if (row.running && prior?.running === row.running && prior.failures)
+        row.failures = prior.failures;
+    }
     runtime.plugins = result.next;
     runtime.loaded = result.loaded;
     runtime.clientSnapshots = new Map(

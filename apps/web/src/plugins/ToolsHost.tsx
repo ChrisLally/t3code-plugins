@@ -1,3 +1,4 @@
+import { PluginBoundary } from "./PluginBoundary";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useState, type ComponentType, type ReactNode } from "react";
 
@@ -108,21 +109,26 @@ export function ToolsSettingsView({
 
   const observers = (
     <>
-      {allTabs.map(({ qualifiedId, tab }) =>
+      {allTabs.map(({ qualifiedId, tab, pluginId }) =>
         tab.Eligibility ? (
-          <RenderErrorBoundary key={qualifiedId} fallback={null}>
+          <PluginBoundary
+            pluginId={pluginId}
+            part={tab.label + " visibility"}
+            key={qualifiedId}
+            fallback={null}
+          >
             <TabEligibilityBridge
               qualifiedId={qualifiedId}
               Eligibility={tab.Eligibility}
               onChange={handleTabVisibilityChange}
             />
-          </RenderErrorBoundary>
+          </PluginBoundary>
         ) : null,
       )}
-      {mcpReplacement?.Eligibility ? (
-        <RenderErrorBoundary fallback={null}>
+      {mcpOwner && mcpReplacement?.Eligibility ? (
+        <PluginBoundary pluginId={mcpOwner.id} part="MCP visibility" fallback={null}>
           <mcpReplacement.Eligibility onChange={handleMcpEligibilityChange} />
-        </RenderErrorBoundary>
+        </PluginBoundary>
       ) : null}
     </>
   );
@@ -180,10 +186,14 @@ export function ToolsSettingsView({
       {observers}
       <div className="scrollbar-gutter-both max-h-1/2 shrink-0 overflow-y-auto">
         <WorkspacePageContainer className="gap-3 pb-0">
-          {ActiveHeader ? (
-            <RenderErrorBoundary fallback={<ScopeHeader />}>
+          {activeEntry && ActiveHeader ? (
+            <PluginBoundary
+              pluginId={activeEntry.pluginId}
+              part={activeEntry.tab.label + " header"}
+              fallback={<ScopeHeader />}
+            >
               <ActiveHeader />
-            </RenderErrorBoundary>
+            </PluginBoundary>
           ) : (
             <ScopeHeader />
           )}
@@ -235,7 +245,9 @@ export function ToolsSettingsView({
         </WorkspacePageContainer>
       </div>
       {activeEntry ? (
-        <RenderErrorBoundary
+        <PluginBoundary
+          pluginId={activeEntry.pluginId}
+          part={activeEntry.tab.label + " tab"}
           key={activeEntry.qualifiedId}
           resetKeys={[hash]}
           fallback={
@@ -245,7 +257,7 @@ export function ToolsSettingsView({
           }
         >
           <activeEntry.tab.Component hash={hash} navigateTab={navigateTab} />
-        </RenderErrorBoundary>
+        </PluginBoundary>
       ) : (
         mcpBody
       )}

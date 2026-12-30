@@ -5,6 +5,7 @@ import { clientStore, type ClientRecord } from "./clientStore";
 import { prepareSnapshot } from "./installSource";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
+  reportPluginFailure,
   getRegisteredPlugins,
   pluginManagement,
   subscribe,
@@ -154,11 +155,19 @@ it("runs the reviewed client revision, preserves approvals and respects removal"
       running: prepared.item.revision,
     });
     expect(records.get(prepared.item.id)?.snapshot).toEqual(prepared.snapshot);
+    reportPluginFailure("reviewed", "Runtime");
+    reportPluginFailure("reviewed", "Runtime");
+    reportPluginFailure("reviewed", "Project menu");
     const approval = Array.from(values.entries());
     await refreshPlugins();
     expect(pluginSnapshot().rows.map((row) => row.id)).toEqual(["sample", "reviewed"]);
     const row = pluginSnapshot().rows[1]!;
-    expect(row).toMatchObject({ enabled: true, running: prepared.item.revision });
+    expect(row).toMatchObject({
+      enabled: true,
+      running: prepared.item.revision,
+      failures: ["Runtime", "Project menu"],
+    });
+    expect(row.error).toBeUndefined();
     expect(pluginSnapshot().rows[0]?.enabled).toBe(false);
     // A UI refresh must retain the runtime and all existing subscriptions.
     const pluginInstance = getRegisteredPlugins()[0];
@@ -179,6 +188,7 @@ it("runs the reviewed client revision, preserves approvals and respects removal"
     await togglePlugin(pluginSnapshot().rows[1]!);
     expect(listener).not.toHaveBeenCalled();
     await refreshPlugins();
+    expect(pluginSnapshot().rows[1]?.failures).toBeUndefined();
     expect(pluginSnapshot().rows[1]?.enabled).toBe(false);
     expect(pluginSnapshot().rows[1]?.pending).toBeFalsy();
     expect(getRegisteredPlugins()).toHaveLength(0);

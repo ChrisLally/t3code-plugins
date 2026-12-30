@@ -41,4 +41,6 @@ For a saved catalog, **Accept new owner** resumes browsing after a transfer. Eac
 
 Review the changes and approve the revision before choosing **Apply update**. A plugin that is off stays off after an update. To remove the installed copy while keeping the original files, open the plugin’s **Settings** and choose **Uninstall plugin**. If a checkout already supplies the same ID, manage that plugin in the checkout.
 
+If a warning appears beside an enabled plugin, open its Overview to see which parts failed during this session. Other parts can keep working. Reload to retry or disable the plugin.
+
 Settings stores snapshots in IndexedDB. A snapshot has no filesystem path to open in an external editor. For a shared installation managed from the frontend checkout, follow [Checkout installations](./plugins-development.md#checkout-installations).

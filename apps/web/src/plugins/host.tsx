@@ -1,3 +1,5 @@
+import { reportPluginFailure } from "./registry";
+import { PluginBoundary } from "./PluginBoundary";
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import { useRef, useState, type ComponentType, type ReactNode } from "react";
 
@@ -33,9 +35,9 @@ export function PluginRuntimes({
       <PluginAppearanceStyles plugins={plugins} />
       {plugins.map(({ id, Runtime }) =>
         Runtime ? (
-          <RenderErrorBoundary key={id} fallback={null}>
+          <PluginBoundary pluginId={id} part="Runtime" key={id} fallback={null}>
             <Runtime />
-          </RenderErrorBoundary>
+          </PluginBoundary>
         ) : null,
       )}
     </>
@@ -54,9 +56,14 @@ export function PluginSidebarFooter({
         (plugin.contribute?.sidebarFooter ?? []).map(({ id, value: Contribution }) => {
           const qualifiedId = qualifyContributionId(plugin.id, id);
           return (
-            <RenderErrorBoundary key={qualifiedId} fallback={null}>
+            <PluginBoundary
+              pluginId={plugin.id}
+              part="Sidebar footer"
+              key={qualifiedId}
+              fallback={null}
+            >
               <Contribution />
-            </RenderErrorBoundary>
+            </PluginBoundary>
           );
         }),
       )}
@@ -78,9 +85,14 @@ export function PluginProjectSettingsRows({
         (plugin.contribute?.projectSettings ?? []).map(({ id, value: Contribution }) => {
           const qualifiedId = qualifyContributionId(plugin.id, id);
           return (
-            <RenderErrorBoundary key={qualifiedId} fallback={null}>
+            <PluginBoundary
+              pluginId={plugin.id}
+              part="Project settings"
+              key={qualifiedId}
+              fallback={null}
+            >
               <Contribution group={group} />
-            </RenderErrorBoundary>
+            </PluginBoundary>
           );
         }),
       )}
@@ -145,16 +157,21 @@ function PluginAccountDialog({
   const plugins = usePlugins(supplied);
   const owner = plugins.find((plugin) => plugin.replace?.accountDialog);
   const Dialog = owner?.replace?.accountDialog;
-  if (!Dialog) return null;
+  if (!owner || !Dialog) return null;
   return (
-    <RenderErrorBoundary resetKeys={[open, initialPage]} fallback={null}>
+    <PluginBoundary
+      pluginId={owner.id}
+      part="Account dialog"
+      resetKeys={[open, initialPage]}
+      fallback={null}
+    >
       <Dialog
         open={open}
         initialPage={initialPage}
         onClose={onClose}
         onReadyChange={onReadyChange}
       />
-    </RenderErrorBoundary>
+    </PluginBoundary>
   );
 }
 
@@ -202,14 +219,14 @@ export function usePluginProjectContextMenu(supplied?: readonly FrontendPlugin[]
       const qualifiedId = qualifyContributionId(plugin.id, id);
       orderedIds.push(qualifiedId);
       return (
-        <RenderErrorBoundary key={qualifiedId} fallback={null}>
+        <PluginBoundary pluginId={plugin.id} part="Project menu" key={qualifiedId} fallback={null}>
           <ProjectMenuBridge
             qualifiedId={qualifiedId}
             pluginId={plugin.id}
             Contributor={Contributor}
             entriesRef={entriesRef}
           />
-        </RenderErrorBoundary>
+        </PluginBoundary>
       );
     }),
   );
@@ -225,6 +242,7 @@ export function usePluginProjectContextMenu(supplied?: readonly FrontendPlugin[]
           items.push(...qualifyMenuItems(entry.pluginId, contributed));
         }
       } catch (error) {
+        reportPluginFailure(entry.pluginId, "Project menu");
         reportClientError("react.error_boundary", error);
       }
     }
@@ -242,6 +260,7 @@ export function usePluginProjectContextMenu(supplied?: readonly FrontendPlugin[]
         entry.contributor.onSelect(group, parsed.localId);
         dispatched = true;
       } catch (error) {
+        reportPluginFailure(entry.pluginId, "Project menu");
         reportClientError("react.error_boundary", error);
       }
     }

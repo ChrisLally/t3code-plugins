@@ -1,7 +1,9 @@
+import { PluginBoundary } from "./PluginBoundary";
 import { ownerChange } from "./installSource";
 import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { useAtomValue } from "@effect/atom-react";
 import {
+  TriangleAlertIcon,
   ChevronRightIcon,
   CodeIcon,
   FolderOpenIcon,
@@ -14,7 +16,7 @@ import {
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AppRouteModalClose } from "~/components/AppRouteModal";
 import { SettingsGroup } from "~/components/settings/SettingsGroup";
-import { RenderErrorBoundary } from "~/components/RenderErrorBoundary";
+
 import {
   WorkspaceBreadcrumb,
   WorkspaceBreadcrumbItem,
@@ -467,6 +469,13 @@ export function PluginsPanel() {
                     </span>
                   )}
                 </span>
+                {row.failures && (
+                  <TriangleAlertIcon
+                    className="size-4 shrink-0 text-warning"
+                    role="img"
+                    aria-label="Plugin failed during this session"
+                  />
+                )}
                 {(row.error || row.pending) && (
                   <span
                     className={
@@ -975,6 +984,12 @@ export function PluginsPanel() {
                         {inspectable.error}
                       </p>
                     )}
+                    {selected.failures && (
+                      <div className="text-sm text-warning" role="status">
+                        <p>Failed during this session: {selected.failures.join(", ")}.</p>
+                        <p>Reload the frontend to retry, or disable the plugin.</p>
+                      </div>
+                    )}
                     {selected.error && (
                       <p
                         role="alert"
@@ -1075,7 +1090,9 @@ export function PluginsPanel() {
                 ) : (
                   <div className="mx-auto w-full max-w-3xl space-y-4">
                     {active && (
-                      <RenderErrorBoundary
+                      <PluginBoundary
+                        pluginId={selected.id}
+                        part="Plugin settings"
                         key={`settings-${active.id}`}
                         fallback={<p role="alert">Could not load plugin settings.</p>}
                       >
@@ -1093,7 +1110,7 @@ export function PluginsPanel() {
                             </section>
                           )}
                         </Suspense>
-                      </RenderErrorBoundary>
+                      </PluginBoundary>
                     )}
 
                     {remote && clientSnapshot?.source !== clientEditSource && (

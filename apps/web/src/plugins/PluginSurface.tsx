@@ -1,4 +1,5 @@
-import { RenderErrorBoundary } from "~/components/RenderErrorBoundary";
+import { PluginBoundary } from "./PluginBoundary";
+
 import type { PluginSurfaceProps } from "./types";
 import { useState } from "react";
 import { usePlugins } from "./registry";
@@ -25,13 +26,15 @@ export default function PluginSurface({
     ]);
     return (
       <div className={active ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto" : "hidden"}>
-        <RenderErrorBoundary
+        <PluginBoundary
+          pluginId={id.slice("plugin:".length)}
+          part={surface.title + " panel"}
           key={key}
           resetKeys={[Component]}
           fallback={<p>Could not display {surface.title}.</p>}
         >
           <Component {...context} />
-        </RenderErrorBoundary>
+        </PluginBoundary>
       </div>
     );
   }
