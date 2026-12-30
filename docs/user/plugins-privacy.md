@@ -11,6 +11,8 @@ seo:
 
 You can read the guides without an account. The site has no built-in advertising or analytics. Your browser remembers your theme preference, and the interactive demo keeps changes in memory. Copy buttons write to your clipboard. You decide whether to paste the text into an agent chat.
 
+When you open a GitHub preview link or submit a repository URL, your browser requests public plugin metadata and artwork directly from GitHub. The URL is stored in the link after `#` so you can share the preview. Only enter public links.
+
 Cloudflare hosts the public site and may process request data such as your IP address to deliver and protect it. See [Cloudflare’s privacy policy](https://www.cloudflare.com/privacypolicy/).
 
 ## Installation and updates

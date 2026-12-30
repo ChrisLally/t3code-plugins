@@ -27,7 +27,7 @@ npx t3code-plugins@latest
 2. Select **Counter**, review its [permissions](./plugins-security.md) and install it.
 3. In a thread’s right panel, choose **+ → Counter**.
 
-[Browse the catalog](./plugins-catalog.md) · [Manage plugins](./plugins-install.md) · [Build your first plugin](./plugins-first.md)
+[Browse the catalog](https://plugins.christopherlally.com/catalog) · [Manage plugins](./plugins-install.md) · [Build your first plugin](./plugins-first.md)
 
 ## Update the frontend
 
