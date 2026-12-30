@@ -28,7 +28,11 @@ Leave all upstream locale catalogs untouched, including `apps/web/src/i18n/trans
 
 ## Publishing the frontend
 
-When explicitly authorized to publish, run **Actions → Release plugins frontend → Run workflow** on `main`. This publishes a GitHub release immediately and moves the latest download links. Check the ZIP and checksum on the release page. Keep the installation ID stable across releases so existing Settings installs remain visible.
+Use `pnpm install --frozen-lockfile` and `pnpm release:frontend` to test, build and verify a release candidate without publishing. Run from the repository root with the project's Node and pnpm versions, Bash, curl, Python 3 and sha256sum. The command prints the temporary output path. The version uses the UTC date and the next number after the latest published GitHub release. Cancelled builds do not consume numbers.
+
+Publish only with explicit approval. Use **Actions → Release plugins frontend → Run workflow** on `main` or run `pnpm release:frontend --publish` locally with an authenticated GitHub CLI, tags and full history from a clean checkout of current `main`. Both paths publish immediately and move the latest download links. Run only one publisher at a time. Check the ZIP and checksum on the release page. Keep the installation ID stable across releases so existing Settings installs remain visible.
+
+For a Cloudflare Workers Builds trial, run only the verification command and disable preview builds. Keep GitHub publishing credentials out of the build environment. The ZIP in the temporary build directory disappears with the runner.
 
 ## Updating an installed frontend
 

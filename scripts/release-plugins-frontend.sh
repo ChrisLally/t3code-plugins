@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ $# -gt 1 || ( $# -eq 1 && $1 != --publish ) ]]; then
+  echo "Usage: pnpm release:frontend [--publish]" >&2
+  exit 2
+fi
+repo=ChrisLally/t3code-plugins
+sha=$(git rev-parse HEAD)
+publish=${1:-}
+latest() {
+  curl -fsSL "https://api.github.com/repos/$repo/releases/latest" |
+    node -p 'JSON.parse(require("node:fs").readFileSync(0,"utf8")).tag_name'
+}
+check_main() {
+  if [[ -n $(git status --porcelain) || $(gh api "repos/$repo/commits/main" --jq .sha) != "$sha" ]]; then
+    echo "Publish only from a clean checkout at the current GitHub main commit." >&2
+    exit 1
+  fi
+}
+if [[ $publish ]]; then check_main; fi
+previous=$(latest)
+if [[ ! $previous =~ ^v0\.0\.0-([0-9]{8})\.([0-9]+)$ ]]; then
+  echo "Unexpected latest frontend tag: $previous" >&2
+  exit 1
+fi
+day=${BASH_REMATCH[1]}
+number=${BASH_REMATCH[2]}
+today=$(date -u +%Y%m%d)
+if [[ $today < $day ]]; then
+  echo "The latest release is ahead of the local UTC date." >&2
+  exit 1
+fi
+export VITE_PLUGINS_RELEASE="0.0.0-$today.$((10#$number + 1))"
+out=$(mktemp -d "${TMPDIR:-/tmp}/t3code-release.XXXXXXXX")
+echo "Building $VITE_PLUGINS_RELEASE from $sha in $out"
+(
+  unset GH_TOKEN GITHUB_TOKEN
+  pnpm --dir apps/web exec vp test run --project unit src/plugins/ src/lib/desktopCompatibility.test.ts
+  node --test apps/web/scripts/plugins.test.mjs
+  T3CODE_WEB_SOURCEMAP=0 NODE_OPTIONS=--max-old-space-size=6144 \
+    pnpm --dir apps/web exec vp build --outDir "$out/t3code-plugins"
+  cd "$out"
+  # Settings keys installed snapshots and approvals by installation.
+  # Keep this release namespace stable and omit checkout paths and plugins.
+  mkdir t3code-plugins/plugins
+  echo '{"installation":"42d30981c4e34beb9a059d59c145a073","entries":[]}' > t3code-plugins/plugins/registry.json
+  echo "$VITE_PLUGINS_RELEASE" > t3code-plugins/VERSION.txt
+  python3 -m zipfile -c t3code-plugins.zip t3code-plugins
+  sha256sum t3code-plugins.zip > t3code-plugins.zip.sha256
+  sha256sum --check t3code-plugins.zip.sha256
+  python3 - <<'PY'
+import json, os, re, zipfile
+
+with zipfile.ZipFile("t3code-plugins.zip") as archive:
+    bad = archive.testzip()
+    if bad:
+        raise SystemExit(f"Corrupt ZIP entry: {bad}")
+
+    def read(path):
+        data = archive.read("t3code-plugins/" + path)
+        if not data:
+            raise SystemExit(f"Empty file: {path}")
+        return data
+
+    if read("VERSION.txt").decode().strip() != os.environ["VITE_PLUGINS_RELEASE"]:
+        raise SystemExit("Frontend version does not match release tag")
+    if not json.loads(read("third-party-licenses.json"))["entries"]:
+        raise SystemExit("Missing third-party notices")
+    if json.loads(read("plugins/registry.json")) != {
+        "installation": "42d30981c4e34beb9a059d59c145a073", "entries": []
+    }:
+        raise SystemExit("Release must preserve the installation ID and ship no plugins")
+    scripts = re.findall(r'<script\b[^>]*\bsrc="([^"]+)"', read("index.html").decode())
+    if not scripts:
+        raise SystemExit("Missing frontend entry script")
+    for script in scripts:
+        read(script.removeprefix("/"))
+PY
+)
+echo "Verified $out/t3code-plugins.zip"
+if [[ -z $publish ]]; then exit 0; fi
+check_main
+git merge-base --is-ancestor "$previous" "$sha"
+if [[ $(latest) != "$previous" ]]; then
+  echo "Latest release changed during the build. Run again." >&2
+  exit 1
+fi
+url="https://github.com/$repo"
+{
+  echo "## What's changed"
+  echo
+  if ! git grep -q 'readonly repositoryId: number' "$previous" -- apps/web/src/plugins/installSource.ts; then
+    echo '- Save client-only edits before updating. Reinstall older GitHub plugins and record custom GitHub catalog URLs before resetting and re-adding them.'
+  fi
+  git log --first-parent --format='- %s' "$previous..$sha"
+  echo
+  echo "## Full changelog"
+  echo "$url/compare/$previous...$sha"
+  echo
+  echo 'Run `npx t3code-plugins@latest` on the computer running T3 Code Desktop with Node.js 22.14 or newer, or download `t3code-plugins.zip` below.'
+  echo "[Installation and updates]($url/blob/$sha/docs/user/plugins.md)"
+} > "$out/notes.md"
+gh release create "v$VITE_PLUGINS_RELEASE" --repo "$repo" --target "$sha" --latest \
+  --title "T3 Code Plugins v$VITE_PLUGINS_RELEASE" --notes-file "$out/notes.md" \
+  "$out/t3code-plugins.zip" "$out/t3code-plugins.zip.sha256"
