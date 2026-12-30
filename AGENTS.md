@@ -30,9 +30,11 @@ Leave all upstream locale catalogs untouched, including `apps/web/src/i18n/trans
 
 Use `pnpm install --frozen-lockfile` and `pnpm release:frontend` to test, build and verify a release candidate without publishing. Run from the repository root with the project's Node and pnpm versions, Bash, curl, Python 3 and sha256sum. The command prints the temporary output path. The version uses the UTC date and the next number after the latest published GitHub release. Cancelled builds do not consume numbers.
 
-Publish only with explicit approval. Use **Actions → Release plugins frontend → Run workflow** on `main` or run `pnpm release:frontend --publish` locally with an authenticated GitHub CLI, tags and full history from a clean checkout of current `main`. Both paths publish immediately and move the latest download links. Run only one publisher at a time. Check the ZIP and checksum on the release page. Keep the installation ID stable across releases so existing Settings installs remain visible.
+Publish only with explicit approval. Start a manual Cloudflare Workers Build for `t3code-plugins-release` on `main`. With the Cloudflare CLI authenticated to the owning account, use the Worker's script tag as the argument to `cf builds create <script-tag> --branch main`. This runs `pnpm release:frontend --publish` and updates GitHub Releases immediately. The deploy step only confirms completion. Keep automatic builds and previews off.
 
-For a Cloudflare Workers Builds trial, run only the verification command and disable preview builds. Keep GitHub publishing credentials out of the build environment. The ZIP in the temporary build directory disappears with the runner.
+The build uses the root `.node-version` and the pnpm version in `package.json`. Leave `NODE_VERSION` unset. The Cloudflare build command installs a checksum-pinned GitHub CLI and fetches release history. Store `GH_TOKEN` only in **Settings → Build → Build variables and secrets** as a secret scoped to this repository with Contents read and write access.
+
+Run one publisher at a time. Before retrying a failed build, check GitHub for a draft, tag or published release. For a local release, use `pnpm release:frontend --publish` with an authenticated GitHub CLI, tags and full history from a clean checkout of current `main`. After publishing, check the target commit, latest tag, [ZIP and checksum](docs/user/plugins.md#verify-the-zip) and extracted `VERSION.txt`. Keep the installation ID stable across releases so existing Settings installs remain visible.
 
 ## Updating an installed frontend
 

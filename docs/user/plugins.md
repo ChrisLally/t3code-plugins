@@ -40,7 +40,7 @@ If you previously selected an extracted ZIP or an older installation folder, the
 
 ### Update a ZIP installation
 
-Check `VERSION.txt` in the extracted folder for the frontend version. The UTC date and release workflow run number identify each build independently of T3 Code Desktop.
+Check `VERSION.txt` in the extracted folder for the frontend version. The frontend version includes a UTC date and a release number that continues across dates. T3 Code Desktop and the npm installer have their own versions.
 
 Download the latest ZIP and extract it separately. Quit Desktop, move the old folder aside and put the new folder at the **same path**. Check that `index.html` sits directly inside that folder. Reopen Desktop. Keeping the same path and Desktop profile lets the new release find your Settings plugins. Update those [separately](./plugins-install.md#update-or-remove).
 
@@ -48,7 +48,7 @@ If the update fails, quit Desktop and put the previous folder back, or choose **
 
 ## Verify the ZIP
 
-Download [the SHA-256 checksum](https://github.com/ChrisLally/t3code-plugins/releases/latest/download/t3code-plugins.zip.sha256) alongside the ZIP from the same release. In the download folder, run the command for your system.
+Cloudflare Workers Builds packages the frontend and publishes it to [GitHub Releases](https://github.com/ChrisLally/t3code-plugins/releases). Download [the SHA-256 checksum](https://github.com/ChrisLally/t3code-plugins/releases/latest/download/t3code-plugins.zip.sha256) alongside the ZIP from the same release. In the download folder, run the command for your system.
 
 - macOS: `shasum -a 256 -c t3code-plugins.zip.sha256`
 - Linux: `sha256sum -c t3code-plugins.zip.sha256`
