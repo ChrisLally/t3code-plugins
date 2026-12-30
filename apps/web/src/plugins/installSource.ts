@@ -35,9 +35,17 @@ export type EnvironmentOrigin = {
 export function environmentDirectory(origin: EnvironmentOrigin) {
   return origin.entry ? resolveWorkspaceFilePath(origin.entry, origin.path) : origin.path;
 }
+export type GithubOrigin = {
+  readonly kind: "github";
+  readonly url: string;
+  readonly entry?: string;
+  readonly repositoryId: number;
+  readonly ownerId: number;
+  readonly ownerLogin: string;
+};
 export type InstallOrigin =
   | EnvironmentOrigin
-  | { readonly kind: "github"; readonly url: string; readonly entry?: string }
+  | GithubOrigin
   | { readonly kind: "folder"; readonly name: string };
 export interface ScreenshotImage {
   path: string;
@@ -187,8 +195,22 @@ export function verifyOrigin(
       (typeof origin.entry !== "string" || !validPath.test(origin.entry))
     )
       throw Error("Invalid GitHub catalog entry origin.");
+    if (
+      !Number.isSafeInteger(origin.repositoryId) ||
+      origin.repositoryId <= 0 ||
+      !Number.isSafeInteger(origin.ownerId) ||
+      origin.ownerId <= 0 ||
+      typeof origin.ownerLogin !== "string" ||
+      !/^[\w-]+$/.test(origin.ownerLogin)
+    )
+      throw Error(
+        "Missing or invalid GitHub identity. Save your edits and reinstall the plugin or reset saved catalogs.",
+      );
     return {
       kind: "github",
+      repositoryId: origin.repositoryId,
+      ownerId: origin.ownerId,
+      ownerLogin: origin.ownerLogin,
       url: origin.url.trim(),
       ...(origin.entry !== undefined ? { entry: origin.entry } : {}),
     };
@@ -446,6 +468,9 @@ export async function downloadBytes(
     redirect: "error",
     referrerPolicy: "no-referrer",
   });
+  return readBytes(response, maxBytes, service);
+}
+async function readBytes(response: Response, maxBytes: number, service: string) {
   if (response.status === 404) return undefined;
   if (!response.ok || !response.body)
     throw Error(
@@ -488,29 +513,89 @@ async function download(url: string, signal: AbortSignal, accept = "*/*") {
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
 }
 
-export async function githubSource(input: string, signal: AbortSignal): Promise<Source> {
-  const normalized = input.trim().replace(/\/$/, "");
+export function githubKey(origin: GithubOrigin) {
+  const match = githubUrlPattern.exec(origin.url);
+  return JSON.stringify([origin.repositoryId, match?.[2] ?? "HEAD", match?.[3] ?? ""]);
+}
+
+export function ownerChange(previous?: InstallOrigin, next?: InstallOrigin) {
+  if (
+    previous?.kind !== "github" ||
+    next?.kind !== "github" ||
+    previous.repositoryId !== next.repositoryId ||
+    previous.ownerId === next.ownerId
+  )
+    return;
+  return `Repository ownership changed from @${previous.ownerLogin} (ID ${previous.ownerId}) to @${next.ownerLogin} (ID ${next.ownerId}).`;
+}
+
+export async function githubSource(input: string | GithubOrigin, signal: AbortSignal) {
+  return (await resolveGithub(input, signal)).open();
+}
+
+export async function resolveGithub(input: string | GithubOrigin, signal: AbortSignal) {
+  const saved = typeof input === "string" ? undefined : input;
+  const normalized = typeof input === "string" ? input.trim().replace(/\/$/, "") : input.url;
   const match = githubUrlPattern.exec(normalized);
   if (!match || (match[3] && !validPath.test(match[3])))
     throw Error("Use a public GitHub repository or folder URL.");
-  const [, repo, ref = "HEAD", folder] = match;
-  const sha = (
-    await download(
-      "https://api.github.com/repos/" + repo + "/commits/" + ref,
+  const [, name, ref = "HEAD", folder] = match;
+  const byId = "https://api.github.com/repositories/";
+  const response = await fetch(
+    saved ? byId + saved.repositoryId : "https://api.github.com/repos/" + name,
+    {
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
       signal,
-      "application/vnd.github.sha",
-    )
-  )?.trim();
-  if (typeof sha !== "string" || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(sha))
-    throw Error("Cannot resolve the public GitHub repository or revision.");
-  const path = repo + "/" + sha + (folder ? "/" + folder : "");
+      redirect: saved ? "error" : "follow",
+    },
+  );
+  const bytes = await readBytes(response, limit, "GitHub");
+  if (!bytes) throw Error("GitHub repository unavailable. Check repository access.");
+  const data = JSON.parse(new TextDecoder().decode(bytes));
+  const repo = data?.full_name;
+  if (
+    typeof repo !== "string" ||
+    !/^[\w-]+\/[\w-][\w.-]*$/.test(repo) ||
+    repo.split("/")[0] !== data.owner?.login ||
+    (saved && data.id !== saved.repositoryId) ||
+    (response.redirected && (saved || response.url !== byId + data.id))
+  )
+    throw Error("Unexpected GitHub repository identity.");
+  const origin = verifyOrigin({
+    kind: "github",
+    url: normalized,
+    repositoryId: data.id,
+    ownerId: data.owner.id,
+    ownerLogin: data.owner.login,
+  });
+  if (origin?.kind !== "github") throw Error("Invalid GitHub identity.");
   return {
-    label: "https://github.com/" + repo + "/tree/" + sha + (folder ? "/" + folder : ""),
-    origin: { kind: "github", url: normalized },
-    read: (file, request = signal) =>
-      download("https://raw.githubusercontent.com/" + path + "/" + file, request),
-    readBytes: (file, request = signal) =>
-      downloadBytes("https://raw.githubusercontent.com/" + path + "/" + file, request, imageLimit),
+    origin,
+    async open(): Promise<Source & { origin: GithubOrigin }> {
+      const sha = (
+        await download(
+          byId + origin.repositoryId + "/commits/" + ref,
+          signal,
+          "application/vnd.github.sha",
+        )
+      )?.trim();
+      if (typeof sha !== "string" || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(sha))
+        throw Error("Cannot resolve the public GitHub repository or revision.");
+      const path = repo + "/" + sha + (folder ? "/" + folder : "");
+      return {
+        label: "https://github.com/" + repo + "/tree/" + sha + (folder ? "/" + folder : ""),
+        origin,
+        read: (file, request = signal) =>
+          download("https://raw.githubusercontent.com/" + path + "/" + file, request),
+        readBytes: (file, request = signal) =>
+          downloadBytes(
+            "https://raw.githubusercontent.com/" + path + "/" + file,
+            request,
+            imageLimit,
+          ),
+      };
+    },
   };
 }
 
@@ -584,8 +669,8 @@ export async function checkPluginUpdate(
     const { environmentSource } = await import("./environmentSource");
     source = environmentSource(origin, signal);
   } else {
-    const root = await githubSource(origin.url, signal);
-    source = origin.entry ? childSource(root, origin.entry, origin) : root;
+    const root = await githubSource(origin, signal);
+    source = origin.entry ? childSource(root, origin.entry) : root;
   }
   let result = await inspectSource(source, signal);
   if (origin.kind === "folder" && Array.isArray(result)) {

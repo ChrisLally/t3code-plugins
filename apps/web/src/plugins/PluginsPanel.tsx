@@ -1,3 +1,4 @@
+import { ownerChange } from "./installSource";
 import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -95,7 +96,7 @@ function formatOrigin(snapshot: Snapshot | undefined) {
   if (!origin) return null;
   if (origin.kind === "environment") return origin.label + " · " + environmentDirectory(origin);
   if (origin.kind === "github")
-    return origin.entry ? `${origin.url} (${origin.entry})` : origin.url;
+    return "Original URL · " + origin.url + (origin.entry ? " (" + origin.entry + ")" : "");
   return `Local folder · ${origin.name}`;
 }
 
@@ -377,6 +378,7 @@ export function PluginsPanel() {
           workspaceRelativeFilePath(environmentDirectory(remote), p.workspaceRoot) !== null,
       )
       .sort((a, b) => b.workspaceRoot.length - a.workspaceRoot.length)[0];
+  const transfer = ownerChange(clientSnapshot?.origin, pendingUpdate?.snapshot.origin);
   const connectChanged =
     pendingUpdate && selected
       ? JSON.stringify(selected.connect ?? []) !== JSON.stringify(pendingUpdate.item.connect ?? [])
@@ -788,6 +790,11 @@ export function PluginsPanel() {
                         )}
                       </dl>
 
+                      {transfer && (
+                        <p role="alert">
+                          {transfer} Review the new owner before trusting this update.
+                        </p>
+                      )}
                       {connectChanged && (
                         <p
                           role="alert"

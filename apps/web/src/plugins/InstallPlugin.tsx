@@ -1,4 +1,11 @@
-import { samePluginOrigin, readLibraries, loadLibrary, libraryId } from "./savedSources";
+import {
+  type CatalogTransfer,
+  acceptTransfer,
+  samePluginOrigin,
+  readLibraries,
+  loadLibrary,
+  libraryId,
+} from "./savedSources";
 import { EnvironmentFolder } from "./EnvironmentFolder";
 import { environmentSource } from "./environmentSource";
 import { ToolDetailPopup } from "./ToolDetailDialog";
@@ -237,7 +244,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
   const [libraries, setLibraries] = useState(() => libraryList(catalog?.installation));
   const [scope, setScope] = useState("");
   const [groups, setGroups] = useState<
-    { id: string; name: string; entries?: Choice[]; errors: string[] }[]
+    { id: string; name: string; entries?: Choice[]; errors: string[]; transfer?: CatalogTransfer }[]
   >([]);
   const [choices, setChoices] = useState<readonly Choice[]>();
   const [filter, setFilter] = useState("");
@@ -258,7 +265,10 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
       if (library.hidden) continue;
       const id = libraryId(library);
       void loadLibrary(library, request.signal)
-        .catch((cause: unknown) => ({ entries: [], errors: [String(cause)] }))
+        .catch((cause: unknown) => ({
+          entries: [],
+          errors: [String(cause)],
+        }))
         .then((result) => {
           if (!request.signal.aborted)
             setGroups((current) => [...current, { id, name: library.name, ...result }]);
@@ -275,6 +285,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
           name: item.name,
           entries: undefined,
           errors: [],
+          transfer: undefined,
         },
     );
   const options = [
@@ -688,6 +699,25 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                       <div key={group.id}>
                         {!group.entries && (
                           <p className="mb-2 text-muted-foreground">Loading {group.name}…</p>
+                        )}
+                        {group.transfer && catalog && (
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              if (!group.transfer) return;
+                              try {
+                                setLibraries({
+                                  items: acceptTransfer(catalog.installation, group.transfer),
+                                  error: "",
+                                });
+                                setGroups([]);
+                              } catch (cause) {
+                                setError(String(cause));
+                              }
+                            }}
+                          >
+                            Accept new owner
+                          </Button>
                         )}
                         {group.errors.map((message) => (
                           <p

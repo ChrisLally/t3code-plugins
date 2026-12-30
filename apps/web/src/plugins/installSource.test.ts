@@ -7,6 +7,8 @@ import { activateSnapshot } from "./loader";
 import { expect, it, vi, afterEach, onTestFinished } from "vite-plus/test";
 import {
   checkPluginUpdate,
+  ownerChange,
+  verifyOrigin,
   pluginCatalogUrl,
   folderSource,
   githubSource,
@@ -30,14 +32,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const identity = { repositoryId: 123, ownerId: 456, ownerLogin: "acme" };
+function metadata(name = "acme/tools", id = 123, owner = 456) {
+  return Response.json({ id, full_name: name, owner: { id: owner, login: name.split("/")[0] } });
+}
 function testCatalog() {
   const { remove, pluginDir, read } = temporaryCatalog();
   onTestFinished(remove);
   const sha = "a".repeat(40);
   const prefix = "https://raw.githubusercontent.com/ChrisLally/t3code-plugin-catalog/" + sha + "/";
   vi.stubGlobal("fetch", async (url: string) => {
-    if (url === "https://api.github.com/repos/ChrisLally/t3code-plugin-catalog/commits/HEAD")
-      return new Response(sha);
+    if (
+      url === "https://api.github.com/repos/ChrisLally/t3code-plugin-catalog" ||
+      url === "https://api.github.com/repositories/123"
+    )
+      return metadata("ChrisLally/t3code-plugin-catalog");
+    if (url === "https://api.github.com/repositories/123/commits/HEAD") return new Response(sha);
     if (!url.startsWith(prefix)) throw Error("Unexpected URL: " + url);
     const bytes = read(url.slice(prefix.length));
     return bytes ? new Response(bytes) : new Response(null, { status: 404 });
@@ -173,6 +183,7 @@ it("pins a GitHub tree to a commit before reading the files", async () => {
   const pngHeader = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
   const fetch = vi
     .fn()
+    .mockResolvedValueOnce(metadata("acme/demo"))
     .mockResolvedValueOnce(new Response(sha))
     .mockResolvedValueOnce(
       Response.json(
@@ -214,12 +225,13 @@ it("pins a GitHub tree to a commit before reading the files", async () => {
     pluginNamespace + "/screenshots/preview.png",
   );
   expect(fetch.mock.calls.map((call) => call[0])).toEqual([
-    "https://api.github.com/repos/acme/demo/commits/main",
+    "https://api.github.com/repos/acme/demo",
+    "https://api.github.com/repositories/123/commits/main",
     ...["plugin.json", htmlEntry, "README.md", pluginNamespace + "/screenshots/preview.png"].map(
       (file) => "https://raw.githubusercontent.com/acme/demo/" + sha + "/examples/counter/" + file,
     ),
   ]);
-  expect(fetch.mock.calls[0]?.[1]).toMatchObject({
+  expect(fetch.mock.calls[1]?.[1]).toMatchObject({
     credentials: "omit",
     redirect: "error",
     signal,
@@ -435,6 +447,8 @@ it("records origin metadata and checks catalog and direct GitHub sources for upd
   if (Array.isArray(counter)) throw Error("Expected counter");
   expect(counter.snapshot.origin).toEqual({
     kind: "github",
+    ...identity,
+    ownerLogin: "ChrisLally",
     url: pluginCatalogUrl,
     entry: "plugins/counter",
   });
@@ -467,10 +481,17 @@ it("records origin metadata and checks catalog and direct GitHub sources for upd
   );
   const fetchMock = vi
     .fn()
+    .mockResolvedValueOnce(metadata())
     .mockResolvedValueOnce(new Response(sha1))
     .mockResolvedValueOnce(new Response(manifest))
     .mockResolvedValueOnce(new Response("<p>v1</p>"))
     .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(metadata("new/tools", 123, 789))
+    .mockResolvedValueOnce(new Response(sha1))
+    .mockResolvedValueOnce(new Response(manifest))
+    .mockResolvedValueOnce(new Response("<p>v1</p>"))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(metadata("new/tools", 123, 789))
     .mockResolvedValueOnce(new Response(sha2))
     .mockResolvedValueOnce(new Response(manifest))
     .mockResolvedValueOnce(new Response("<p>v2</p>"))
@@ -485,14 +506,33 @@ it("records origin metadata and checks catalog and direct GitHub sources for upd
   if (Array.isArray(installed)) throw Error("Expected prepared plugin");
   expect(installed.snapshot.origin).toEqual({
     kind: "github",
+    ...identity,
     url: "https://github.com/acme/tools/tree/main/plugins/demo",
   });
 
+  await expect(checkPluginUpdate(installed.item, installed.snapshot, signal)).resolves.toEqual({
+    status: "up-to-date",
+  });
+  expect(installed.snapshot.origin).toEqual(initialSource.origin);
+  expect(fetchMock.mock.calls[5]?.[0]).toBe("https://api.github.com/repositories/123");
+  expect(fetchMock.mock.calls[7]?.[0]).toContain("/new/tools/" + sha1 + "/plugins/demo/");
+  expect(
+    ownerChange(initialSource.origin, { ...initialSource.origin, ownerLogin: "renamed" }),
+  ).toBeUndefined();
   const ghUpdate = await checkPluginUpdate(installed.item, installed.snapshot, signal);
   expect(ghUpdate.status).toBe("available");
   if (ghUpdate.status === "available") {
+    expect(ownerChange(installed.snapshot.origin, ghUpdate.prepared.snapshot.origin)).toContain(
+      "@acme (ID 456) to @new (ID 789)",
+    );
     expect(ghUpdate.prepared.snapshot.code).toBe("<p>v2</p>");
-    expect(ghUpdate.prepared.snapshot.source).toContain(sha2);
+    expect(ghUpdate.prepared.snapshot.source).toContain("new/tools/tree/" + sha2);
+    expect(ghUpdate.prepared.snapshot.origin).toMatchObject({
+      ownerId: 789,
+      ownerLogin: "new",
+      url: initialSource.origin.url,
+    });
+    expect(installed.snapshot.origin).toMatchObject(identity);
   }
 });
 
@@ -560,7 +600,7 @@ it("stages edits to an installed copy without changing its identity or update or
     manifest: JSON.stringify(fixtureManifest({ id: "notes", apiVersion: 1 })),
     code: "export default function activate(){return {id:'notes'}}",
     source: "GitHub",
-    origin: { kind: "github" as const, url: "https://github.com/example/notes" },
+    origin: { kind: "github" as const, ...identity, url: "https://github.com/example/notes" },
   };
   const before = await prepareSnapshot(current);
   const next = await prepareLocalEdit(current, jsEntry, current.code + " // local");
@@ -581,6 +621,7 @@ it("stages edits to an installed copy without changing its identity or update or
 it("matches plugin origins only to corresponding project directories", () => {
   const github = {
     kind: "github" as const,
+    ...identity,
     url: "https://github.com/ChrisLally/t3code-plugin-catalog/tree/main/plugins/interface-extras",
   };
   expect(pluginSourceDirectory(github, "/Desktop/chrislally-t3code-plugin-catalog")).toBe(
@@ -696,4 +737,35 @@ it("binds development mode to the environment package and stops on edits and opt
   await pluginManagement.install(edit, row().revision);
   expect(row().development).toBeUndefined();
   await pluginManagement.remove("demo");
+});
+
+it("rejects a different repository before resolving any files and restricts name redirects", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(metadata("other/tools", 999))
+    .mockResolvedValueOnce(
+      Object.assign(
+        { body: metadata().body, ok: true },
+        { redirected: true, url: "https://example.com/repositories/123" },
+      ),
+    )
+    .mockResolvedValueOnce(
+      Object.assign(
+        { body: metadata().body, ok: true },
+        {
+          redirected: true,
+          url: "https://api.github.com/repositories/123",
+        },
+      ),
+    )
+    .mockResolvedValueOnce(new Response("a".repeat(40)));
+  vi.stubGlobal("fetch", fetch);
+  const saved = { kind: "github" as const, url: "https://github.com/acme/old", ...identity };
+  const signal = new AbortController().signal;
+  expect(() => verifyOrigin({ ...saved, repositoryId: 0 })).toThrow(/reinstall/);
+  expect(() => verifyOrigin({ ...saved, ownerId: 1.2 })).toThrow(/reinstall/);
+  await expect(githubSource(saved, signal)).rejects.toThrow(/identity/);
+  await expect(githubSource(saved.url, signal)).rejects.toThrow(/identity/);
+  expect((await githubSource(saved.url, signal)).origin).toEqual(saved);
+  expect(fetch).toHaveBeenCalledTimes(4);
 });

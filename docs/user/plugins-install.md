@@ -35,6 +35,10 @@ In **Settings → Plugins**, use the button beside the plugin’s switch or open
 - **Check for updates** reads the saved GitHub branch or connected environment folder.
 - **Update from folder…** asks you to select the local plugin or catalog folder again.
 
+GitHub checks follow the repository ID through renames. If ownership changes, review the old and new accounts before applying the next changed revision. A repository ID cannot tell you who controls an account or who has write access. A different repository at the old address cannot supply updates.
+
+For a saved catalog, **Accept new owner** resumes browsing after a transfer. Each installed plugin still needs its own review. A transfer of the built-in community catalog requires a frontend update. Before upgrading from a build that saved only GitHub URLs, copy any local edits out of **Source**. Reinstall those GitHub plugins and reset and re-add older GitHub catalogs.
+
 Review the changes and approve the revision before choosing **Apply update**. A plugin that is off stays off after an update. To remove the installed copy while keeping the original files, open the plugin’s **Settings** and choose **Uninstall plugin**. If a checkout already supplies the same ID, manage that plugin in the checkout.
 
 Settings stores snapshots in IndexedDB. A snapshot has no filesystem path to open in an external editor. For a shared installation managed from the frontend checkout, follow [Checkout installations](./plugins-development.md#checkout-installations).

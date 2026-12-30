@@ -6,7 +6,10 @@ import { environmentSource } from "./environmentSource";
 import {
   discoverCatalog,
   environmentDirectory,
-  githubSource,
+  resolveGithub,
+  githubKey,
+  ownerChange,
+  type GithubOrigin,
   pluginCatalogUrl,
   verifyOrigin,
   type EnvironmentOrigin,
@@ -16,11 +19,17 @@ import {
 export type Library = {
   hidden?: boolean;
   name: string;
-  origin: EnvironmentOrigin | { kind: "github"; url: string };
+  origin: EnvironmentOrigin | GithubOrigin;
 };
 export const defaultLibrary: Library = {
   name: "Community catalog",
-  origin: { kind: "github", url: pluginCatalogUrl },
+  origin: {
+    kind: "github",
+    url: pluginCatalogUrl,
+    repositoryId: 1513113232,
+    ownerId: 24978693,
+    ownerLogin: "ChrisLally",
+  },
 };
 
 export function address({ origin }: Library) {
@@ -33,11 +42,7 @@ function environmentKey(origin: EnvironmentOrigin) {
   ]);
 }
 export function libraryId({ origin }: Library) {
-  return origin.kind === "github"
-    ? origin.url
-        .replace(/\/$/, "")
-        .replace(/^(https:\/\/github.com\/[^/]+\/[^/]+)/i, (v) => v.toLowerCase())
-    : environmentKey(origin);
+  return origin.kind === "github" ? githubKey(origin) : environmentKey(origin);
 }
 function storageKey(installation: string) {
   return "t3code:plugins:" + installation + ":sources";
@@ -86,6 +91,10 @@ export function changeLibraries(installation: string, library: Library, action: 
       current[index] = { ...item, hidden: action === "hide" };
     }
   }
+  writeLibraries(installation, current);
+  return current;
+}
+function writeLibraries(installation: string, current: Library[]) {
   localStorage.setItem(
     storageKey(installation),
     JSON.stringify({
@@ -93,11 +102,33 @@ export function changeLibraries(installation: string, library: Library, action: 
       defaultRemoved: !!current[0]?.hidden,
     }),
   );
-  return current;
 }
 
+export type CatalogTransfer = { origin: GithubOrigin; next: GithubOrigin };
+export function acceptTransfer(installation: string, transfer: CatalogTransfer) {
+  const items = readLibraries(installation);
+  const item = items
+    .slice(1)
+    .find(
+      (entry) =>
+        entry.origin.kind === "github" &&
+        githubKey(entry.origin) === githubKey(transfer.origin) &&
+        entry.origin.ownerId === transfer.origin.ownerId,
+    );
+  if (!item) throw Error("Catalog changed. Reopen the installer.");
+  item.origin = transfer.next;
+  writeLibraries(installation, items);
+  return items;
+}
 export async function loadLibrary({ origin }: Library, signal: AbortSignal) {
-  if (origin.kind === "github") return discoverCatalog(await githubSource(origin.url, signal));
+  if (origin.kind === "github") {
+    const repository = await resolveGithub(origin, signal);
+    const change = ownerChange(origin, repository.origin);
+    if (!change) return discoverCatalog(await repository.open());
+    if (githubKey(origin) === libraryId(defaultLibrary))
+      throw Error(change + " Update the frontend to use this catalog.");
+    return { entries: [], errors: [change], transfer: { origin, next: repository.origin } };
+  }
   return discoverCatalog(environmentSource(origin, signal), async () => {
     const result = await executeAtomQuery(
       appAtomRegistry,
@@ -123,7 +154,7 @@ export function samePluginOrigin(a: InstallOrigin | undefined, b: InstallOrigin 
     case "environment":
       return b.kind === "environment" && environmentKey(a) === environmentKey(b);
     case "github":
-      return b.kind === "github" && a.url === b.url && a.entry === b.entry;
+      return b.kind === "github" && githubKey(a) === githubKey(b) && a.entry === b.entry;
     case "folder":
       return b.kind === "folder" && a.name === b.name;
   }

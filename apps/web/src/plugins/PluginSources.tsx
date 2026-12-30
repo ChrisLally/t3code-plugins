@@ -1,3 +1,4 @@
+import { githubSource, discoverCatalog } from "./installSource";
 import { useEffect, useRef, useState } from "react";
 import { Switch } from "~/components/ui/switch";
 import {
@@ -114,15 +115,24 @@ export function PluginSources({
     setUrl("");
     setBusy(false);
   }
-  async function save(library: Library, action: LibraryAction = "add") {
+  async function save(input: Library | string, action: LibraryAction = "add") {
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     try {
-      if (action === "add") {
-        if (!library.name) throw Error("Enter a catalog name.");
-        await loadLibrary(library, controller.signal);
+      let library: Library;
+      if (typeof input === "string") {
+        const source = await githubSource(input, controller.signal);
+        await discoverCatalog(source);
         controller.signal.throwIfAborted();
+        library = { name: name.trim(), origin: source.origin };
+      } else {
+        library = input;
+        if (action === "add") {
+          if (!library.name) throw Error("Enter a catalog name.");
+          await loadLibrary(library, controller.signal);
+          controller.signal.throwIfAborted();
+        }
       }
       onChange(changeLibraries(installation, library, action));
       reset();
@@ -238,12 +248,7 @@ export function PluginSources({
               <Button
                 size="sm"
                 disabled={busy || !name.trim() || !url.trim()}
-                onClick={() =>
-                  void save({
-                    name: name.trim(),
-                    origin: { kind: "github", url: url.trim().replace(/\/$/, "") },
-                  })
-                }
+                onClick={() => void save(url)}
               >
                 {busy ? "Checking…" : "Add catalog"}
               </Button>

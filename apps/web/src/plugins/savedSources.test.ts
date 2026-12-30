@@ -3,6 +3,9 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { discoverCatalog, inspectSource, type Source } from "./installSource";
 import {
+  loadLibrary,
+  acceptTransfer,
+  libraryId,
   samePluginOrigin,
   changeLibraries,
   defaultLibrary,
@@ -171,4 +174,44 @@ it("cancels inspection without invalidating the catalog", async () => {
     name: "AbortError",
   });
   await expect(inspectSource(child)).resolves.toMatchObject({ item: { id: "demo" } });
+});
+
+it("blocks transferred catalogs before reading entries and only accepts custom transfers", async () => {
+  const saved = {
+    kind: "github" as const,
+    url: "https://github.com/old/demo/tree/main/sub",
+    repositoryId: 123,
+    ownerId: 11,
+    ownerLogin: "old",
+  };
+  const custom = { name: "Custom", origin: saved };
+  const renamed = { ...saved, url: "https://github.com/new/demo/tree/main/sub" };
+  expect(libraryId(custom)).toBe(libraryId({ ...custom, origin: renamed }));
+  expect(samePluginOrigin(saved, { ...renamed, entry: "a" })).toBe(false);
+  expect(samePluginOrigin(saved, { ...renamed, url: renamed.url + "/nested" })).toBe(false);
+  const values = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => values.get(k) ?? null,
+    setItem: (k: string, v: string) => values.set(k, v),
+  });
+  changeLibraries("a", custom, "add");
+  const fetch = vi.fn(async (url: string) =>
+    Response.json({
+      id: Number(url.split("/").at(-1)),
+      owner: { id: 22, login: "new" },
+      full_name: "new/demo",
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const signal = new AbortController().signal;
+  await expect(loadLibrary(defaultLibrary, signal)).rejects.toThrow("Update the frontend");
+  const result = await loadLibrary(custom, signal);
+  if (!("transfer" in result)) throw Error("Expected transfer");
+  expect(readLibraries("a")[1]).toEqual(custom);
+  expect(acceptTransfer("a", result.transfer)[1]?.origin).toMatchObject({
+    ownerId: 22,
+    url: saved.url,
+  });
+  expect(() => acceptTransfer("a", result.transfer)).toThrow("Catalog changed");
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
