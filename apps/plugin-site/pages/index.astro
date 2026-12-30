@@ -1,6 +1,5 @@
 ---
-import LogoMenu from "../LogoMenu.astro";
-import PageLayout from "blume/components/layout/PageLayout.astro";
+import SitePage from "../SitePage.astro";
 import InstallCopy from "../InstallCopy.astro";
 import PluginPreview from "./_home/PluginPreview.astro";
 import data from "blume:data";
@@ -8,27 +7,15 @@ import data from "blume:data";
 const { config } = data;
 ---
 
-<PageLayout
-  site={{ title: config.title, description: config.description }}
-  logo={config.logo}
-  navigation={data.navigation}
-  favicon={config.favicon}
-  fontCssVars={data.fontCssVars}
-  themeMode={config.theme.mode}
-  searchEnabled={config.search.enabled}
-  siteUrl={config.site}
-  ogEnabled={config.og.enabled}
-  page={{ title: config.title, description: config.description }}
->
-  <LogoMenu home />
-  <div class="home">
+<SitePage section="home">
+  <div class="home site-page">
     <section class="intro">
       <div>
         <p class="eyebrow">Unofficial community frontend</p>
         <h1>Plugins for T3 Code</h1>
         <p class="lead">{config.description}</p>
         <nav aria-label="Start here">
-          <a class="primary" href="/plugins-catalog">Browse plugins →</a>
+          <a class="primary" href="/catalog">Browse plugins →</a>
           <a href="/plugins-first">Build a plugin</a>
         </nav>
       </div>
@@ -69,28 +56,9 @@ const { config } = data;
       </div>
     </section>
   </div>
-  <footer slot="footer" data-blume-footer>
-    <nav aria-label="Footer">
-      {config.footer?.links.map(({ label, href }) => <a href={href}>{label}</a>)}
-    </nav>
-    <p>Unofficial community project by <a href="https://christopherlally.com">Chris Lally</a>. Not affiliated with T3 Tools, Inc.</p>
-  </footer>
-</PageLayout>
+</SitePage>
 
 <style>
-  :global(body:has(.home)) {
-    --site-gutter: max(clamp(1.25rem, 4vw, 3rem), (100% - 76rem) / 2);
-    display: flex;
-    flex-direction: column;
-    min-height: 100dvh;
-  }
-  :global(body:has(.home) > :is([data-blume-header], [data-blume-footer])) {
-    padding-inline: var(--site-gutter);
-    flex-shrink: 0;
-  }
-  :global(main:has(> .home)) {
-    margin-block: auto;
-  }
   .home {
     padding-inline: var(--site-gutter);
     line-height: 1.65;
@@ -120,20 +88,6 @@ const { config } = data;
   a:hover { text-decoration-thickness: 2px; }
   .primary:hover { text-decoration: underline; }
   .primary { background: var(--blume-accent); color: var(--blume-background); padding: 0.6rem 1rem; border-radius: 0.6rem; }
-  footer {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.75rem 2rem;
-    padding-block: 1.25rem;
-    border-top: 1px solid var(--blume-border);
-    font-size: 0.875rem;
-  }
-  footer nav, footer p { margin: 0; }
-  footer nav { gap: 0.5rem 1.25rem; }
-  footer nav a:not(.primary) { text-decoration: none; }
-  footer nav a:hover { text-decoration: underline; }
   .install { scroll-margin-top: 4rem; }
   .heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
   .install nav { margin: 0; font-size: 0.9rem; gap: 0.75rem 1.5rem; }
@@ -167,18 +121,16 @@ const { config } = data;
     li p, li :global(install-copy) { grid-column: 1 / -1; }
   }
   @media (max-width: 36rem) {
-    :global(body:has(.home)) { --site-gutter: 1rem; }
     .intro { padding-top: 0.75rem; gap: 1.5rem; }
     .eyebrow { margin-top: 0; }
     h1 { font-size: clamp(2.5rem, 11vw, 3.5rem); }
     .lead { font-size: 1rem; margin-block: 0.75rem; }
-    nav, .install nav, footer nav { gap: 0.25rem 1rem; font-size: 0.875rem; }
+    nav, .install nav { gap: 0.25rem 1rem; font-size: 0.875rem; }
     nav { margin-top: 1rem; }
     nav a { display: inline-flex; align-items: center; min-height: 44px; }
     .primary { padding-inline: 0.75rem; }
     .heading { gap: 0.25rem; }
     ol { margin-top: 0.75rem; }
     li { padding: 0.875rem; }
-    footer { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
   }
 </style>

@@ -1,0 +1,36 @@
+<form class="github-form">
+  <label>Public GitHub repository or plugin folder
+    <input required type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://github.com/owner/repo" />
+  </label>
+  <button type="submit">Preview plugin →</button>
+  <p role="alert"></p>
+</form>
+<script>
+  import { githubUrl } from "./githubUrl";
+  function setup() {
+    for (const form of document.querySelectorAll<HTMLFormElement>(".github-form")) {
+      const input = form.querySelector("input")!;
+      const error = form.querySelector("p")!;
+      input.oninput = () => { error.textContent = ""; };
+      form.onsubmit = event => {
+        event.preventDefault();
+        try {
+          const { url } = githubUrl(input.value);
+          const target = "/preview#" + encodeURIComponent(url);
+          if (location.pathname + location.hash === target) location.reload();
+          else location.assign(target);
+        } catch (e) {
+          error.textContent = (e as Error).message;
+        }
+      };
+    }
+  }
+  setup();
+  document.addEventListener("astro:page-load", setup);
+</script>
+<style>
+  form { display: grid; gap: 1rem; font-size: 0.9rem; }
+  input { display: block; width: 100%; font-size: 1rem; margin-top: 0.5rem; padding: 0.7rem; border: 1px solid #8887; border-radius: 0.6rem; }
+  button { justify-self: start; background: var(--blume-foreground); color: var(--blume-background); padding: 0.65rem 1rem; border-radius: 0.6rem; cursor: pointer; min-height: 44px; font-weight: 550; }
+  p:empty { display: none; }
+</style>

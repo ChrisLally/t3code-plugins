@@ -1,6 +1,10 @@
 ---
 import Icon from "blume/components/Icon.astro";
 
+import PluginMark from "../../PluginMark.astro";
+import GithubForm from "../../GithubForm.astro";
+
+
 const settings = [
   ["General", "settings-2"],
   ["Appearance", "palette"],
@@ -28,23 +32,7 @@ const settings = [
   ["Archived", "archive"],
 ];
 
-const installedCount = 3;
-const examples = [
-  ["Quick Notes", "notebook-pen", "Jot down ideas beside your conversation.", "Save notes on this device."],
-  ["Focus Timer", "timer", "Start a 25-minute focus session.", "Show notifications when a session ends."],
-  ["Bookmarks", "bookmark", "Save messages to revisit later.", "Read the messages you bookmark."],
-  ["Calculator", "calculator", "Run quick calculations in a side panel.", "No additional access."],
-  ["Calendar", "calendar-days", "See upcoming events while you work.", "Read events from your calendar."],
-  ["Markdown Preview", "file-text", "Preview formatted text as you write.", "Read the file you choose."],
-  ["Weather", "cloud-sun", "Check the forecast for your city.", "Send your chosen city to a weather service."],
-  ["To-do List", "list-checks", "Track tasks for each project.", "Save tasks on this device."],
-];
-const sources = [
-  ["Browse", "store"],
-  ["GitHub", "git-branch"],
-  ["Environment", "server"],
-  ["Local folder", "folder-open"],
-];
+
 ---
 
 <plugin-preview role="region" aria-label="Interactive plugin settings demo">
@@ -70,19 +58,20 @@ const sources = [
         </div>
         <div class="toolbar">
           <strong>Installed plugins</strong>
-          <button type="button" class="browse primary" aria-haspopup="dialog"><Icon name="plus" /><span>Install<span class="suffix"> plugin</span></span></button>
+          <button type="button" class="browse primary" disabled aria-haspopup="dialog"><Icon name="plus" /><span>Install<span class="suffix"> plugin</span></span></button>
         </div>
+        <p class="empty" role="status" data-load>Loading plugins…</p>
         <div class="list">
-          {examples.map(([name, icon, description], index) => (
-            <div class="row" hidden={index >= installedCount}>
+          <template data-plugins>
+            <div class="row">
               <button type="button" class="details" aria-haspopup="dialog">
-                <Icon name={icon} />
-                <span><strong>{name}</strong><small>{description}</small></span>
+                <PluginMark />
+                <span><strong></strong><small data-description></small></span>
               </button>
-              <label class="switch"><input type="checkbox" role="switch" aria-label={name} checked={index < 2} /></label>
+              <label class="switch"><input type="checkbox" role="switch" /></label>
               <Icon name="chevron-right" />
             </div>
-          ))}
+          </template>
         </div>
         <p class="empty" hidden>No plugins installed. Choose + Install to try one.</p>
       </div>
@@ -94,9 +83,8 @@ const sources = [
         <div class="dialog-body">
           <div class="sources">
             <strong>Install plugin</strong>
-            {sources.map(([label, icon]) => (
-              <button type="button" disabled={label !== "Browse"}><Icon name={icon} />{label}</button>
-            ))}
+            <button type="button" aria-pressed="true"><Icon name="store" />Browse</button>
+            <button type="button" aria-pressed="false" class="github-tab"><Icon name="git-branch" />GitHub</button>
           </div>
           <div class="pane">
             <div class="bar">
@@ -107,24 +95,29 @@ const sources = [
             <div class="catalog">
               <label><Icon name="search" /><input type="search" placeholder="Search plugins" aria-label="Search plugins" /></label>
               <div class="cards">
-                {examples.map(([name, icon, description], index) => (
-                  <button type="button" class="card" data-card={index}>
-                    <Icon name={icon} /><strong>{name}</strong><small>{description}</small>
+                <template data-plugins>
+                  <button type="button" class="card">
+                    <PluginMark /><strong></strong><small data-description></small>
                     <small class="installed"><Icon name="check" />Installed</small>
                   </button>
-                ))}
+                </template>
               </div>
               <p class="empty" hidden>No plugins found.</p>
             </div>
+            <div class="github" hidden>
+              <GithubForm />
+              <p>Preview a public plugin without running its code. Your browser reads the plugin metadata from GitHub.</p>
+            </div>
             <div class="review" hidden>
-              {examples.map(([name, icon, description, access]) => (
+              <template data-plugins>
                 <div class="summary" hidden>
-                  <strong><Icon name={icon} />{name}</strong>
-                  <p>{description}</p>
+                  <strong><PluginMark /></strong>
+                  <p data-description></p>
                   <small>Permissions</small>
-                  <p>{access}</p>
+                  <p data-access></p>
+                  <a>View plugin and installation details →</a>
                 </div>
-              ))}
+              </template>
               <p class="confirm" hidden>Remove this plugin from the demo?</p>
               <div class="actions">
                 <label hidden><input type="checkbox" role="switch" />Enabled</label>
@@ -140,14 +133,20 @@ const sources = [
 </plugin-preview>
 
 <script>
+  import { populate } from "../../catalogClient";
   class PluginPreview extends HTMLElement {
-    connectedCallback() {
+    async connectedCallback() {
+      if (!this.querySelector("template[data-plugins]") || !await populate(this)) return;
       const find = <T extends HTMLElement = HTMLElement>(selector: string) => this.querySelector<T>(selector)!;
-      const browse = find(".browse");
+      const browse = find<HTMLButtonElement>(".browse");
+      browse.disabled = false;
       const dialog = find<HTMLDialogElement>(".dialog");
       const catalog = find(".catalog");
       const search = find<HTMLInputElement>(".catalog input");
       const back = find(".back");
+      const github = find(".github");
+      const githubTab = find(".github-tab");
+      const browseTab = find(".sources button");
       const review = find(".review");
       const toggle = find<HTMLInputElement>(".actions input");
       const change = find(".change");
@@ -156,7 +155,7 @@ const sources = [
         row,
         button: row.querySelector("button")!,
         enabled: row.querySelector("input")!,
-        card: find<HTMLButtonElement>(`[data-card="${i}"]`),
+        card: find<HTMLButtonElement>(`.card[data-id="${row.dataset.id}"]`),
         summary: summaries[i],
         name: row.querySelector("strong")!.textContent!,
       }));
@@ -164,18 +163,21 @@ const sources = [
       const filter = () => {
         const query = search.value.trim().toLowerCase();
         for (const { row, card, name } of plugins) {
-          card.hidden = !name.toLowerCase().includes(query);
+          card.hidden = ![name, card.querySelector("small")!.textContent].join(" ").toLowerCase().includes(query);
           card.querySelector<HTMLElement>(".installed")!.hidden = row.hidden;
         }
         find(".catalog .empty").hidden = plugins.some(({ card }) => !card.hidden);
       };
-      const show = (title: string, fromBrowse: boolean, browsing = false) => {
+      const show = (title: string, fromBrowse: boolean, browsing = false, preview = false) => {
         dialog.setAttribute("aria-label", title);
         find(".dialog .bar strong").textContent = title;
         find(".sources").hidden = !fromBrowse;
         catalog.hidden = !browsing;
-        review.hidden = browsing;
-        back.hidden = !fromBrowse || browsing;
+        github.hidden = !preview;
+        githubTab.setAttribute("aria-pressed", String(preview));
+        browseTab.setAttribute("aria-pressed", String(!preview));
+        review.hidden = browsing || preview;
+        back.hidden = !fromBrowse || browsing || preview;
       };
       let opener = browse;
       const close = (target = opener) => {
@@ -202,7 +204,7 @@ const sources = [
         find(".actions label").hidden = row.hidden || confirm;
         toggle.checked = enabled.checked;
         toggle.onchange = () => { enabled.checked = toggle.checked; };
-        change.textContent = row.hidden ? "Install plugin" : confirm ? "Uninstall" : "Uninstall…";
+        change.textContent = row.hidden ? "Install in demo" : confirm ? "Uninstall" : "Uninstall…";
         const cancel = find(".cancel");
         cancel.hidden = !row.hidden && !confirm;
         cancel.onclick = () => {
@@ -235,7 +237,11 @@ const sources = [
       };
       search.oninput = filter;
       back.onclick = showCatalog;
-      find(".sources button").onclick = showCatalog;
+      browseTab.onclick = showCatalog;
+      githubTab.onclick = () => {
+        show("GitHub", true, false, true);
+        find(".github input").focus();
+      };
       find(".demo-links a").onclick = () => dialog.close();
       find(".close").onclick = () => close();
     }
@@ -327,7 +333,7 @@ const sources = [
   .details { flex: 1; min-width: 0; gap: 1em; }
   .details::after { content: ""; position: absolute; inset: 0; }
   .switch { position: relative; cursor: pointer; justify-content: center; }
-  .details span { flex: 1; min-width: 0; }
+  .details > span:last-child { flex: 1; min-width: 0; }
   .details small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   input[type=checkbox] { flex: none; appearance: none; width: 2.6em; padding: 0.2em; border-radius: 1em; background: #444; }
   input[type=checkbox]::after { content: ""; display: block; width: 1.1em; height: 1.1em; border-radius: 50%; background: #bbb; }
@@ -401,8 +407,13 @@ const sources = [
   .sources { width: 24%; padding: 1.3em 0.85em; overflow: auto; background: #202020; border-right: 1px solid #303030; }
   .sources strong { display: block; margin: 0 0.45em 1.2em; font-size: 1.1em; }
   .sources button { padding: 0.45em; width: 100%; }
-  .sources button:enabled { background: #313131; color: white; }
-  .sources button:disabled { opacity: 0.65; }
+  .sources button[aria-pressed=true] { background: #313131; color: white; }
+
+  .github { padding: 1.25rem; color: #eee; overflow: auto; --blume-foreground: white; --blume-background: #141414; }
+  .github p { color: #aaa; margin-top: 1rem; }
+  .summary a { display: inline-block; margin-top: 1em; text-decoration: underline; color: #eee; }
+  .details > :global(.mark) { flex: none; width: 1.5em; height: 1.5em; border: none; }
+  .details > :global(.mark span) { width: 100%; height: 100%; }
   .pane { display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .dialog .bar { padding: 1em 1.3em; gap: 0.75em; }
   .dialog .bar button { padding: 0.25em; }
@@ -423,7 +434,9 @@ const sources = [
   .actions button { padding: 0.45em 0.8em; }
   @media (max-width: 44rem) {
     .dialog-body { flex-direction: column; }
-    .sources { display: none; }
+    .sources { display: flex; flex: none; width: 100%; gap: 0.35rem; padding: 0.4rem; }
+    .sources strong { display: none; }
+    .sources button { justify-content: center; min-height: 44px; }
     .pane { min-height: 0; }
     .catalog, .review { padding: 0.75em; }
     .dialog:has(.sources[hidden]) .pane { flex: auto; }

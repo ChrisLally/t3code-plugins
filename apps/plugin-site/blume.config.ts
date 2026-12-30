@@ -27,6 +27,29 @@ const sidebar = [
 ];
 
 export default defineConfig({
+  integrations: [
+    {
+      name: "local-plugin-catalog",
+      hooks: {
+        "astro:server:setup": async ({ server }) => {
+          const { devCatalog } = await import("./devCatalog.ts");
+          const load = devCatalog();
+          server.middlewares.use((req, res, next) => {
+            const path = req.url?.split("?")[0] ?? "";
+            if (/^\/catalog\/[a-z0-9-]+\/?$/.test(path)) req.url = "/plugin-detail";
+            if (!/^\/api\/catalog(\/[a-z0-9-]+)?$/.test(path)) return next();
+            void load(path)
+              .then((value) => {
+                res.setHeader("Content-Type", "application/json");
+                res.statusCode = value ? 200 : 404;
+                res.end(JSON.stringify(value ?? null));
+              })
+              .catch(next);
+          });
+        },
+      },
+    },
+  ],
   title: "Plugins for T3 Code",
   description:
     "Install t3code-plugins, an unofficial community frontend for T3 Code Desktop. Browse plugins or build your own with HTML, JavaScript, or React.",
@@ -40,13 +63,14 @@ export default defineConfig({
     sidebar,
     repo: false,
     actions: [
-      { label: "Docs", href: "/plugins" },
       { label: "GitHub", href: "https://github.com/ChrisLally/t3code-plugins" },
+      { label: "Catalog", href: "/catalog" },
+      { label: "Docs", href: "/plugins" },
     ],
   },
   footer: {
     links: [
-      { label: "Catalog", href: "/plugins-catalog" },
+      { label: "Catalog", href: "/catalog" },
       // Blume publishes llms.txt at build time. The dev server exposes its Markdown mirror.
       { label: "For agents", href: process.argv.includes("dev") ? "/index.md" : "/llms.txt" },
       { label: "Security", href: "/plugins-security" },

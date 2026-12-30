@@ -21,8 +21,21 @@ Connect this repository to a Worker named `t3code-plugins` with these settings.
 The filter selects the website workspace package so the build skips unrelated
 dependencies such as Expo and React Native.
 
-Wrangler deploys the static site and attaches `plugins.christopherlally.com` using
+Wrangler deploys the Worker and static site and attaches `plugins.christopherlally.com` using
 `wrangler.jsonc`. Use the Cloudflare account that manages `christopherlally.com`.
 
-For build watch paths, include `apps/plugin-site/*`, `docs/user/plugins*.md`,
+For build watch paths, include `apps/plugin-site/*`, `docs/user/plugins*`,
+`apps/web/src/plugins/catalog.ts`, `apps/web/src/plugins/package.ts`,
 `package.json`, `pnpm-workspace.yaml` and `pnpm-lock.yaml` from the repository root.
+
+## Community catalog
+
+The Worker reads [the public catalog](https://github.com/ChrisLally/t3code-plugin-catalog)
+on demand and caches the list for five minutes at each Cloudflare location.
+Publish changes to the catalog’s `main` branch. No website build is needed.
+Reload an open page to see changes after the cache expires.
+
+The demo and Browse use `/api/catalog`. Each `/catalog/<name>` page loads its
+README and screenshots from the same commit as the listing. The source link
+points to that commit. The installation URL follows the plugin folder on `main`.
+The site reuses the frontend manifest and image validators and never runs plugin code.

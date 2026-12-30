@@ -2,7 +2,7 @@
 import Icon from "blume/components/Icon.astro";
 import data from "blume:data";
 
-const { home = false } = Astro.props;
+const { section = "docs" } = Astro.props;
 const { owner, repo } = data.config.github;
 ---
 
@@ -11,7 +11,9 @@ const { owner, repo } = data.config.github;
     <Icon name="chevron-down" size={14} />
   </button>
   <nav id="project-links" popover="auto" aria-label="Project links">
-    {home ? <a href="/plugins"><Icon name="book-open" />Docs</a> : <a href="/"><Icon name="house" />Home</a>}
+    {section !== "home" && <a href="/"><Icon name="house" />Home</a>}
+    {section !== "catalog" && <a href="/catalog"><Icon name="blocks" />Catalog</a>}
+    {section !== "docs" && <a href="/plugins"><Icon name="book-open" />Docs</a>}
     <a href={`https://github.com/${owner}/${repo}`}><Icon name="github" />GitHub <Icon name="arrow-up-right" size={14} /></a>
     <a href="https://www.npmjs.com/package/t3code-plugins"><Icon name="package" />npm <Icon name="arrow-up-right" size={14} /></a>
   </nav>
@@ -29,10 +31,23 @@ const { owner, repo } = data.config.github;
     button.prepend(...link.childNodes);
     link.replaceWith(button, menu);
     controls.remove();
-    menu.onbeforetoggle = () => {
+    const positionMenu = () => {
       const rect = button.getBoundingClientRect();
       menu.style.left = rect.left + "px";
       menu.style.top = rect.bottom + 10 + "px";
+      // The popover backdrop paints above the entire header, including its trigger.
+      menu.style.setProperty("--logo-left", rect.left - 3 + "px");
+      menu.style.setProperty("--logo-right", rect.right + 3 + "px");
+      menu.style.setProperty("--logo-top", rect.top - 3 + "px");
+      menu.style.setProperty("--logo-bottom", rect.bottom + 3 + "px");
+    };
+    menu.onbeforetoggle = (event) => {
+      if (event.newState === "open") {
+        positionMenu();
+        window.addEventListener("resize", positionMenu);
+      } else {
+        window.removeEventListener("resize", positionMenu);
+      }
     };
   }
   setupLogo();
@@ -45,6 +60,12 @@ const { owner, repo } = data.config.github;
   button:is(:hover, :focus-visible) > :global(svg:last-child) { opacity: 0.65; }
   nav::backdrop {
     pointer-events: none;
+    clip-path: polygon(evenodd,
+      0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+      var(--logo-left) var(--logo-top), var(--logo-right) var(--logo-top),
+      var(--logo-right) var(--logo-bottom), var(--logo-left) var(--logo-bottom),
+      var(--logo-left) var(--logo-top)
+    );
   }
   @media (prefers-reduced-motion: no-preference) {
     button > :global(svg:last-child) { transition: opacity 180ms ease-in-out; }

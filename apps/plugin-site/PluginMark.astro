@@ -1,0 +1,10 @@
+---
+import Icon from "blume/components/Icon.astro";
+---
+<span class="mark" aria-hidden="true"><Icon name="blocks" size={22}/></span>
+<style>
+  .mark { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--blume-border); border-radius: 0.75rem; flex: none; }
+  .mark :global(:is(span,img)) { width: 60%; height: 60%; object-fit: contain; }
+  .mark :global(span) { background: currentColor; }
+  :global([data-theme=dark]) .mark :global(.light), :global([data-theme=light]) .mark :global(.dark) { display: none; }
+</style>

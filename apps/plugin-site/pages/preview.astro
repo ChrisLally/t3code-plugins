@@ -1,0 +1,130 @@
+---
+import SitePage from "../SitePage.astro";
+import GithubForm from "../GithubForm.astro";
+---
+<SitePage section="plugin" title="GitHub plugin preview" description="Inspect a public plugin manifest before installing in T3 Code Desktop.">
+  <div class="site-page preview">
+    <a href="/catalog">← Plugin catalog</a>
+    <h1>GitHub preview</h1>
+    <GithubForm />
+    <p class="preview-status" role="status">Preview a public plugin or catalog without running any code from the repository.</p>
+    <section hidden>
+      <a class="source" target="_blank" rel="noopener noreferrer"></a>
+      <h2></h2>
+      <div class="choices"></div>
+      <div class="plugin" hidden>
+        <small></small>
+        <p class="description"></p>
+        <h3>Permissions</h3>
+        <p class="access"></p>
+        <div class="screens"></div>
+        <button type="button" aria-live="polite">Copy installation URL</button>
+        <p>Paste in <strong>Settings → Plugins → Install plugin → GitHub</strong>. Review the files in Desktop before installing. This preview does not verify the publisher or plugin code.</p>
+        <a href="/plugins-security">Security and permissions →</a>
+      </div>
+    </section>
+  </div>
+</SitePage>
+<script>
+  import { previewSource } from "../previewSource";
+  let active: AbortController | undefined;
+  async function preview() {
+    const root = document.querySelector<HTMLElement>(".preview.site-page");
+    if (!root || root.dataset.request === location.hash) return;
+    root.dataset.request = location.hash;
+    active?.abort();
+    const controller = new AbortController();
+    active = controller;
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]);
+    const input = root.querySelector("input")!;
+    const status = root.querySelector<HTMLElement>(".preview-status")!;
+    const result = root.querySelector("section")!;
+    input.addEventListener("input", () => {
+      controller.abort();
+      result.hidden = true;
+      status.textContent = "";
+      delete root.dataset.request;
+    }, { once: true, signal: controller.signal });
+    const choices = root.querySelector(".choices")!;
+    const plugin = root.querySelector<HTMLElement>(".plugin")!;
+    result.hidden = plugin.hidden = true;
+    choices.replaceChildren();
+    if (!location.hash) {
+      input.value = "";
+      status.textContent = "Enter a public plugin or catalog URL.";
+      return;
+    }
+    try {
+      input.value = decodeURIComponent(location.hash.slice(1));
+      status.textContent = "Reading from GitHub…";
+      const data = await previewSource(input.value, signal);
+      signal.throwIfAborted();
+      const source = root.querySelector<HTMLAnchorElement>(".source")!;
+      source.href = data.source;
+      source.textContent = data.repo + " ↗";
+      const title = result.querySelector("h2")!;
+      if (data.choices) {
+        title.textContent = "Choose a plugin";
+        for (const entry of data.choices) {
+          const link = document.createElement("a");
+          link.href = "#" + encodeURIComponent(entry.url);
+          link.textContent = entry.name + " →";
+          choices.append(link);
+        }
+      } else {
+        const { meta, url, raw } = data;
+        title.textContent = data.title;
+        plugin.hidden = false;
+        plugin.querySelector("small")!.textContent = [meta.author, "format" in meta ? "HTML" : "JavaScript", meta.version].filter(Boolean).join(" · ");
+        plugin.querySelector(".description")!.textContent = meta.description ?? "";
+        plugin.querySelector(".access")!.textContent = "format" in meta
+          ? "Sandboxed HTML. " + (meta.connect.length ? "Allowed API origins: " + meta.connect.join(", ") : "No API origins requested.")
+          : "JavaScript can read conversations, access connected environments and run commands.";
+        const screens = plugin.querySelector(".screens")!;
+        screens.replaceChildren();
+        for (const shot of meta.screenshots ?? []) {
+          const image = new Image();
+          const dark = document.documentElement.dataset.theme === "dark";
+          image.alt = shot.alt ?? data.title;
+          image.referrerPolicy = "no-referrer";
+          image.src = raw + "/" + (shot.src ?? (dark ? shot.dark : shot.light) ?? shot.dark ?? shot.light);
+          screens.append(image);
+        }
+        const copy = plugin.querySelector("button")!;
+        copy.textContent = "Copy installation URL";
+        copy.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            copy.textContent = "Copied";
+          } catch {
+            input.value = url;
+            input.select();
+            copy.textContent = "Copy the selected URL manually";
+          }
+        };
+      }
+      status.textContent = "Direct GitHub preview · Unverified source";
+      result.hidden = false;
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      status.textContent = e instanceof SyntaxError ? "Invalid JSON in the GitHub response or plugin files." : e instanceof TypeError ? "Couldn’t reach GitHub. Check the URL and your connection." : (e as Error).message;
+    }
+  }
+  window.addEventListener("hashchange", preview);
+  document.addEventListener("astro:page-load", preview);
+  preview();
+</script>
+<style>
+  .preview { width: min(42rem, 100% - 2rem); margin: 2rem auto; flex: 1; overflow-wrap: anywhere; }
+  h1 { margin: 1rem 0; font-weight: 650; font-size: 2rem; letter-spacing: -0.04em; }
+  section { padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--blume-border); border-radius: 1rem; }
+  a, small, p { font-size: 0.9rem; }
+  a, .choices :global(a) { text-decoration: underline; text-underline-offset: 0.2em; }
+  .choices :global(a) { display: block; padding-block: 0.8rem; }
+  p, small { color: var(--blume-muted-foreground); }
+  p { margin-block: 1rem; }
+  h2 { font-size: 1.5rem; margin-top: 0.6rem; }
+  h2, h3 { font-weight: 600; }
+  .screens :global(img) { max-width: 100%; margin-bottom: 1rem; border-radius: 0.65rem; }
+  .plugin button { background: var(--blume-foreground); color: var(--blume-background); padding: 0.7rem 1rem; border-radius: 0.6rem; cursor: pointer; }
+</style>

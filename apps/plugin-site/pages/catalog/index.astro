@@ -1,0 +1,66 @@
+---
+import Icon from "blume/components/Icon.astro";
+import SitePage from "../../SitePage.astro";
+import PluginMark from "../../PluginMark.astro";
+
+---
+<SitePage section="catalog" title="Plugin catalog" description="Browse community plugins for T3 Code Desktop and review their source and permissions.">
+  <div class="site-page catalog">
+    <h1>Plugin catalog</h1>
+    <p>Community plugins for T3 Code Desktop. <a href="/plugins-catalog">Manage catalogs →</a> · <a href="/preview">Preview from GitHub →</a></p>
+    <catalog-browser>
+      <label><Icon name="search" /><input type="search" placeholder="Search plugins" aria-label="Search plugins" /></label>
+      <p data-load role="status">Loading plugins…</p>
+      <div class="grid">
+        <template data-plugins>
+          <a href="/catalog">
+            <PluginMark />
+            <strong></strong>
+            <Icon name="chevron-right" />
+            <span class="description" data-description></span>
+            <small data-kind></small>
+          </a>
+        </template>
+      </div>
+      <p hidden role="status">No matching plugins. Try a different search.</p>
+    </catalog-browser>
+    <a href="/plugins-first">Build your own plugin →</a>
+  </div>
+</SitePage>
+<script>
+  import { populate } from "../../catalogClient";
+  class CatalogBrowser extends HTMLElement {
+    async connectedCallback() {
+      if (!this.querySelector("template[data-plugins]") || !await populate(this)) return;
+      const search = this.querySelector("input")!;
+      const cards = Array.from(this.querySelectorAll<HTMLAnchorElement>("a[data-id]"));
+      const filter = () => {
+        const query = search.value.trim().toLowerCase();
+        for (const card of cards) {
+          card.hidden = !(card.dataset.id + " " + card.dataset.id?.replaceAll("-", " ") + " " + card.textContent).toLowerCase().includes(query);
+        }
+        this.querySelector("p")!.hidden = cards.some(card => !card.hidden);
+      };
+      search.oninput = filter;
+      filter();
+    }
+  }
+  if (!customElements.get("catalog-browser")) customElements.define("catalog-browser", CatalogBrowser);
+</script>
+<style>
+  .catalog { margin: 3rem auto; width: min(60rem, 100% - 2rem); }
+  h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 650; letter-spacing: -0.045em; }
+  p { color: var(--blume-muted-foreground); margin-top: 0.5rem; }
+  a { color: var(--blume-foreground); }
+  p a, .catalog > a { font-size: 0.9rem; text-underline-offset: 0.2em; text-decoration: underline; }
+  catalog-browser { display: block; margin-block: 2rem; }
+  label { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border: 1px solid var(--blume-border); border-radius: 0.75rem; }
+  label:focus-within { border-color: currentColor; }
+  input { flex: 1; min-width: 0; outline: none; font-size: 1rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: 1rem; margin-top: 1rem; }
+  .grid a:not([hidden]) { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.75rem; padding: 1.25rem; border: 1px solid var(--blume-border); border-radius: 1rem; }
+  .grid a:hover, .grid a:focus-visible { background: var(--blume-muted); }
+  .description { grid-column: 1 / -1; font-size: 0.9375rem; color: var(--blume-muted-foreground); }
+  small { grid-column: 1 / -1; justify-self: start; align-self: end; border: 1px solid var(--blume-border); padding: 0.1rem 0.45rem; border-radius: 0.4rem; font-size: 0.75rem; }
+  @media (max-width: 36rem) { .catalog { margin-block: 1.5rem; } .grid { gap: 0.75rem; } }
+</style>

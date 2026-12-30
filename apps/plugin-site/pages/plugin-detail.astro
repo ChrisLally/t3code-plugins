@@ -1,0 +1,144 @@
+---
+import Icon from "blume/components/Icon.astro";
+import SitePage from "../SitePage.astro";
+import PluginMark from "../PluginMark.astro";
+import data from "blume:data";
+---
+<SitePage section="plugin" title="Plugin details">
+  <div class="site-page detail" data-site={new URL(data.config.site).origin}>
+    <a href="/catalog" class="back"><Icon name="arrow-left" />Plugin catalog</a>
+    <script type="application/json" id="plugin-data" is:inline>null</script>
+    <p role="status">Loading plugin…</p>
+    <div class="box" hidden>
+      <div class="title">
+        <PluginMark />
+        <div>
+          <h1></h1>
+          <small></small>
+        </div>
+      </div>
+      <p class="description"></p>
+      <div class="actions">
+        <button><Icon name="copy" /><span aria-live="polite">Copy installation URL</span></button>
+        <button><Icon name="bot" /><span aria-live="polite">Copy for agent</span></button>
+        <a>View source <Icon name="arrow-up-right" /></a>
+      </div>
+      <textarea hidden readonly aria-label="Copy manually" rows="4"></textarea>
+      <p class="hint">Paste the URL in <strong>Settings → Plugins → Install plugin → GitHub</strong>. The URL tracks the latest build on GitHub. Review the files in Desktop before installing. <a href="/#install">Get the frontend →</a></p>
+      <section>
+        <h2>Permissions</h2>
+        <p class="permissions"></p>
+        <a href="/plugins-security">Security and permissions →</a>
+      </section>
+      <div class="screens"></div>
+      <section class="readme" aria-label="Plugin README" hidden></section>
+    </div>
+  </div>
+</SitePage>
+<script>
+  import { mark } from "../catalogClient";
+  import type { loadDetail } from "../catalog";
+  async function showDetail() {
+    const root = document.querySelector<HTMLElement>(".site-page.detail");
+    if (!root || !root.querySelector(".box[hidden]")) return;
+    const status = root.querySelector('[role="status"]');
+    if (!status || root.dataset.started) return;
+    root.dataset.started = "true";
+    let plugin: Awaited<ReturnType<typeof loadDetail>> | null;
+    try {
+      plugin = import.meta.env.DEV
+        ? await (await fetch("/api" + location.pathname.replace(/\/$/, ""))).json()
+        : JSON.parse(root.querySelector("#plugin-data")!.textContent!);
+    } catch (error) {
+      console.error(error);
+      status.textContent = "Couldn’t load this plugin. Reload to try again.";
+      return;
+    }
+    if (!plugin) {
+      status.textContent = "Plugin not found.";
+      return;
+    }
+    status.remove();
+    document.title = plugin.title;
+    mark(root.querySelector(".mark")!, plugin);
+    root.querySelector("h1")!.textContent = plugin.title;
+    root.querySelector("small")!.textContent = [plugin.author, plugin.kind, plugin.version].filter(Boolean).join(" · ");
+    root.querySelector(".description")!.textContent = plugin.description ?? "";
+    root.querySelector(".permissions")!.textContent = plugin.access;
+    root.querySelector<HTMLAnchorElement>(".actions a")!.href = plugin.sourceUrl;
+    const [install, agent] = root.querySelectorAll("button");
+    install.dataset.copy = plugin.installUrl;
+    agent.dataset.copy = `Help me install ${plugin.title} from ${plugin.installUrl} in the unofficial t3code-plugins frontend. Read ${root.dataset.site}/plugins-install.md first. Guide me through Settings → Plugins → Install plugin → GitHub. Explain the source and permissions and leave the final review and confirmation to me.`;
+    for (const shot of plugin.screenshots ?? []) {
+      for (const key of ["light", "dark", "src"] as const) {
+        const path = shot[key];
+        if (!path) continue;
+        const image = new Image();
+        if (shot.light && shot.dark) image.className = key;
+        image.src = plugin.images[path];
+        image.alt = shot.alt ?? plugin.title;
+        root.querySelector(".screens")!.append(image);
+      }
+    }
+    if (plugin.readme) {
+      const readme = root.querySelector<HTMLElement>(".readme")!;
+      // The Worker renders Markdown with raw HTML and unsafe protocols disabled.
+      readme.innerHTML = plugin.readme;
+      readme.hidden = false;
+    }
+    root.querySelector<HTMLElement>(".box")!.hidden = false;
+    const area = root.querySelector("textarea")!;
+    for (const button of document.querySelectorAll<HTMLButtonElement>(".detail button[data-copy]")) {
+      if (button.onclick) continue;
+      const label = button.querySelector("span")!;
+      const initial = label.textContent;
+      let timer: number;
+      button.onclick = async () => {
+        window.clearTimeout(timer);
+        area.hidden = true;
+        const text = button.dataset.copy!;
+        try {
+          await navigator.clipboard.writeText(text);
+          label.textContent = "Copied";
+        } catch {
+          label.textContent = "Copy manually";
+          area.value = text;
+          area.hidden = false;
+          area.select();
+        }
+        timer = window.setTimeout(() => { label.textContent = initial; }, 2000);
+      };
+    }
+  }
+  showDetail();
+  document.addEventListener("astro:page-load", showDetail);
+</script>
+<style>
+  .detail { width: min(46rem, 100% - 2rem); margin: 2rem auto 4rem; overflow-wrap: anywhere; }
+  .box { border: 1px solid var(--blume-border); border-radius: 1.25rem; padding: clamp(1rem, 4vw, 2rem); margin-top: 1rem; }
+  .title, .actions, button, .actions a, .back { display: flex; align-items: center; gap: 0.5rem; }
+  .title { gap: 1rem; }
+  h1 { line-height: 1.2; font-size: 1.75rem; font-weight: 650; letter-spacing: -0.035em; }
+  small, .hint, .back { color: var(--blume-muted-foreground); }
+  .actions { flex-wrap: wrap; margin-top: 1.5rem; }
+  .actions a, .back, button { min-height: 44px; font-size: 0.875rem; font-weight: 550; justify-content: center; }
+  .back { width: fit-content; }
+  button { border: 1px solid var(--blume-border); border-radius: 0.65rem; padding-inline: 1rem; cursor: pointer; }
+  button:first-child { background: var(--blume-foreground); color: var(--blume-background); }
+  button:hover { opacity: 0.8; }
+  textarea { width: 100%; margin-top: 1rem; border: 1px solid var(--blume-border); padding: 0.5rem; }
+  a:hover, section a, .hint a, .readme :global(a) { text-decoration: underline; text-underline-offset: 0.2em; }
+  .hint, section a { font-size: 0.875rem; }
+  section, .screens :global(img) { margin-top: 1.5rem; }
+  section { border-top: 1px solid var(--blume-border); padding-top: 1.5rem; }
+  .screens :global(img) { max-width: 100%; margin: auto; border-radius: 0.65rem; }
+  :global([data-theme=dark]) .screens :global(.light), :global([data-theme=light]) .screens :global(.dark) { display: none; }
+  h2, .readme :global(:is(h1,h2,h3)) { font-weight: 600; font-size: 1.125rem; }
+  p, .readme :global(:is(p,ul)) { margin-block: 0.65rem; line-height: 1.65; }
+  .readme :global(ul) { padding-left: 1.25rem; list-style: disc; }
+  .readme :global(li) { margin-block: 0.4rem; }
+  @media (max-width: 36rem) {
+    .detail { margin-block: 1rem; }
+    .actions { display: grid; grid-template-columns: 1fr; }
+  }
+</style>
