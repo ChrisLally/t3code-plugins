@@ -58,6 +58,7 @@ To work from a [phone or browser](./remote-access.md), keep that computer awake.
 - [Build your first plugin](./plugins-first.md)
 - [HTML plugins](./plugins-html.md)
 - [JavaScript plugins](./plugins-javascript.md)
+- [Plugin SDK](./plugins-sdk.md)
 - [Plugin UI and theme reference](./plugins-ui.md)
 - [Plugin API](./plugins-api.md)
 - [Development and updates](./plugins-development.md)

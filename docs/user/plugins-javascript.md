@@ -1,3 +1,8 @@
+---
+seo:
+  description: "Build JavaScript plugins for T3 Code Desktop with shared modules, Appearance settings, and React thread surfaces."
+---
+
 # JavaScript plugins
 
 Create a folder with this `plugin.json`.
@@ -35,7 +40,7 @@ export default function activate({ React }) {
 
 ## Shared modules
 
-Use the factory’s `React` argument if your plugin only needs React. For shared components, set `"hostModules": true` in the [T3 extension object](./plugins-api.md#package-files). See the [Plugin UI and theme reference](./plugins-ui.md) for the supported `~/components/ui/*` catalog, theme CSS variables and Vite/TypeScript setup. Include plugin-specific styles in your package.
+Use the factory’s `React` argument if your plugin only needs React. For shared components, set `"hostModules": true` in the [T3 extension object](./plugins-api.md#package-files). See the [Plugin UI and theme reference](./plugins-ui.md) for the supported `~/components/ui/*` catalog and theme CSS variables. See the [Plugin SDK](./plugins-sdk.md) for Vite and TypeScript setup. Include plugin-specific styles in your package.
 
 - **Supported UI** includes the listed exports under `~/components/ui/` documented in [Plugin UI and theme reference](./plugins-ui.md). Use `t3code-plugins-sdk/vite` or read them from `globalThis.__t3PluginHost` (for example, `globalThis.__t3PluginHost["~/components/ui/button"].Button`).
 - **Build-specific imports** include T3 stores, settings panels, session hooks and other modules outside that UI directory in [pluginRuntime.ts](https://github.com/ChrisLally/t3code-plugins/blob/main/apps/web/vite/pluginRuntime.ts). These can change with upstream updates. Test plugins using them against the target frontend build. Adding an export requires rebuilding the host.

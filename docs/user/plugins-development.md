@@ -1,3 +1,8 @@
+---
+seo:
+  description: "Preview a React plugin in T3 Browser, test changes from a source folder, and update a plugin with your coding agent."
+---
+
 # Development and updates
 
 The development frontend uses the same plugin catalog and runs the same reviewed copies as the released frontend. To try an unpublished change, build the plugin in its own repository. Open **Settings → Plugins → Install plugin** and select **Environment** for a connected environment or **Local folder** for a folder on this device. Choose the folder containing `plugin.json`.
@@ -8,27 +13,7 @@ After editing the source, rebuild if needed. In **Settings → Plugins**, use th
 
 For a JavaScript plugin that contributes `contribute.surface`, run Vite in the plugin project. You can edit the surface without installing it or reloading Desktop. The preview uses your own code and dependencies. It has a separate React state and no T3 session.
 
-Install the development dependencies in the plugin project.
-
-```sh
-pnpm add -D t3code-plugins-sdk vite @vitejs/plugin-react react react-dom
-```
-
-Migrating an existing project? Replace the `t3code-plugins` development dependency with `t3code-plugins-sdk`. Update the package name in imports and TypeScript references for `/vite`, `/types` and `/host`. Keep the manifest key, output folder and Desktop installation command unchanged.
-
-Use the same plugin factory for development and production in `vite.config.ts`.
-
-```ts
-import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
-import { t3Plugin } from "t3code-plugins-sdk/vite";
-
-export default defineConfig({
-  plugins: [react(), t3Plugin({ entry: "src/entry.tsx" })],
-});
-```
-
-Run `pnpm exec vite`, or `pnpm dev` if your dev script runs Vite. Open the reported port in T3 Browser on the environment running Vite. Ask your agent to inspect the preview, try interactions and recheck after edits. Keep the surface component in its own file for Fast Refresh. Some edits reload the preview page.
+[Set up the Plugin SDK](./plugins-sdk.md) first. Run `pnpm exec vite`, or `pnpm dev` if your dev script runs Vite. Open the reported port in T3 Browser on the environment running Vite. Ask your agent to inspect the preview, try interactions and recheck after edits. Keep the surface component in its own file for Fast Refresh. Some edits reload the preview page.
 
 The generated page fills the viewport. Your own `index.html` takes precedence. Set `preview: false` to disable the generated page. The surface starts active with preview IDs, project name **Preview** and no workspace path.
 

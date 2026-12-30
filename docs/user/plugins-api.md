@@ -1,3 +1,8 @@
+---
+seo:
+  description: "Look up plugin package files, manifest fields, icon requirements, and the contributions a JavaScript plugin can return."
+---
+
 # Plugin API
 
 ## Package files

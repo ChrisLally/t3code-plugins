@@ -1,6 +1,13 @@
+---
+seo:
+  description: "Use T3 Code theme colors and shared UI components to make plugins work with light, dark, and custom themes."
+---
+
 # Plugin UI and theme reference
 
 Plugins inherit T3 Code’s active theme automatically, including light mode, dark mode and custom themes. JavaScript plugins can also import supported UI components directly from the running host instead of bundling their own UI library.
+
+See the [Plugin SDK](./plugins-sdk.md) for Vite setup and TypeScript declarations.
 
 ## Theme tokens
 
@@ -72,34 +79,3 @@ Only the `~/components/ui/*` modules listed here are supported UI imports. Other
 | `~/components/ui/shared-tooltip` | `SharedTooltipTrigger`                                                                                                                        | Uses the host’s shared tooltip provider when available (`render`, `label`, `side`). Example: `<SharedTooltipTrigger label="Copy path" render={<Button size="icon-sm" variant="ghost" />} />`                                                                                                                                                                                                                                                                                                    |
 | `~/components/ui/toast`          | `toastManager`, `stackedThreadToast`                                                                                                          | Imperative notifications. Example: `toastManager.add({ type: "success", title: "Saved" })`                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `~/components/ui/sidebar`        | `SidebarMenu`, `SidebarMenuButton`, `SidebarMenuItem`                                                                                         | Items styled for `contribute.sidebarFooter`. Example: `<SidebarMenu><SidebarMenuItem><SidebarMenuButton onClick={onOpen}>Workspace</SidebarMenuButton></SidebarMenuItem></SidebarMenu>`                                                                                                                                                                                                                                                                                                         |
-
-## TypeScript and Vite setup
-
-Install `t3code-plugins-sdk` as a dev dependency to get the shared Vite plugin and TypeScript definitions for `~/components/ui/*` and the plugin API without cloning the frontend repository.
-
-```sh
-pnpm add -D t3code-plugins-sdk
-```
-
-In `vite.config.ts`:
-
-```ts
-import { defineConfig } from "vite";
-import { t3Plugin } from "t3code-plugins-sdk/vite";
-
-export default defineConfig({
-  plugins: [t3Plugin({ entry: "src/entry.tsx" })],
-});
-```
-
-During a production build, `t3Plugin()` rewrites `react`, `react/jsx-runtime` and supported `~/components/ui/*` imports to `globalThis.__t3PluginHost`, bundles your plugin into a self-contained `com.christopherlally.t3code-plugins/index.js` with `export default function activate(context)` and checks the 2 MiB install size limit.
-
-For TypeScript autocomplete and type checking, add the host types to `tsconfig.json` (or `src/env.d.ts`):
-
-```ts
-/// <reference types="t3code-plugins-sdk/host" />
-```
-
-Import plugin API types such as `FrontendPlugin` and `PluginSurfaceProps` from `"t3code-plugins-sdk/types"`.
-
-For local iteration, [preview a React surface in T3 Browser](./plugins-development.md#preview-a-react-surface-in-t3-browser).

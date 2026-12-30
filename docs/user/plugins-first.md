@@ -1,3 +1,8 @@
+---
+seo:
+  description: "Build a simple HTML dashboard with two files and open it as a plugin in a T3 Code thread."
+---
+
 # Build your first plugin
 
 Create a folder named `my-dashboard` on the computer running Desktop. Add these two files.
@@ -50,3 +55,5 @@ Create a folder named `my-dashboard` on the computer running Desktop. Add these 
 3. Change the button label in your original file. Choose **Update from folder…** beside the plugin’s switch, select the folder again, review the diff and apply it. Reopen the surface to see the new label.
 
 The installed copy stays unchanged until you approve the update. See [HTML plugins](./plugins-html.md) for themes and network access.
+
+Building with React or TypeScript? Get started with the [Plugin SDK](./plugins-sdk.md).

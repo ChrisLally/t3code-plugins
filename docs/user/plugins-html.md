@@ -1,3 +1,8 @@
+---
+seo:
+  description: "Create a sandboxed HTML surface for T3 Code threads. Configure the plugin manifest, theme, and network access."
+---
+
 # HTML plugins
 
 An HTML plugin contributes one thread surface. Start with [the two-file tutorial](./plugins-first.md). The host reads `format: "html"` and the required `displayName` from the manifest. Each open tab owns its page state. Disabling the plugin or replacing the page closes its tabs.

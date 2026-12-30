@@ -10,6 +10,6 @@ pnpm add -D t3code-plugins-sdk
 
 Import `t3Plugin` from `t3code-plugins-sdk/vite`, plugin types from `t3code-plugins-sdk/types` and the host UI declarations with `/// <reference types="t3code-plugins-sdk/host" />`.
 
-See the [development guide](https://github.com/ChrisLally/t3code-plugins/blob/main/docs/user/plugins-development.md) and [UI reference](https://github.com/ChrisLally/t3code-plugins/blob/main/docs/user/plugins-ui.md).
+See the [SDK guide and Vite options](https://github.com/ChrisLally/t3code-plugins/blob/main/docs/user/plugins-sdk.md), [development guide](https://github.com/ChrisLally/t3code-plugins/blob/main/docs/user/plugins-development.md) and [UI reference](https://github.com/ChrisLally/t3code-plugins/blob/main/docs/user/plugins-ui.md).
 
 To migrate from the combined package, replace the `t3code-plugins` development dependency with `t3code-plugins-sdk` and update those three import paths. Keep the manifest key and output folder unchanged. The Desktop installation command remains `npx t3code-plugins@latest`.

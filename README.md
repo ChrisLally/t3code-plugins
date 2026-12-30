@@ -45,7 +45,7 @@ JavaScript plugins can read conversations, access connected environments and run
 
 - [Overview](./docs/user/plugins.md) · [Install and manage plugins](./docs/user/plugins-install.md) · [Catalog](./docs/user/plugins-catalog.md)
 - [Build your first plugin](./docs/user/plugins-first.md) · [HTML](./docs/user/plugins-html.md) · [JavaScript](./docs/user/plugins-javascript.md)
-- [Plugin API](./docs/user/plugins-api.md) · [Development and updates](./docs/user/plugins-development.md) · [Security](./docs/user/plugins-security.md)
+- [Plugin SDK](./docs/user/plugins-sdk.md) · [Plugin API](./docs/user/plugins-api.md) · [Development and updates](./docs/user/plugins-development.md) · [Security](./docs/user/plugins-security.md)
 
 ---
 
