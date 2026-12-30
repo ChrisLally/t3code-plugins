@@ -29,6 +29,7 @@
     }
   },
   "scripts": {
+    "check:release": "node check-release.mjs",
     "generate:themes": "node --experimental-strip-types generate-preview-themes.mjs",
     "test": "pnpm run generate:themes --check && node --test vite.test.mjs"
   },
