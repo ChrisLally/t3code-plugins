@@ -1,5 +1,7 @@
 # Plugins for T3 Code Desktop
 
+> **Unofficial community installer by Christopher Lally.** This project is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
+
 Install or update the [community frontend](https://github.com/ChrisLally/t3code-plugins) that adds **Settings → Plugins** to T3 Code Desktop. You choose which plugins to install.
 
 ## Install or update

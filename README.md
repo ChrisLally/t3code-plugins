@@ -1,5 +1,7 @@
 # Plugins for T3 Code Desktop
 
+> **Unofficial community frontend by Christopher Lally.** This project is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
+
 This custom frontend adds plugin support to stock T3 Code Desktop. Choose which plugins to install on each client. No server changes or plugin accounts are required.
 
 ## Install the prebuilt frontend

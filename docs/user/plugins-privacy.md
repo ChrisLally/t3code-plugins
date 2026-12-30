@@ -1,0 +1,26 @@
+---
+seo:
+  description: "Learn what the site, installer, and frontend store on your device and when they contact external services."
+---
+
+# Privacy
+
+[Chris Lally](https://christopherlally.com) maintains this unofficial community project independently of T3 Tools.
+
+## Documentation site
+
+You can read the guides without an account. The site has no built-in advertising or analytics. Your browser remembers your theme preference, and the interactive demo keeps changes in memory. Copy buttons write to your clipboard. You decide whether to paste the text into an agent chat.
+
+Cloudflare hosts the public site and may process request data such as your IP address to deliver and protect it. See [Cloudflare’s privacy policy](https://www.cloudflare.com/privacypolicy/).
+
+## Installation and updates
+
+Running the installer contacts npm for the installer package and GitHub for frontend releases. The frontend checks GitHub for updates. Browsing GitHub catalogs and installing or updating GitHub plugins also sends requests to GitHub.
+
+See the privacy policies for [npm](https://docs.npmjs.com/policies/privacy) and [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+## Installed plugins
+
+Desktop stores plugins installed through Settings, saved catalogs and approvals in your local profile. [Uninstalling a plugin](./plugins-install.md#update-or-remove) removes the installed copy. Original source files and data already sent to other services remain separate.
+
+JavaScript plugins can access conversations and connected environments. Review [permissions](./plugins-security.md) and the plugin author’s privacy practices before enabling one. Your T3 Code settings, providers and connected services still govern how they handle your data.

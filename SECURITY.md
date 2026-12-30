@@ -1,7 +1,7 @@
 # Security
 
-Report vulnerabilities to [security@t3.codes](mailto:security@t3.codes). The
-[security policy](.github/SECURITY.md) covers disclosure and safe harbor.
+Use the [security policy](.github/SECURITY.md) to report vulnerabilities privately.
+It covers the community frontend and routes upstream T3 Code issues to T3 Tools.
 
 The rest of this file is for agents and maintainers auditing T3 Code or triaging
 reports. It defines who is trusted with what, which boundaries a real finding

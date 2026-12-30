@@ -1,5 +1,7 @@
 # Plugin SDK for T3 Code
 
+> **Unofficial community SDK by Christopher Lally.** This project is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
+
 Build and preview React plugins for the [community frontend](https://github.com/ChrisLally/t3code-plugins) in a Vite project.
 
 ```sh

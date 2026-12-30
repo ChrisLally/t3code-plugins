@@ -61,6 +61,7 @@ To work from a [phone or browser](./remote-access.md), keep that computer awake.
 - [Plugin API](./plugins-api.md)
 - [Development and updates](./plugins-development.md)
 - [Security and permissions](./plugins-security.md)
+- [Privacy](./plugins-privacy.md)
 
 ### Providers
 

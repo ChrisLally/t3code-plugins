@@ -1,3 +1,8 @@
+---
+seo:
+  description: "Understand what JavaScript and sandboxed HTML plugins can access in T3 Code Desktop, what to review before installing, and how to report a vulnerability."
+---
+
 # Security and permissions
 
 ## Before you install
@@ -9,3 +14,11 @@ A JavaScript plugin can run code as soon as it loads. Only install code you trus
 ## HTML sandbox
 
 HTML pages run in a sandboxed frame without direct access to the parent document, desktop bridge or host modules. Review the requested API origins. The policy restricts common requests such as fetch, but WebRTC may still connect beyond the listed APIs. Keep credentials and sensitive data out of HTML plugins. Only enable [development mode](./plugins-development.md#development-mode) for an HTML folder if you trust everyone and every agent that can write to it. They can replace the page without another prompt while the requested access stays the same.
+
+## Report a vulnerability
+
+[Report a vulnerability privately on GitHub](https://github.com/ChrisLally/t3code-plugins/security/advisories/new) for this frontend, the installer, SDK or docs site. Include the affected version and steps to reproduce. Remove secrets and private data.
+
+For individual plugins, contact the plugin maintainer privately. For upstream T3 Code, follow [T3’s security policy](https://t3.codes/security-policy).
+
+See [Privacy](./plugins-privacy.md) for how the site and frontend handle data.
