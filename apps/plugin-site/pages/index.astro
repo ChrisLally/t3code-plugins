@@ -1,0 +1,184 @@
+---
+import LogoMenu from "../LogoMenu.astro";
+import PageLayout from "blume/components/layout/PageLayout.astro";
+import InstallCopy from "../InstallCopy.astro";
+import PluginPreview from "./_home/PluginPreview.astro";
+import data from "blume:data";
+
+const { config } = data;
+---
+
+<PageLayout
+  site={{ title: config.title, description: config.description }}
+  logo={config.logo}
+  navigation={data.navigation}
+  favicon={config.favicon}
+  fontCssVars={data.fontCssVars}
+  themeMode={config.theme.mode}
+  searchEnabled={config.search.enabled}
+  siteUrl={config.site}
+  ogEnabled={config.og.enabled}
+  page={{ title: config.title, description: config.description }}
+>
+  <LogoMenu home />
+  <div class="home">
+    <section class="intro">
+      <div>
+        <p class="eyebrow">Unofficial community frontend</p>
+        <h1>Plugins for T3 Code</h1>
+        <p class="lead">{config.description}</p>
+        <nav aria-label="Start here">
+          <a class="primary" href="/plugins-catalog">Browse plugins →</a>
+          <a href="/plugins-first">Build a plugin</a>
+        </nav>
+      </div>
+      <PluginPreview />
+    </section>
+
+    <section class="install" id="install" tabindex="-1">
+      <div class="heading">
+        <h2>Install</h2>
+        <nav aria-label="Installation options">
+          <a href="/plugins#install-the-frontend">Installation docs →</a>
+          <a href="https://github.com/ChrisLally/t3code-plugins/releases/latest/download/t3code-plugins.zip">Download ZIP ↗</a>
+        </nav>
+      </div>
+      <ol>
+        <li>
+          <strong>Run the installer</strong>
+          <InstallCopy />
+        </li>
+        <li>
+          <strong>Activate the frontend</strong>
+          <p>In T3 Code Desktop, open <b>View → Use Custom Frontend…</b> and paste the installer’s path.</p>
+        </li>
+        <li>
+          <strong>Choose your plugins</strong>
+          <p>Open <a href="/plugins-install">Settings → Plugins</a> and select <b>Install plugin</b> to browse the catalog.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="why">
+      <h2>Why this exists</h2>
+      <div>
+        <p>I built t3code-plugins so anyone can find, build, and share community plugins for T3 Code today, without waiting for official support.</p>
+        <p>For now, only the frontend changes. You keep using T3 Code Desktop and its server. I’d consider offering an adapted server if enough plugins need features the existing API can’t provide.</p>
+        <p>If T3 Code adds official plugin support, I’ll decide whether to keep maintaining this project based on what the community still needs.</p>
+        <a href="https://github.com/ChrisLally/t3code-plugins">Contribute on GitHub ↗</a>
+      </div>
+    </section>
+  </div>
+  <footer slot="footer" data-blume-footer>
+    <nav aria-label="Footer">
+      {config.footer?.links.map(({ label, href }) => <a href={href}>{label}</a>)}
+    </nav>
+    <p>Unofficial community project by <a href="https://christopherlally.com">Chris Lally</a>. Not affiliated with T3 Tools, Inc.</p>
+  </footer>
+</PageLayout>
+
+<style>
+  :global(body:has(.home)) {
+    --site-gutter: max(clamp(1.25rem, 4vw, 3rem), (100% - 76rem) / 2);
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+  :global(body:has(.home) > :is([data-blume-header], [data-blume-footer])) {
+    padding-inline: var(--site-gutter);
+    flex-shrink: 0;
+  }
+  :global(main:has(> .home)) {
+    margin-block: auto;
+  }
+  .home {
+    padding-inline: var(--site-gutter);
+    line-height: 1.65;
+  }
+  section {
+    padding-block: clamp(1.5rem, 4vh, 3rem);
+  }
+  .why { border-top: 1px solid var(--blume-border); font-size: 0.9375rem; }
+  .why > div { max-width: 70ch; }
+  .why p:first-child { margin-top: 0; }
+  .intro { border-bottom: 1px solid var(--blume-border); padding-top: 1.5rem; align-items: center; }
+  .intro, .why {
+    display: grid;
+    grid-template-columns: 2fr 3.4fr;
+    gap: clamp(2rem, 5vw, 4rem);
+  }
+  h1, h2 { font-weight: 650; line-height: 1.08; text-wrap: balance; }
+  h1 { font-size: clamp(3rem, 6vw, 4.75rem); letter-spacing: -0.055em; }
+  h2 { font-size: 1.5rem; letter-spacing: -0.035em; }
+  p { color: var(--blume-muted-foreground); }
+  p { margin-block: 1rem; }
+  .lead { font-size: 1.125rem; }
+  .eyebrow { color: var(--blume-accent); font-weight: 600; font-size: 0.875rem; }
+  nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem; margin-top: 1.75rem; }
+  a { color: var(--blume-accent); font-weight: 550; text-underline-offset: 0.2em; }
+  a:not(.primary) { text-decoration: underline; }
+  a:hover { text-decoration-thickness: 2px; }
+  .primary:hover { text-decoration: underline; }
+  .primary { background: var(--blume-accent); color: var(--blume-background); padding: 0.6rem 1rem; border-radius: 0.6rem; }
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem 2rem;
+    padding-block: 1.25rem;
+    border-top: 1px solid var(--blume-border);
+    font-size: 0.875rem;
+  }
+  footer nav, footer p { margin: 0; }
+  footer nav { gap: 0.5rem 1.25rem; }
+  footer nav a:not(.primary) { text-decoration: none; }
+  footer nav a:hover { text-decoration: underline; }
+  .install { scroll-margin-top: 4rem; }
+  .heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .install nav { margin: 0; font-size: 0.9rem; gap: 0.75rem 1.5rem; }
+  ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; margin-top: 1.25rem; counter-reset: step; }
+  li {
+    display: grid;
+    grid-template-columns: 1.75rem minmax(11rem, 24%) minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.75rem;
+  }
+  li::before {
+    counter-increment: step;
+    content: counter(step);
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--blume-muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  li p { margin: 0; font-size: 0.94rem; }
+  li b { color: var(--blume-foreground); font-weight: 500; }
+  @media (max-width: 60rem) {
+    .intro, .why { grid-template-columns: minmax(0, 1fr); }
+    .why { gap: 1rem; }
+    li { grid-template-columns: 1.75rem minmax(0, 1fr); gap: 0.75rem; padding: 1rem; }
+    li p, li :global(install-copy) { grid-column: 1 / -1; }
+  }
+  @media (max-width: 36rem) {
+    :global(body:has(.home)) { --site-gutter: 1rem; }
+    .intro { padding-top: 0.75rem; gap: 1.5rem; }
+    .eyebrow { margin-top: 0; }
+    h1 { font-size: clamp(2.5rem, 11vw, 3.5rem); }
+    .lead { font-size: 1rem; margin-block: 0.75rem; }
+    nav, .install nav, footer nav { gap: 0.25rem 1rem; font-size: 0.875rem; }
+    nav { margin-top: 1rem; }
+    nav a { display: inline-flex; align-items: center; min-height: 44px; }
+    .primary { padding-inline: 0.75rem; }
+    .heading { gap: 0.25rem; }
+    ol { margin-top: 0.75rem; }
+    li { padding: 0.875rem; }
+    footer { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+  }
+</style>

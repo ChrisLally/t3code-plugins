@@ -1,0 +1,73 @@
+---
+import LogoMenu from "./LogoMenu.astro";
+import Icon from "blume/components/Icon.astro";
+import InstallCopy from "./InstallCopy.astro";
+---
+
+<LogoMenu />
+{Astro.props.route === "/plugins" && <div hidden id="install-guide"><InstallCopy /></div>}
+
+<div hidden id="agent-actions">
+  <a target="_blank" rel="noopener" href={Astro.props.route + ".md"}>
+    <Icon name="file-text" />Open Markdown
+  </a>
+  <button type="button">
+    <Icon name="bot" /><span aria-live="polite">Copy for agent</span>
+  </button>
+  <textarea hidden readonly aria-label="Copy these instructions manually" rows="6"></textarea>
+</div>
+
+<script>
+  function addAgentActions() {
+    const source = document.querySelector("#agent-actions");
+    const copy = document.querySelector("[data-blume-copy-page]");
+    if (!source || !copy) return;
+
+    const link = source.querySelector("a")!;
+    const button = source.querySelector("button")!;
+    const label = button.querySelector("span")!;
+    const manual = source.querySelector("textarea")!;
+    // Blume moves this entire group into the mobile outline on narrow screens.
+    link.className = button.className = copy.className;
+    copy.after(link, button, manual);
+    source.remove();
+
+    let timer: number;
+    button.onclick = async () => {
+      window.clearTimeout(timer);
+      manual.hidden = true;
+      const index = new URL(import.meta.env.DEV ? "/index.md" : "/llms.txt", location.origin);
+      const prompt = `Read ${link.href} before proceeding. Consult ${index.href} for additional documentation as needed.`;
+      try {
+        await navigator.clipboard.writeText(prompt);
+        label.textContent = "Copied for agent";
+        timer = window.setTimeout(() => { label.textContent = "Copy for agent"; }, 2500);
+      } catch {
+        label.textContent = "Copy manually";
+        manual.value = prompt;
+        manual.hidden = false;
+        manual.select();
+      }
+    };
+  }
+
+
+  // Keep the Markdown command readable on GitHub and in the agent docs.
+  function enhanceInstaller() {
+    const controls = document.querySelector("#install-guide install-copy");
+    if (!controls) return;
+    const command = controls.querySelector<HTMLButtonElement>("[data-copy]")!.dataset.copy;
+    for (const block of document.querySelectorAll("article pre")) {
+      if (block.querySelector("code")?.textContent?.trim() === command) {
+        block.replaceWith(controls);
+        break;
+      }
+    }
+  }
+  function setupGuide() {
+    addAgentActions();
+    enhanceInstaller();
+  }
+  setupGuide();
+  document.addEventListener("astro:page-load", setupGuide);
+</script>

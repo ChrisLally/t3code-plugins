@@ -1,0 +1,65 @@
+/* Keep the same viewport width when Blume locks scrolling for search. */
+html {
+  scrollbar-gutter: stable;
+}
+
+:root[data-theme] {
+  --blume-accent: var(--blume-foreground);
+  --blume-action: var(--blume-foreground);
+}
+
+/* Let the sticky sidebars reach the end of the page. */
+[data-blume-doc-grid] ~ [data-blume-footer] {
+  display: none;
+}
+
+:root[data-theme="light"] {
+  --blume-border: rgb(0 0 0 / 12%);
+}
+
+/* Keep syntax highlighting in the same grayscale palette as Blume. */
+pre {
+  filter: grayscale(1);
+}
+
+:is(
+  [data-blume-search-dialog][open],
+  #project-links:popover-open,
+  plugin-preview dialog[open]
+)::backdrop {
+  background: color-mix(in srgb, var(--blume-background) 48%, transparent);
+  backdrop-filter: blur(7px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(
+    [data-blume-search-dialog][open],
+    #project-links:popover-open,
+    plugin-preview dialog[open]
+  )::backdrop {
+    transition: opacity 180ms ease-out;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
+@media (max-width: 36rem) {
+  [data-blume-doc-grid] > main {
+    min-width: 0;
+    padding-inline: 1rem;
+  }
+  [data-blume-doc-grid] article {
+    overflow-wrap: anywhere;
+  }
+  [data-blume-search-input] {
+    font-size: 1rem;
+  }
+  [data-blume-search-dialog] {
+    max-height: 86dvh;
+  }
+  [data-blume-copy-page],
+  [data-blume-copy-page] ~ :is(a, button) {
+    min-height: 44px;
+  }
+}

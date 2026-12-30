@@ -1,0 +1,107 @@
+---
+import Icon from "blume/components/Icon.astro";
+
+const command = "npx t3code-plugins@latest";
+const instructions = `Help me install the unofficial t3code-plugins frontend for T3 Code Desktop from https://github.com/ChrisLally/t3code-plugins.
+
+First confirm you’re on the computer running my Desktop app. If you’re on a remote environment or unsure, stop and ask me. Check for Node.js 22.14 or newer. On Windows use PowerShell outside WSL.
+
+Run this in an interactive terminal where I can review the npm and installer prompts myself:
+
+${command}
+
+Leave Desktop settings unchanged. After installation, give me the exact folder path and walk me through View → Use Custom Frontend… and Trust and Use. I’ll handle activation.`;
+---
+
+<install-copy class="command">
+  <button type="button" data-copy={command}>
+    <samp>{command}</samp>
+    <span class="primary">
+      <Icon name="copy" />
+      <span class="label" aria-live="polite"><span>Copy command</span><span>Copied</span></span>
+    </span>
+  </button>
+  <button type="button" data-copy={instructions}>
+    <Icon name="bot" />
+    <span class="label" aria-live="polite"><span>Copy instructions for agent</span><span>Copied</span></span>
+  </button>
+  <p role="status"></p>
+  <textarea hidden readonly aria-label="Select and copy manually" rows="5"></textarea>
+</install-copy>
+
+<script>
+  class InstallCopy extends HTMLElement {
+    connectedCallback() {
+      const status = this.querySelector("p")!;
+      const manual = this.querySelector("textarea")!;
+      const buttons = this.querySelectorAll("button");
+      for (const button of buttons) {
+        let timer: number;
+        button.onclick = async () => {
+          window.clearTimeout(timer);
+          button.removeAttribute("data-copied");
+          status.textContent = "";
+          manual.hidden = true;
+          const text = button.dataset.copy!;
+          try {
+            await navigator.clipboard.writeText(text);
+            button.setAttribute("data-copied", "");
+            timer = window.setTimeout(() => button.removeAttribute("data-copied"), 2000);
+          } catch {
+            status.textContent = "Clipboard unavailable. Copy the selected text manually.";
+            manual.value = text;
+            manual.hidden = false;
+            manual.select();
+          }
+        };
+      }
+    }
+  }
+  if (!customElements.get("install-copy")) customElements.define("install-copy", InstallCopy);
+</script>
+
+<style>
+  .command .primary { flex: none; background: var(--blume-foreground); color: var(--blume-background); padding: 0.6rem 1rem; border-radius: 0.6rem; }
+  .command p { margin: 0; color: var(--blume-muted-foreground); }
+  .command { container-type: inline-size; display: flex; align-items: stretch; flex-wrap: wrap; gap: 0.65rem; }
+  .command button, .command .primary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 550;
+  }
+  .command button {
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.7rem;
+    cursor: pointer;
+  }
+  .command button:first-child { flex: 1 1 25rem; flex-wrap: wrap; padding: 0.25rem; }
+  .command button + button { flex: 1 0 auto; }
+  .command samp {
+    font-family: var(--blume-font-mono);
+    font-size: 0.875rem;
+    flex: 1 0 auto;
+    padding: 0.5rem;
+    white-space: nowrap;
+  }
+
+  .label { display: grid; text-align: center; }
+  .label > span { grid-area: 1 / 1; }
+  button[data-copied] .label > :first-child,
+  button:not([data-copied]) .label > :last-child { visibility: hidden; }
+
+  .command button:hover { border-color: var(--blume-foreground); }
+  .command button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .command p:empty { display: none; }
+  .command p, .command textarea { width: 100%; font-size: 0.875rem; }
+  .command textarea { border: 1px solid var(--blume-border); padding: 0.75rem; }
+  @container (max-width: 25rem) {
+    .command button + button { flex: 1 1 100%; min-width: 0; padding-inline: 0.5rem; }
+    .command .primary { width: 100%; min-height: 44px; }
+    .command samp { min-width: 0; padding-inline: 0; font-size: 0.8125rem; white-space: normal; overflow-wrap: anywhere; }
+    .command textarea { font-size: 1rem; }
+  }
+</style>

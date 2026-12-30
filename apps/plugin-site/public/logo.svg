@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <path d="M1.5 1.5H11V4H7.5v7H5V4H1.5z"/>
+  <g fill="none" stroke="currentColor" stroke-width="2">
+    <rect x="14" y="2.5" width="7.5" height="7.5" rx="1.75"/>
+    <rect x="2.5" y="14" width="7.5" height="7.5" rx="1.75"/>
+    <rect x="14" y="14" width="7.5" height="7.5" rx="1.75"/>
+  </g>
+</svg>

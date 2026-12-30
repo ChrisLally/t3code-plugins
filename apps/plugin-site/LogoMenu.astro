@@ -1,0 +1,77 @@
+---
+import Icon from "blume/components/Icon.astro";
+import data from "blume:data";
+
+const { home = false } = Astro.props;
+const { owner, repo } = data.config.github;
+---
+
+<div hidden id="logo-controls">
+  <button type="button" popovertarget="project-links" aria-label="t3code-plugins navigation">
+    <Icon name="chevron-down" size={14} />
+  </button>
+  <nav id="project-links" popover="auto" aria-label="Project links">
+    {home ? <a href="/plugins"><Icon name="book-open" />Docs</a> : <a href="/"><Icon name="house" />Home</a>}
+    <a href={`https://github.com/${owner}/${repo}`}><Icon name="github" />GitHub <Icon name="arrow-up-right" size={14} /></a>
+    <a href="https://www.npmjs.com/package/t3code-plugins"><Icon name="package" />npm <Icon name="arrow-up-right" size={14} /></a>
+  </nav>
+</div>
+
+<script>
+  // Blume's landing page bypasses the docs layout's Logo override.
+  function setupLogo() {
+    const link = document.querySelector('[data-blume-header] a[href="/"]');
+    const controls = document.querySelector("#logo-controls");
+    if (!link || !controls || !("showPopover" in HTMLElement.prototype)) return;
+    const button = controls.querySelector("button")!;
+    const menu = controls.querySelector("nav")!;
+    button.className = link.className;
+    button.prepend(...link.childNodes);
+    link.replaceWith(button, menu);
+    controls.remove();
+    menu.onbeforetoggle = () => {
+      const rect = button.getBoundingClientRect();
+      menu.style.left = rect.left + "px";
+      menu.style.top = rect.bottom + 10 + "px";
+    };
+  }
+  setupLogo();
+  document.addEventListener("astro:page-load", setupLogo);
+</script>
+
+<style>
+  button { cursor: pointer; }
+  button > :global(svg:last-child) { opacity: 0; }
+  button:is(:hover, :focus-visible) > :global(svg:last-child) { opacity: 0.65; }
+  nav::backdrop {
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button > :global(svg:last-child) { transition: opacity 180ms ease-in-out; }
+  }
+  nav {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    width: 13rem;
+    padding: 0.3rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.75rem;
+    background: var(--blume-background);
+    color: var(--blume-foreground);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+  }
+  a {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.55rem 0.65rem;
+    border-radius: 0.45rem;
+    font-size: 0.875rem;
+  }
+  a:hover, a:focus-visible { background: color-mix(in srgb, currentColor 8%, transparent); }
+  a :global(svg:last-child:not(:first-child)) { margin-left: auto; opacity: 0.6; }
+  @media (pointer: coarse) {
+    button, a { min-height: 44px; }
+  }
+</style>
