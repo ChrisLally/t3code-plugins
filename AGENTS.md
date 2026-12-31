@@ -44,6 +44,7 @@ Identify how the selected frontend was installed before updating it. Follow [Upd
 
 - For a managed install, run `npx t3code-plugins@latest` only for an approved update in an interactive terminal on the computer running Desktop. Leave npm and installer confirmations to the user. If the environment is remote or uncertain, give the user the command instead. A version check alone should compare the installed `VERSION.txt` with the latest GitHub release without running the installer.
 - The installer (`t3code-plugins`), developer SDK (`t3code-plugins-sdk`) and GitHub frontend release ship independently. Publish only the changed package with explicit approval.
+- Packing the SDK regenerates the UI declarations from the web checkout. Run `pnpm --dir packages/plugin-sdk run generate:host` for a local SDK link. The supported export list comes from the tables in `docs/user/plugins-ui.md`.
 - Before publishing the SDK, run `pnpm --dir packages/plugin-sdk run check:release` from the root. For another catalog checkout, append `--catalog "/path/to/plugin catalog"`. This checks standalone module resolution and packaging, without testing browser interactions or publishing.
 
 The steps below apply to source checkouts.

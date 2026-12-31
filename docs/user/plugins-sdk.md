@@ -45,11 +45,15 @@ If your project lacks TypeScript or React declarations, install them with `pnpm 
 import type { FrontendPlugin, PluginSurfaceProps } from "t3code-plugins-sdk/types";
 ```
 
-For [shared UI components](./plugins-ui.md#supported-ui-components), add this line to `src/env.d.ts` to declare the supported `~/components/ui/*` imports.
+For [shared UI components](./plugins-ui.md#supported-ui-components), add this line to `src/env.d.ts` to load the SDK’s `~/components/ui/*` declarations.
 
 ```ts
 /// <reference types="t3code-plugins-sdk/host" />
 ```
+
+The SDK includes a snapshot of every top-level production UI module, including experimental components. You don’t need a frontend checkout. Remove local declarations for those modules to avoid conflicts. The [UI reference](./plugins-ui.md#supported-ui-components) identifies the supported subset.
+
+To check against unreleased source, install the frontend checkout’s workspace dependencies. In a separate plugin TypeScript config, replace the SDK host reference with a `paths` mapping from `~/*` to the checkout’s `apps/web/src/*` for direct source access. This also loads T3’s transitive types and may require its compiler settings. Keep the mapping out of Vite so the production bundle still uses the host.
 
 ## Preview and build
 
@@ -75,7 +79,7 @@ In **Settings → Plugins → Install plugin**, choose **Environment** or **Loca
 The frontend supplies the runtime modules. The SDK builds your plugin against import names. You can use new frontend exports without waiting for an SDK release.
 
 1. Open `plugin-host.json` beside the target frontend’s `index.html`. For an installer-managed build, look in `~/.t3/frontends/t3code-plugins/current/` on the computer running Desktop. For a ZIP, use the extracted folder.
-2. Find the exact path under `modules`. Check `exports` for the name and `loading` for `static` or `lazy`. The [documented UI exports](./plugins-ui.md#supported-ui-components) appear in `supportedUiExports` and have SDK types. Experimental imports may need local declarations.
+2. Find the exact path under `modules`. Check `exports` for the name and `loading` for `static` or `lazy`. The [documented UI exports](./plugins-ui.md#supported-ui-components) appear in `supportedUiExports`. The installed frontend may differ from your SDK snapshot. Imports outside the UI directory may need local declarations.
 3. Build the plugin and test it in Desktop. If you support several frontend versions, check each target. A successful Vite preview only tests your preview entry.
 
 The SDK records static imports that survive bundling in the first line of `index.js`. Frontends with import checking catch missing modules and named exports before activation. Prefer named imports. Namespace imports only check the module, and lazy imports resolve when used. Older bundles without this metadata skip the check. Changes to props, return values or behavior can still break a plugin.

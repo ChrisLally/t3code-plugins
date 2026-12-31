@@ -12,7 +12,7 @@ Import `t3Plugin` from `t3code-plugins-sdk/vite`, plugin types from `t3code-plug
 
 Start with the [React surface template](https://github.com/ChrisLally/t3code-plugin-catalog/tree/main/templates/react-surface). Set `hostModules: true` in your manifest’s T3 extension when importing React or shared UI. The SDK forwards top-level `~/components/ui/*` imports automatically. Use `extraHostModules` for other shared paths.
 
-The SDK and frontend ship independently. [Check the frontend inventory](https://plugins.christopherlally.com/plugins-sdk#check-frontend-compatibility) for available exports. The frontend checks static named imports before activation, but changes to props or behavior still need testing in Desktop. Standalone previews have no T3 host modules.
+The host types cover all top-level UI modules as of the SDK build. Only the documented subset is supported. The SDK and frontend ship independently. [Check the frontend inventory](https://plugins.christopherlally.com/plugins-sdk#check-frontend-compatibility) for available exports. The frontend checks static named imports before activation, but changes to props or behavior still need testing in Desktop. Standalone previews have no T3 host modules.
 
 See the [SDK guide and Vite options](https://github.com/ChrisLally/t3code-plugins/blob/main/docs/user/plugins-sdk.md), [development guide](https://github.com/ChrisLally/t3code-plugins/blob/main/docs/user/plugins-development.md) and [UI reference](https://github.com/ChrisLally/t3code-plugins/blob/main/docs/user/plugins-ui.md).
 

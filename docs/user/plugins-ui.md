@@ -41,7 +41,7 @@ Keep custom styles scoped to your plugin. If you bundle Tailwind CSS in a JavaSc
 
 Set `"hostModules": true` inside `extensions["com.christopherlally.t3code-plugins"]` in `plugin.json` to use host UI components. With the [SDK’s Vite plugin](./plugins-sdk.md#vite-options), import these components by name. The installed plugin uses the running frontend’s components and styles.
 
-The tables below list the supported exports with SDK types. The frontend also exposes other components, hooks and utilities. These experimental exports can change when T3 Code updates.
+The [SDK](./plugins-sdk.md#add-the-sdk-to-a-vite-project) generates types for all top-level UI modules. The tables below list the supported exports. The frontend also exposes other components, hooks and utilities. These experimental exports can change when T3 Code updates.
 
 New top-level UI modules and new exports from shared T3 modules become available when the frontend is rebuilt. Other T3 paths and third-party exports are selected individually. [Check the target build’s inventory](./plugins-sdk.md#check-frontend-compatibility) before using them.
 
@@ -63,7 +63,7 @@ export function Example() {
 }
 ```
 
-Experimental imports may need local TypeScript declarations. Test the packaged plugin in Desktop. The [standalone preview](./plugins-development.md#use-test-data) has no host components.
+Test the packaged plugin in Desktop. The [standalone preview](./plugins-development.md#use-test-data) has no host components.
 
 ### Actions and indicators
 
