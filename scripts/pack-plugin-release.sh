@@ -14,7 +14,12 @@ previous=$(npm view "$name@latest" version --prefer-online)
 [[ $previous =~ ^0\.0\.0-([0-9]{8})\.([1-9][0-9]*)$ ]] || { echo "Unexpected latest version: $previous" >&2; exit 1; }
 day=$(date -u +%Y%m%d)
 [[ $day < ${BASH_REMATCH[1]} ]] && { echo "Latest version is ahead of UTC" >&2; exit 1; }
-version="0.0.0-$day.$((BASH_REMATCH[2] + 1))"
+next=$((BASH_REMATCH[2] + 1))
+# The manifest can reserve a higher minimum counter when npm has staged a version.
+minimum=$(node -p "require('./$dir/package.json').version")
+[[ $minimum =~ ^0\.0\.0-[0-9]{8}\.([1-9][0-9]*)$ ]] || { echo "Unexpected package version: $minimum" >&2; exit 1; }
+if (( BASH_REMATCH[1] > next )); then next=${BASH_REMATCH[1]}; fi
+version="0.0.0-$day.$next"
 echo "Preparing $name@$version"
 # Keep subsequent package scripts scoped to the filtered install.
 export pnpm_config_verify_deps_before_run=false

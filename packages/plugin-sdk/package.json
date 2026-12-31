@@ -1,6 +1,6 @@
 {
   "name": "t3code-plugins-sdk",
-  "version": "0.0.0-20261231.2",
+  "version": "0.0.0-20261231.4",
   "description": "Build and preview plugins for the T3 Code community frontend",
   "license": "MIT",
   "repository": {
