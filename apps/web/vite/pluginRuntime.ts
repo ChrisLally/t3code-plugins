@@ -236,27 +236,27 @@ export function discoverUiModules(files: string[]) {
   return [...modules].sort();
 }
 
-export function parseDeclaredHostModules(dts: string): Record<string, string[]> {
+export function parseDocumentedUiTable(markdown: string): Record<string, string[]> {
   const result: Record<string, string[]> = {};
-  const modulePattern = /declare module "(~\/components\/ui\/[^"]+)"\s*\{([\s\S]*?)^\}/gm;
-  for (const match of dts.matchAll(modulePattern)) {
+  for (const line of markdown.split("\n")) {
+    const match = line.match(/^\|\s*`(~\/components\/ui\/[^`]+)`\s*\|\s*([^|]+)\|/);
+    if (!match) continue;
     const moduleId = match[1]!;
-    const body = match[2]!;
-    const exports = Array.from(
-      body.matchAll(/^\s*export\s+(?:function|const)\s+([A-Za-z0-9_]+)/gm),
-      (m) => m[1]!,
-    ).toSorted();
+    const exports = Array.from(match[2]!.matchAll(/`([A-Za-z0-9_]+)`/g), (m) => m[1]!).toSorted();
+    if (!exports.length || result[moduleId])
+      throw Error("Invalid UI documentation row: " + moduleId);
     result[moduleId] = exports;
   }
+  if (!Object.keys(result).length) throw Error("No supported UI exports found in plugins-ui.md");
   return result;
 }
 
 export function hostInventory(available: Map<string, string[]>) {
-  const types = NodeFS.readFileSync(
-    NodePath.resolve(import.meta.dirname, "../../../packages/plugin-sdk/host.d.ts"),
+  const docs = NodeFS.readFileSync(
+    NodePath.resolve(import.meta.dirname, "../../../docs/user/plugins-ui.md"),
     "utf8",
   );
-  const supported = parseDeclaredHostModules(types);
+  const supported = parseDocumentedUiTable(docs);
   for (const [key, names] of Object.entries(supported)) {
     for (const name of names) {
       if (!available.get(key)?.includes(name))

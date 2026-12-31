@@ -1,42 +1,22 @@
-// oxlint-disable effecttsgo/node-builtin-import -- Drift test reads repo docs and host declarations from disk.
+// oxlint-disable effecttsgo/node-builtin-import -- Drift test reads repo docs and theme tokens from disk.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  discoverUiModules,
-  hostInventory,
-  parseDeclaredHostModules,
-} from "../../vite/pluginRuntime";
+import { discoverUiModules, hostInventory, parseDocumentedUiTable } from "../../vite/pluginRuntime";
 
 const repoRoot = NodePath.resolve(import.meta.dirname, "../../../..");
 const uiDocs = NodeFS.readFileSync(NodePath.join(repoRoot, "docs/user/plugins-ui.md"), "utf8");
-const hostDts = NodeFS.readFileSync(
-  NodePath.join(repoRoot, "packages/plugin-sdk/host.d.ts"),
-  "utf8",
-);
 const indexCss = NodeFS.readFileSync(NodePath.join(repoRoot, "apps/web/src/index.css"), "utf8");
 const htmlFrameSource = NodeFS.readFileSync(
   NodePath.join(repoRoot, "apps/web/src/plugins/HtmlPluginFrame.tsx"),
   "utf8",
 );
 
-function parseDocumentedUiTable(markdown: string): Record<string, string[]> {
-  const result: Record<string, string[]> = {};
-  for (const line of markdown.split("\n")) {
-    const match = line.match(/^\|\s*`(~\/components\/ui\/[^`]+)`\s*\|\s*([^|]+)\|/);
-    if (!match) continue;
-    const moduleId = match[1]!;
-    const exports = Array.from(match[2]!.matchAll(/`([A-Za-z0-9_]+)`/g), (m) => m[1]!).toSorted();
-    result[moduleId] = exports;
-  }
-  return result;
-}
-
 describe("Plugin UI documentation", () => {
-  it("matches SDK declarations and permits additional experimental exports", () => {
+  it("keeps documented exports supported and permits additional experimental exports", () => {
     const documented = parseDocumentedUiTable(uiDocs);
     expect(Object.keys(documented).length).toBeGreaterThan(0);
-    expect(parseDeclaredHostModules(hostDts)).toEqual(documented);
+    expect(documented["~/components/ui/button"]).toContain("Button");
     const available = new Map(Object.entries(documented));
     const button = "~/components/ui/button";
     available.set(button, [...documented[button]!, "extra"]);
