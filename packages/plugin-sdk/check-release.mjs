@@ -71,6 +71,29 @@ try {
  } finally {await server.close()}
  `,
   );
+  // Exercise the packed ambient modules in a plugin with no T3 checkout or private dependencies.
+  NodeFS.writeFileSync(
+    NodePath.join(app, "src/sdk-check.tsx"),
+    `
+import { Button, type ButtonProps } from "~/components/ui/button";
+import { Table, TableCell } from "~/components/ui/table";
+import { QRCodeSvg } from "~/components/ui/qr-code";
+import { toastManager } from "~/components/ui/toast";
+const props: ButtonProps = {variant:"outline",size:"sm"};
+<Button {...props}>Save</Button>;
+<Table><tbody><tr><TableCell colSpan={2}>OK</TableCell></tr></tbody></Table>;
+<QRCodeSvg value="T3" level="M"/>;
+toastManager.add({title:"OK"});
+// @ts-expect-error a missing or widened button type should fail this check
+<Button size="colossal"/>;
+// @ts-expect-error table cell props inherit numeric colSpan
+<TableCell colSpan="wrong"/>;
+// @ts-expect-error invalid QR correction level
+<QRCodeSvg value="T3" level="unknown"/>;
+// @ts-expect-error thread IDs are branded
+toastManager.add({data:{threadId:"unbranded"}});
+`,
+  );
   console.log(run(app, "pnpm", "run", "build"));
   const manifest = JSON.parse(NodeFS.readFileSync(NodePath.join(app, "plugin.json"), "utf8"));
   const header = NodeFS.readFileSync(NodePath.join(app, entry), "utf8").split("\n")[0];

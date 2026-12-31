@@ -9,13 +9,16 @@
     "directory": "packages/plugin-sdk"
   },
   "files": [
-    "host.d.ts",
+    "generated",
     "preview-themes.json",
     "types.d.ts",
     "vite.d.mts",
     "vite.mjs"
   ],
   "type": "module",
+  "imports": {
+    "#ui/*": "./generated/ui/*.d.ts"
+  },
   "exports": {
     "./vite": {
       "types": "./vite.d.mts",
@@ -25,16 +28,21 @@
       "types": "./types.d.ts"
     },
     "./host": {
-      "types": "./host.d.ts"
+      "types": "./generated/host.d.ts"
     }
   },
   "scripts": {
+    "prepack": "node --experimental-strip-types generate-host.mjs",
+    "generate:host": "node --experimental-strip-types generate-host.mjs",
     "check:release": "node check-release.mjs",
     "generate:themes": "node --experimental-strip-types generate-preview-themes.mjs",
     "test": "pnpm run generate:themes --check && node --test vite.test.mjs"
   },
   "devDependencies": {
-    "@types/react": "catalog:"
+    "@types/react": "catalog:",
+    "rollup": "4.71.1",
+    "rollup-plugin-dts": "6.5.1",
+    "typescript": "6.0.3"
   },
   "engines": {
     "node": ">=22.14"
