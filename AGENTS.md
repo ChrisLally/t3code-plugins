@@ -38,11 +38,11 @@ The build uses the root `.node-version` and the pnpm version in `package.json`. 
 
 Run one publisher at a time. Before retrying a failed build, check GitHub for a draft, tag or published release. For a local release, use `pnpm release:frontend --publish` with an authenticated GitHub CLI, tags and full history from a clean checkout of current `main`. After publishing, check the target commit, latest tag, [ZIP and checksum](docs/user/plugins.md#verify-the-zip) and extracted `VERSION.txt`. Keep the installation ID stable across releases so existing Settings installs remain visible.
 
-## Staging npm releases
+## Publishing npm releases
 
-With explicit approval, run **Stage SDK on npm** or **Stage CLI on npm** from GitHub Actions on `main`. Both are manual. The build sets the UTC date and increments that package’s latest published counter in the runner only. It tests and packs the package before a separate job stages the archive with provenance. Only stage one candidate per package at a time. Check npm’s Staged Packages before retrying a run. A maintainer must review and approve the candidate on npm to publish it as `latest`.
+With explicit approval, run **Publish SDK on npm** or **Publish CLI on npm** from GitHub Actions on `main`. Both are manual. The build sets the UTC date and increments that package’s latest published counter in the runner only. After tests pass, a separate job publishes the tested archive directly as `latest` with provenance. Check the workflow result and npm registry before retrying. Registry processing can take several minutes.
 
-Keep the GitHub `npm` environment restricted to the `main` branch. In npm Trusted Publisher, allow only staging from `ChrisLally/t3code-plugins` with environment `npm` and the corresponding workflow filename (`publish-sdk.yml` for `t3code-plugins-sdk`, `publish-cli.yml` for `t3code-plugins`). No npm token is needed.
+Keep the GitHub `npm` environment restricted to the `main` branch. In npm Trusted Publisher, allow `npm publish` from `ChrisLally/t3code-plugins` with environment `npm` and the corresponding workflow filename (`publish-sdk.yml` for `t3code-plugins-sdk`, `publish-cli.yml` for `t3code-plugins`). Separate dist-tag management and a stored npm token are unnecessary.
 
 ## Updating an installed frontend
 

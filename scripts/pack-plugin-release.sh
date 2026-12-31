@@ -32,4 +32,4 @@ if [[ $1 == sdk ]]; then
   git clone --quiet --depth 1 --branch main https://github.com/ChrisLally/t3code-plugin-catalog.git "$catalog"
   pnpm --dir "$dir" run check:release --catalog "$catalog" --archive "$archive"
 fi
-npm stage publish "$archive" --dry-run --access public --tag latest --ignore-scripts
+npm publish "$archive" --dry-run --access public --tag latest --ignore-scripts

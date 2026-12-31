@@ -1,4 +1,4 @@
-name: Stage CLI on npm
+name: Publish CLI on npm
 on: workflow_dispatch
 permissions: {}
 concurrency: npm-CLI
@@ -27,7 +27,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  stage:
+  publish:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -42,4 +42,4 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: t3code-plugins
-      - run: npm stage publish ./t3code-plugins-0.0.0-*.tgz --access public --tag latest --provenance --ignore-scripts
+      - run: npm publish ./t3code-plugins-0.0.0-*.tgz --access public --tag latest --provenance --ignore-scripts
