@@ -3,7 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { searchForWorkspaceRoot, type Plugin } from "vite-plus";
 
-const externalImports = new Map<string, string[]>([
+export const pluginHostImports = new Map<string, string[]>([
   ["@base-ui/react/menu", ["Menu"]],
   ["@base-ui/react/radio", ["Radio"]],
   ["@base-ui/react/tabs", ["Tabs"]],
@@ -278,7 +278,7 @@ export function hostInventory(available: Map<string, string[]>) {
 export function pluginTestConfig(directory: string | undefined) {
   if (!directory) return {};
   const web = NodePath.resolve(import.meta.dirname, "..");
-  const packages = Array.from(externalImports.keys()).map((id) =>
+  const packages = Array.from(pluginHostImports.keys()).map((id) =>
     id
       .split("/")
       .slice(0, id.startsWith("@") ? 2 : 1)
@@ -320,7 +320,7 @@ export function pluginRuntime(): Plugin {
           lines.push(`import * as ${name} from "${key}";`);
           fields.push(`"${key}":${name}`);
         }
-        for (const [key, names] of externalImports) {
+        for (const [key, names] of pluginHostImports) {
           const exports = [...names].map((name, index) => [name, "m" + lines.length + "_" + index]);
           lines.push(`import {${exports.map(([a, b]) => a + " as " + b)}} from "${key}";`);
           fields.push(`"${key}":{${exports.map(([a, b]) => a + ":" + b)}}`);
@@ -337,7 +337,7 @@ export function pluginRuntime(): Plugin {
         (chunk) => chunk.type === "chunk" && Object.hasOwn(chunk.modules, virtualId),
       );
       if (!bridgeChunk) return;
-      const available = new Map(externalImports);
+      const available = new Map(pluginHostImports);
       // Node adds a synthetic "module.exports" key to CommonJS namespaces.
       available.set("react", ["default", ...Object.keys((await import("react")).default)]);
       available.set("react/jsx-runtime", [

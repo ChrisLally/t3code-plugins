@@ -8,6 +8,7 @@ import {
   checkFrontendUpdate,
   repo,
   repoUrl,
+  releases,
   runningVersion,
   useFrontendUpdate,
 } from "./frontendUpdates";
@@ -34,7 +35,11 @@ export function FrontendUpdateRow() {
   const policy = usePrimaryManagedPolicy();
   const { available, checking, checked, error } = useFrontendUpdate();
   const id = setting("frontend-version").id;
-  const title = runningVersion ? <VersionTitle version={runningVersion} /> : "Version";
+  const title = runningVersion ? (
+    <VersionTitle version={runningVersion} releaseUrl={releases + "/tag/v" + runningVersion} />
+  ) : (
+    "Version"
+  );
   if (policy?.limits?.updates?.mode === "off")
     return <SettingsRow id={id} title={title} description="Your organization manages updates." />;
   if (!runningVersion)
