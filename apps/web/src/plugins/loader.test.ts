@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { jsEntry, type Installed } from "./catalog";
-import { activateSnapshot, checkImports, load } from "./loader";
+import { checkImports } from "./hostImports";
+import { activateSnapshot, load } from "./loader";
 import { packageRevision } from "./package";
 
 const modules = {

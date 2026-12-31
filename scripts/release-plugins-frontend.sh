@@ -40,6 +40,9 @@ echo "Building $VITE_PLUGINS_RELEASE from $sha in $out"
   node --test apps/web/scripts/plugins.test.mjs
   T3CODE_WEB_SOURCEMAP=0 NODE_OPTIONS=--max-old-space-size=6144 \
     pnpm --dir apps/web exec vp build --outDir "$out/t3code-plugins"
+  git clone --quiet --bare --depth 1 --branch main --single-branch \
+    https://github.com/ChrisLally/t3code-plugin-catalog.git "$out/catalog.git"
+  node apps/web/scripts/check-catalog.mjs "$out/t3code-plugins/plugin-host.json" "$out/catalog.git"
   cd "$out"
   # Settings keys installed snapshots and approvals by installation.
   # Keep this release namespace stable and omit checkout paths and plugins.
