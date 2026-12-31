@@ -1,6 +1,6 @@
 import { randomUUID } from "~/lib/utils";
 import * as React from "react";
-import type { FrontendPlugin } from "./types";
+import type { FrontendPlugin, PluginActivateContext } from "./types";
 import { jsEntry, type Installed } from "./catalog";
 import { packageRevision, pluginMetadata } from "./package";
 import { checkImports, importsPrefix } from "./hostImports";
@@ -113,7 +113,7 @@ export async function activateSnapshot(
 
 function activateFactory(activate: unknown, item: Installed) {
   if (typeof activate !== "function") throw new Error("Missing default plugin factory.");
-  const plugin: FrontendPlugin = activate({ React });
+  const plugin: FrontendPlugin = activate({ React } satisfies PluginActivateContext);
   if (plugin?.id !== item.id) throw new Error("Plugin ID does not match its manifest.");
   return plugin;
 }

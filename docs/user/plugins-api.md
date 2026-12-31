@@ -33,7 +33,7 @@ Use a transparent PNG or WebP for a mask. Its alpha channel defines the shape. A
 
 ## JavaScript factory result
 
-See [FrontendPlugin and component props](https://github.com/ChrisLally/t3code-plugins/blob/main/apps/web/src/plugins/types.ts) (or import from `"t3code-plugins-sdk/types"`) for the exact types, and [Plugin UI and theme reference](./plugins-ui.md) for host UI components and CSS variables. Only `id` is required.
+See [FrontendPlugin and component props](https://github.com/ChrisLally/t3code-plugins/blob/main/packages/plugin-sdk/types.d.ts) (or import from `"t3code-plugins-sdk/types"`) for the exact types, and [Plugin UI and theme reference](./plugins-ui.md) for host UI components and CSS variables. Only `id` is required.
 
 | Field                                                                        | Behavior                                                                                                                                                            |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

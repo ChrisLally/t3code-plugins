@@ -20,18 +20,25 @@ export interface PluginContextMenuItem {
   readonly disabled?: boolean;
 }
 
-export interface ProjectMenuContributor {
-  readonly getItems: (group: unknown) => readonly PluginContextMenuItem[];
-  readonly onSelect: (group: unknown, actionId: string) => void;
+// The frontend supplies its native types here. Standalone authors only need React.
+interface HostTypes {
+  readonly project: unknown;
+  readonly menuItem: PluginContextMenuItem;
+  readonly accountPage: string;
 }
 
-export type ProjectMenuContributorComponent = ComponentType<{
-  readonly onRegister: (contributor: ProjectMenuContributor | null) => void;
+export interface ProjectMenuContributor<Host extends HostTypes = HostTypes> {
+  readonly getItems: (group: Host["project"]) => readonly Host["menuItem"][];
+  readonly onSelect: (group: Host["project"], actionId: string) => void;
+}
+
+export type ProjectMenuContributorComponent<Host extends HostTypes = HostTypes> = ComponentType<{
+  readonly onRegister: (contributor: ProjectMenuContributor<Host> | null) => void;
 }>;
 
-export interface AccountDialogReplacementProps {
+export interface AccountDialogReplacementProps<Host extends HostTypes = HostTypes> {
   readonly open: boolean;
-  readonly initialPage: string;
+  readonly initialPage: Host["accountPage"];
   readonly onClose: () => void;
   readonly onReadyChange: (ready: boolean) => void;
 }
@@ -104,7 +111,7 @@ export interface PluginSurfaceProps {
   readonly workspaceRoot: string | undefined;
 }
 
-export interface FrontendPlugin {
+export interface FrontendPlugin<Host extends HostTypes = HostTypes> {
   readonly id: string;
   /** Optional controls for the running plugin's settings dialog. */
   readonly SettingsPanel?: ComponentType;
@@ -119,9 +126,9 @@ export interface FrontendPlugin {
     readonly appearanceToggles?: readonly AppearanceToggle[];
     readonly sidebarFooter?: readonly PluginContribution<ComponentType>[];
     readonly projectSettings?: readonly PluginContribution<
-      ComponentType<{ readonly group: unknown }>
+      ComponentType<{ readonly group: Host["project"] }>
     >[];
-    readonly projectMenu?: readonly PluginContribution<ProjectMenuContributorComponent>[];
+    readonly projectMenu?: readonly PluginContribution<ProjectMenuContributorComponent<Host>>[];
     readonly toolsWrapper?: readonly PluginContribution<
       ComponentType<{ readonly children: ReactNode }>
     >[];
@@ -129,7 +136,7 @@ export interface FrontendPlugin {
   };
   readonly replace?: {
     readonly settingsAccount?: ComponentType<SettingsAccountReplacementProps>;
-    readonly accountDialog?: ComponentType<AccountDialogReplacementProps>;
+    readonly accountDialog?: ComponentType<AccountDialogReplacementProps<Host>>;
     readonly toolsMcpPanel?: PluginToolsMcpReplacement;
   };
 }

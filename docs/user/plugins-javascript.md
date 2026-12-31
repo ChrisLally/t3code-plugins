@@ -69,4 +69,4 @@ export default function activate({ React }) {
 }
 ```
 
-See `PluginSurfaceProps` in `apps/web/src/plugins/types.ts` for the thread and project fields. Use the supplied environment ID and workspace root together for file operations. The root may be a worktree or unavailable. Check file permissions before editing. HTML plugins continue to use their sandboxed frame.
+See `PluginSurfaceProps` in `t3code-plugins-sdk/types` for the thread and project fields. Use the supplied environment ID and workspace root together for file operations. The root may be a worktree or unavailable. Check file permissions before editing. HTML plugins continue to use their sandboxed frame.
