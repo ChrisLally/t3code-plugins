@@ -60,8 +60,14 @@ const settings = [
           <strong>Installed plugins</strong>
           <button type="button" class="browse primary" disabled aria-haspopup="dialog"><Icon name="plus" /><span>Install<span class="suffix"> plugin</span></span></button>
         </div>
-        <p class="empty" role="status" data-load>Loading plugins…</p>
         <div class="list">
+          <div role="status" data-load aria-label="Loading plugins">
+            {[1,2,3].map(() => (
+              <div class="row placeholder" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+            ))}
+          </div>
           <template data-plugins>
             <div class="row">
               <button type="button" class="details" aria-haspopup="dialog">
@@ -329,6 +335,11 @@ const settings = [
   .primary:enabled:hover { background: #ddd; color: #111; }
   .list { margin: 0 2em 1em; border-radius: 0.9em; background: #181818; }
   .row { position: relative; padding: 0.8em 1.15em; border-bottom: 1px solid #292929; }
+  .placeholder { pointer-events: none; height: 4.25em; gap: 1em; }
+  .placeholder span { background: #303030; border-radius: 0.3em; width: 1.25em; height: 1.25em; }
+  .placeholder span:nth-child(2) { width: 32%; height: 0.75em; margin-right: auto; }
+  .placeholder:nth-child(2) span:nth-child(2) { width: 21%; }
+  .placeholder span:last-child { width: 2.6em; height: 1.5em; border-radius: 1em; margin-right: 1.5em; }
   .row:hover { background: #202020; }
   .details { flex: 1; min-width: 0; gap: 1em; }
   .details::after { content: ""; position: absolute; inset: 0; }

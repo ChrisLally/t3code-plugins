@@ -4,36 +4,76 @@ declare const Response: typeof Worker.Response;
 declare const caches: Worker.CacheStorage;
 import { loadCatalog, loadDetail, ttl, type Plugin } from "./catalog";
 
-async function cached<T>(key: URL, load: () => Promise<T>): Promise<T> {
+// Keep the last successful response available after the five-minute refresh window.
+const cacheHeaders = { "Cache-Control": "public, max-age=86400" };
+
+async function catalog(url: URL, ctx: Worker.ExecutionContext, requestedId?: string) {
   const cache = await caches.open("plugin-catalog");
-  const hit = await cache.match(key.href);
-  if (hit) return hit.json<T>();
-  const value = await load();
-  await cache.put(
-    key.href,
-    Response.json(value, {
-      headers: { "Cache-Control": "public, max-age=" + ttl },
-    }),
-  );
-  return value;
+  const key = new URL("/api/catalog", url).href;
+  const hit = await cache.match(key);
+  async function refresh() {
+    const plugins = await loadCatalog();
+    // oxlint-disable-next-line effecttsgo/global-date -- The edge cache outlives individual Worker requests.
+    const headers = { ...cacheHeaders, "X-Refresh-After": String(Date.now() + ttl * 1000) };
+    await cache.put(key, Response.json(plugins, { headers }));
+    return plugins;
+  }
+  if (!hit) return refresh();
+  const plugins = await hit.json<Plugin[]>();
+  // oxlint-disable-next-line effecttsgo/global-date -- Compare against the cached absolute deadline.
+  if (Date.now() >= Number(hit.headers.get("X-Refresh-After"))) {
+    // A newly shared URL may be newer than this edge's cached listing.
+    if (requestedId && !plugins.some((plugin) => plugin.id === requestedId)) return refresh();
+    // Avoid retrying GitHub on every visit during a burst or outage.
+    async function refreshInBackground() {
+      const marker = key + "/refresh";
+      if (await cache.match(marker)) return;
+      await cache.put(
+        marker,
+        new Response("pending", { headers: { "Cache-Control": "public, max-age=30" } }),
+      );
+      await refresh();
+    }
+    ctx.waitUntil(
+      refreshInBackground().catch((error) => {
+        // oxlint-disable-next-line effecttsgo/global-console -- Preserve the last good snapshot on errors.
+        console.error("Plugin catalog refresh failed", error);
+      }),
+    );
+  }
+  return plugins;
+}
+
+async function cachedDetail(url: URL, plugin: Plugin) {
+  const cache = await caches.open("plugin-catalog");
+  const key = new URL(`/api/catalog/${plugin.sha}/${plugin.id}`, url).href;
+  const hit = await cache.match(key);
+  if (hit) return hit.json<Awaited<ReturnType<typeof loadDetail>>>();
+  const data = await loadDetail(plugin);
+  await cache.put(key, Response.json(data, { headers: cacheHeaders }));
+  return data;
 }
 
 export default {
-  async fetch(request: Worker.Request, env: { ASSETS: Worker.Fetcher }) {
+  async fetch(
+    request: Worker.Request,
+    env: { ASSETS: Worker.Fetcher },
+    ctx: Worker.ExecutionContext,
+  ) {
     const url = new URL(request.url);
     const detail = /^\/catalog\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(url.pathname);
     if (!detail && url.pathname !== "/api/catalog") return env.ASSETS.fetch(request);
     if (request.method !== "GET" && request.method !== "HEAD")
       return new Response(null, { status: 405 });
     try {
-      const plugins = await cached<Plugin[]>(new URL("/api/catalog", url), loadCatalog);
+      const plugins = await catalog(url, ctx, detail?.[1]);
       const headers = { "Cache-Control": "no-store" };
       if (!detail) return Response.json(plugins, { headers });
       const plugin = plugins.find((item) => item.id === detail[1]);
       if (!plugin) return env.ASSETS.fetch(request);
       const [shell, data] = await Promise.all([
         env.ASSETS.fetch(new URL("/plugin-detail/", url).href),
-        cached(new URL(`/api/catalog/${plugin.sha}/${plugin.id}`, url), () => loadDetail(plugin)),
+        cachedDetail(url, plugin),
       ]);
       if (!shell.ok) throw Error("Missing plugin detail template");
       return new HTMLRewriter()

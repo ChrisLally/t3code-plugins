@@ -1,20 +1,40 @@
-import { loadCatalog, loadDetail, ttl } from "./catalog.ts";
+import { loadCatalog, loadDetail, ttl, type Plugin } from "./catalog.ts";
 
 // Blume serves the site directly in development, without Cloudflare's asset binding.
 export function devCatalog() {
-  let current: ReturnType<typeof loadCatalog> | undefined;
+  let current: Plugin[] | undefined;
+  let pending: Promise<Plugin[]> | undefined;
   let expires = 0;
-  return async (path: string) => {
-    if (!current || performance.now() >= expires) {
-      expires = performance.now() + ttl * 1000;
-      current = loadCatalog().catch((error) => {
-        current = undefined;
-        throw error;
+
+  function refresh() {
+    pending ??= loadCatalog()
+      .then((plugins) => {
+        current = plugins;
+        expires = performance.now() + ttl * 1000;
+        return plugins;
+      })
+      .finally(() => {
+        pending = undefined;
       });
+    return pending;
+  }
+
+  return async (path: string) => {
+    const listing = path === "/api/catalog";
+    const find = (item: Plugin) => path === "/api/catalog/" + item.id;
+    if (!current || performance.now() >= expires) {
+      if (!current || (!listing && !current.some(find))) {
+        await refresh();
+      } else if (!pending) {
+        void refresh().catch((error) => {
+          expires = performance.now() + 30000;
+          // oxlint-disable-next-line effecttsgo/global-console -- Report failures in the Blume dev server.
+          console.error("Plugin catalog refresh failed", error);
+        });
+      }
     }
-    const plugins = await current;
-    if (path === "/api/catalog") return plugins;
-    const plugin = plugins.find((item) => path === "/api/catalog/" + item.id);
+    if (listing) return current;
+    const plugin = current?.find(find);
     return plugin && loadDetail(plugin);
   };
 }

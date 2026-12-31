@@ -7,7 +7,7 @@ seo:
 
 Open **Settings → Plugins → Install plugin → Browse**. The [community catalog](https://github.com/ChrisLally/t3code-plugin-catalog) is included. Filter by catalog to check where a plugin comes from.
 
-[Browse community plugins](https://plugins.christopherlally.com/catalog) to see screenshots, permissions and source files. To install one, copy its installation URL and paste it into **Install plugin → GitHub**. New listings and changes can take about five minutes to appear on the website. Desktop fetches the latest files from the catalog’s main branch.
+[Browse community plugins](https://plugins.christopherlally.com/catalog) to see screenshots, permissions and source files. To install one, copy its installation URL and paste it into **Install plugin → GitHub**. The website refreshes in the background, so recent changes may take a few minutes to appear. Desktop fetches the latest files from the catalog’s main branch.
 
 [Preview a GitHub plugin](https://plugins.christopherlally.com/preview) by pasting a public repository, plugin folder or `plugin.json` link. For a repository with a `marketplace.json`, choose a plugin from the list. Share the resulting URL to let others inspect the current manifest without installing the plugin.
 

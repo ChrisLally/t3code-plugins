@@ -57,6 +57,8 @@ export async function populate(root: HTMLElement) {
   } catch (error) {
     // oxlint-disable-next-line effecttsgo/global-console -- Report catalog failures in the native runtime.
     console.error(error);
+    status.removeAttribute("aria-label");
+    status.className = "empty";
     status.textContent = "Couldn’t load plugins. ";
     const retry = document.createElement("button");
     retry.textContent = "Retry";

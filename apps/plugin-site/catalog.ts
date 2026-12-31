@@ -11,12 +11,19 @@ import { checked, pluginMetadata, verifyImage } from "../web/src/plugins/package
 const repo = "ChrisLally/t3code-plugin-catalog";
 export const ttl = 300;
 
-async function read(url: string) {
-  const response = await fetch(url, {
-    headers: { "User-Agent": "t3code-plugins-site" },
-    signal: AbortSignal.timeout(15000),
-    redirect: "error",
-  });
+async function read(url: string, optional = false) {
+  const request = () =>
+    fetch(url, {
+      headers: { "User-Agent": "t3code-plugins-site" },
+      signal: AbortSignal.timeout(15000),
+      redirect: "error",
+    });
+  let response = await request();
+  if (response.status >= 500) {
+    await response.body?.cancel();
+    response = await request();
+  }
+  if (optional && response.status === 404) return response;
   if (!response.ok) throw Error(`Catalog request failed (${response.status}): ${url}`);
   return response;
 }
@@ -83,12 +90,7 @@ export type Plugin = Awaited<ReturnType<typeof loadCatalog>>[number];
 
 export async function loadDetail(plugin: Plugin) {
   const images = { ...plugin.images };
-  const response = await fetch(plugin.folder + "/README.md", {
-    signal: AbortSignal.timeout(15000),
-    redirect: "error",
-    headers: { "User-Agent": "t3code-plugins-site" },
-  });
-  if (!response.ok && response.status !== 404) throw Error("Cannot load plugin README");
+  const response = await read(plugin.folder + "/README.md", true);
   const readme = response.ok
     ? micromark(checked(await response.text()).replace(/^# .+\r?\n/, ""))
     : undefined;

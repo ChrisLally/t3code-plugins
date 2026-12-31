@@ -10,7 +10,9 @@ import PluginMark from "../../PluginMark.astro";
     <p>Community plugins for T3 Code Desktop. <a href="/plugins-catalog">Manage catalogs →</a> · <a href="/preview">Preview from GitHub →</a></p>
     <catalog-browser>
       <label><Icon name="search" /><input type="search" placeholder="Search plugins" aria-label="Search plugins" /></label>
-      <p data-load role="status">Loading plugins…</p>
+      <div class="grid" data-load role="status" aria-label="Loading plugins">
+        {[1,2,3,4].map(() => <div class="placeholder" aria-hidden="true"></div>)}
+      </div>
       <div class="grid">
         <template data-plugins>
           <a href="/catalog">
@@ -58,6 +60,7 @@ import PluginMark from "../../PluginMark.astro";
   label:focus-within { border-color: currentColor; }
   input { flex: 1; min-width: 0; outline: none; font-size: 1rem; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: 1rem; margin-top: 1rem; }
+  .placeholder { height: 10rem; border-radius: 1rem; background: var(--blume-muted); }
   .grid a:not([hidden]) { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.75rem; padding: 1.25rem; border: 1px solid var(--blume-border); border-radius: 1rem; }
   .grid a:hover, .grid a:focus-visible { background: var(--blume-muted); }
   .description { grid-column: 1 / -1; font-size: 0.9375rem; color: var(--blume-muted-foreground); }

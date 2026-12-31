@@ -31,9 +31,11 @@ For build watch paths, include `apps/plugin-site/*`, `docs/user/plugins*`,
 ## Community catalog
 
 The Worker reads [the public catalog](https://github.com/ChrisLally/t3code-plugin-catalog)
-on demand and caches the list for five minutes at each Cloudflare location.
+on demand. After five minutes, the next visit gets the cached list while the
+Worker refreshes it in the background. Each location can keep the last successful
+response for up to a day. A cold cache needs a successful GitHub request.
 Publish changes to the catalog’s `main` branch. No website build is needed.
-Reload an open page to see changes after the cache expires.
+Reload an open page to see changes after the refresh completes.
 
 The demo and Browse use `/api/catalog`. Each `/catalog/<name>` page loads its
 README and screenshots from the same commit as the listing. The source link
