@@ -12,6 +12,7 @@ export interface Installed {
   version?: string;
   description?: string;
   author?: string;
+  license?: string;
   repository?: string;
   icon?: PluginIcon;
   screenshots?: PluginScreenshot[];
@@ -142,6 +143,11 @@ export function parseScreenshots(value: unknown): PluginScreenshot[] | undefined
   });
 }
 
+export function pluginReadmeUrl(value: string) {
+  const url = URL.parse(value);
+  return url?.protocol === "https:" && !url.username && !url.password ? url.href : undefined;
+}
+
 export function parseRepositoryUrl(value: unknown): string | undefined {
   if (value === undefined) return undefined;
   if (typeof value !== "string") throw Error("Invalid plugin.json repository URL.");
@@ -208,6 +214,7 @@ export function parseCatalog(value: unknown): Catalog {
       (item.version !== undefined && (typeof item.version !== "string" || !item.version.trim())) ||
       (item.title !== undefined && (typeof item.title !== "string" || !item.title.trim())) ||
       (item.author !== undefined && (typeof item.author !== "string" || !item.author.trim())) ||
+      (item.license !== undefined && (typeof item.license !== "string" || !item.license.trim())) ||
       (item.description !== undefined &&
         (typeof item.description !== "string" || !item.description.trim())) ||
       typeof item.revision !== "string" ||

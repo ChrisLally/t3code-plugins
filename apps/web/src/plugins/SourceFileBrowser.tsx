@@ -9,9 +9,11 @@ import {
 } from "~/pierre-tree-theme";
 import { useState, useEffect, lazy, Suspense, type ReactNode } from "react";
 import { PencilIcon } from "lucide-react";
+import { pluginReadmeUrl } from "./catalog";
 import { SourceFileHeader, type SourceLocation } from "./SourceFileHeader";
 import { revealSourceFolder } from "./sourceTree";
 import { SourceTreeContext } from "./sourceTreeContext";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Button } from "~/components/ui/button";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { createMarkdownRenderer } from "~/components/chat/markdownRenderer";
@@ -30,10 +32,24 @@ const markdownRenderer = createMarkdownRenderer({
     breaks: false,
     escapeHtml: true,
     insights: false,
-    extensions: { inert: true },
+    extensions: {},
   },
-  components: {},
-  urlTransform: () => "",
+  components: {
+    a: ({ href, children }) =>
+      href ? (
+        <SharedTooltipTrigger
+          label={href}
+          render={<a href={href} target="_blank" rel="noopener noreferrer" className="underline" />}
+        >
+          {children}
+        </SharedTooltipTrigger>
+      ) : (
+        <span>{children}</span>
+      ),
+    img: ({ alt }) => <span>{alt || "[image]"}</span>,
+  },
+  urlTransform: (url, key, node) =>
+    node.tagName === "a" && key === "href" ? (pluginReadmeUrl(url) ?? "") : "",
 });
 
 export function SourceMarkdown({ text }: { readonly text: string }) {

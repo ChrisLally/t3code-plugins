@@ -132,6 +132,15 @@ export function PluginOverview({
                 {item.version}
               </Badge>
             )}
+            {item.license && (
+              <Badge
+                size="sm"
+                variant="outline"
+                className="max-w-full whitespace-normal wrap-anywhere"
+              >
+                {item.license} license
+              </Badge>
+            )}
           </div>
           {item.author && (
             <p className="text-sm text-muted-foreground wrap-anywhere">By {item.author}</p>

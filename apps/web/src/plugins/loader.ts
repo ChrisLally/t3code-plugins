@@ -38,6 +38,7 @@ export async function load(item: Installed, signal?: AbortSignal) {
       meta.version !== item.version ||
       meta.description !== item.description ||
       meta.author !== item.author ||
+      meta.license !== item.license ||
       meta.repository !== item.repository ||
       meta.apiVersion !== item.apiVersion ||
       JSON.stringify(meta.connect) !== JSON.stringify(item.connect)

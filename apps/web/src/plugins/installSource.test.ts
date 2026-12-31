@@ -641,6 +641,7 @@ it("reads only the T3 namespace and reports unsupported top-level fields", async
     source: "folder",
     manifest: JSON.stringify({
       ...pkg,
+      license: "MIT",
       repository: "https://github.com/ChrisLally/sample-plugin",
       hostModules: true,
       extensions: { ...pkg.extensions, "org.example.other": { hostModules: true } },
@@ -651,6 +652,7 @@ it("reads only the T3 namespace and reports unsupported top-level fields", async
     id: "sample",
     title: "Sample",
     author: "Author",
+    license: "MIT",
     repository: "https://github.com/ChrisLally/sample-plugin",
   });
   expect(result.item.hostModules).toBeUndefined();

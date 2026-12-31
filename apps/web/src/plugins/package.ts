@@ -138,6 +138,9 @@ export function pluginMetadata(text: string) {
     ...(typeof data.description === "string" ? { description: data.description } : {}),
     ...(typeof data.version === "string" ? { version: data.version } : {}),
     ...(typeof author?.name === "string" ? { author: author.name } : {}),
+    ...(typeof data.license === "string" && data.license.trim()
+      ? { license: data.license.trim() }
+      : {}),
     ...(repository ? { repository } : {}),
     ...(icon ? { icon } : {}),
     ...(screenshots ? { screenshots } : {}),
