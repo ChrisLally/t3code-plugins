@@ -2,8 +2,11 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { pluginHostImports } from "../../vite/pluginRuntime";
-import { supportedUiModules } from "../../../../packages/plugin-sdk/vite.mjs";
+import {
+  discoverUiModules,
+  hostInventory,
+  parseDeclaredHostModules,
+} from "../../vite/pluginRuntime";
 
 const repoRoot = NodePath.resolve(import.meta.dirname, "../../../..");
 const uiDocs = NodeFS.readFileSync(NodePath.join(repoRoot, "docs/user/plugins-ui.md"), "utf8");
@@ -15,12 +18,6 @@ const indexCss = NodeFS.readFileSync(NodePath.join(repoRoot, "apps/web/src/index
 const htmlFrameSource = NodeFS.readFileSync(
   NodePath.join(repoRoot, "apps/web/src/plugins/HtmlPluginFrame.tsx"),
   "utf8",
-);
-
-const hostUiEntries = Object.fromEntries(
-  Array.from(pluginHostImports.entries())
-    .filter(([id]) => id.startsWith("~/components/ui/"))
-    .map(([id, exports]) => [id, [...exports].toSorted()]),
 );
 
 function parseDocumentedUiTable(markdown: string): Record<string, string[]> {
@@ -35,35 +32,17 @@ function parseDocumentedUiTable(markdown: string): Record<string, string[]> {
   return result;
 }
 
-function parseDeclaredHostModules(dts: string): Record<string, string[]> {
-  const result: Record<string, string[]> = {};
-  const modulePattern = /declare module "(~\/components\/ui\/[^"]+)"\s*\{([\s\S]*?)^\}/gm;
-  for (const match of dts.matchAll(modulePattern)) {
-    const moduleId = match[1]!;
-    const body = match[2]!;
-    const exports = Array.from(
-      body.matchAll(/^\s*export\s+(?:function|const)\s+([A-Za-z0-9_]+)/gm),
-      (m) => m[1]!,
-    ).toSorted();
-    result[moduleId] = exports;
-  }
-  return result;
-}
-
-describe("Plugin UI docs, Vite helper and host.d.ts stay aligned with pluginRuntime", () => {
-  it("documents every supported ~/components/ui/* module and export in docs/user/plugins-ui.md", () => {
-    expect(parseDocumentedUiTable(uiDocs)).toEqual(hostUiEntries);
-  });
-
-  it("exposes the exact supported ~/components/ui/* map in t3code-plugins-sdk/vite", () => {
-    const normalized = Object.fromEntries(
-      Object.entries(supportedUiModules).map(([id, exports]) => [id, [...exports].toSorted()]),
-    );
-    expect(normalized).toEqual(hostUiEntries);
-  });
-
-  it("declares every supported ~/components/ui/* module and export in t3code-plugins-sdk/host", () => {
-    expect(parseDeclaredHostModules(hostDts)).toEqual(hostUiEntries);
+describe("Plugin UI documentation", () => {
+  it("matches SDK declarations and permits additional experimental exports", () => {
+    const documented = parseDocumentedUiTable(uiDocs);
+    expect(Object.keys(documented).length).toBeGreaterThan(0);
+    expect(parseDeclaredHostModules(hostDts)).toEqual(documented);
+    const available = new Map(Object.entries(documented));
+    const button = "~/components/ui/button";
+    available.set(button, [...documented[button]!, "extra"]);
+    expect(hostInventory(available)[button]?.supportedUiExports).not.toContain("extra");
+    available.set(button, ["extra"]);
+    expect(() => hostInventory(available)).toThrow("Missing supported plugin export");
   });
 
   it("only documents CSS theme tokens that exist in apps/web/src/index.css", () => {
@@ -93,4 +72,20 @@ describe("Plugin UI docs, Vite helper and host.d.ts stay aligned with pluginRunt
 
     expect(documentedHtmlTokens).toEqual(frameTokens);
   });
+});
+
+it("discovers production UI paths once and rejects ambiguous imports", () => {
+  expect(
+    discoverUiModules([
+      "new.tsx",
+      "toast.logic.ts",
+      "widget.test.ts",
+      "widget.browser.test.tsx",
+      "types.d.ts",
+      "test.fixture.ts",
+      "widget.stories.tsx",
+      "widget.dev.tsx",
+    ]),
+  ).toEqual(["~/components/ui/new", "~/components/ui/toast.logic"]);
+  expect(() => discoverUiModules(["dup.ts", "dup.tsx"])).toThrow("Ambiguous plugin UI module");
 });

@@ -1,10 +1,9 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Resolve virtual modules relative to the Vite config.
+import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { searchForWorkspaceRoot, type Plugin } from "vite-plus";
 
-// Keep this list independent of installed plugins. Only the listed ~/components/ui/
-// exports are supported UI imports. Other dependencies follow the current T3 build.
-export const pluginHostImports = new Map<string, string[]>([
+const externalImports = new Map<string, string[]>([
   ["@base-ui/react/menu", ["Menu"]],
   ["@base-ui/react/radio", ["Radio"]],
   ["@base-ui/react/tabs", ["Tabs"]],
@@ -155,197 +154,136 @@ export const pluginHostImports = new Map<string, string[]>([
   ["effect/reactivity/Atom", ["family", "keepAlive", "make", "setIdleTTL", "withLabel"]],
   ["effect/reactivity/AtomRegistry", ["getResult"]],
   ["gt-react", ["T", "useGT", "useMessages"]],
-  ["~/cloud/publicConfig", ["hasCloudPublicConfig"]],
-  ["~/components/AppRouteModal", ["AppRouteModalClose"]],
-  ["~/components/EnvironmentMachineIcon", ["EnvironmentMachineIcon"]],
-  ["~/components/Icons", ["AppleIcon", "GitHubIcon", "GoogleIcon"]],
-  ["~/components/McpServerIcon", ["McpServerIcon"]],
-  ["~/components/ProjectFavicon", ["ProjectFavicon", "ProjectIconGlyph"]],
-  ["~/components/RelativeTime", ["RelativeTime"]],
-  ["~/components/RenderErrorBoundary", ["RenderErrorBoundary"]],
-  ["~/components/T3Wordmark", ["T3Wordmark"]],
-  [
-    "~/components/WorkspaceBreadcrumb",
-    [
-      "WorkspaceBreadcrumb",
-      "WorkspaceBreadcrumbItem",
-      "WorkspaceBreadcrumbSeparator",
-      "WorkspaceBreadcrumbText",
-    ],
-  ],
-  ["~/components/chat/McpSignInAction", ["McpSessionSignIn"]],
-  ["~/components/chat/McpSignInDialog", ["useMcpSignInDialog"]],
-  ["~/components/chat/ProviderInstanceIcon", ["ProviderInstanceIcon"]],
-  ["~/components/chat/markdownRenderer", ["createMarkdownRenderer"]],
-  [
-    "~/components/chat/useProviderWorkspaceSnapshotRefresh",
-    ["useProviderWorkspaceSnapshotRefresh"],
-  ],
-  ["~/components/clerk/T3ConnectAccountPages", ["T3_CONNECT_ACCOUNT_PAGES"]],
-  ["~/components/clerk/clerkLoadFailure", ["useClerkLoadFailed"]],
-  ["~/components/clerk/useT3ConnectAuthPrompt", ["useT3ConnectAuthPrompt"]],
-  [
-    "~/components/files/fileSaveSessions",
-    ["changeFileSaveSession", "dropFileDraft", "saveOverChangedFile", "useFileSaveSession"],
-  ],
-  [
-    "~/components/files/projectFilesQueryState",
-    [
-      "getProjectFileContents",
-      "optimisticFileAtom",
-      "setProjectFileQueryData",
-      "useProjectFileQuery",
-    ],
-  ],
-  ["~/components/mcp/logos/claude.png", ["default"]],
-  ["~/components/mcp/logos/muse.png", ["default"]],
-  ["~/components/mcp/mcpApps", ["MCP_APPS"]],
-  ["~/components/settings/FoldedSettingsSection", ["FoldedSettingsSection"]],
-  ["~/components/settings/McpServerDialog", ["useMcpServerDialog"]],
-  ["~/components/settings/RedactedSensitiveText", ["RedactedSensitiveText"]],
-  ["~/components/settings/SettingsGroup", ["SettingsGroup"]],
-  ["~/components/settings/SettingsScopeContext", ["useSettingsScope"]],
-  ["~/components/settings/SettingsScopeSentence", ["EnvironmentScopeMenu"]],
-  [
-    "~/components/settings/ToolsSettingsPanel",
-    [
-      "AgentIcons",
-      "AgentOption",
-      "EditControl",
-      "McpServerNoteBadge",
-      "McpServerTitle",
-      "RemoveMcpServer",
-      "ServerAddressText",
-    ],
-  ],
-  [
-    "~/components/settings/settingsLayout",
-    ["SettingsPageContainer", "SettingsRow", "SettingsSection"],
-  ],
-  [
-    "~/components/settings/settingsScopeAxis",
-    ["countProjectDisplayNames", "selectProjectAxis", "settingsScopeEnvironmentLabel"],
-  ],
-  [
-    "~/components/ui/alert-dialog",
-    [
-      "AlertDialog",
-      "AlertDialogClose",
-      "AlertDialogDescription",
-      "AlertDialogFooter",
-      "AlertDialogHeader",
-      "AlertDialogPopup",
-      "AlertDialogTitle",
-    ],
-  ],
-  ["~/components/ui/badge", ["Badge"]],
-  ["~/components/ui/button", ["Button", "InlineButton"]],
-  ["~/components/ui/checkbox", ["Checkbox"]],
-  [
-    "~/components/ui/combobox",
-    [
-      "Combobox",
-      "ComboboxEmpty",
-      "ComboboxItem",
-      "ComboboxList",
-      "ComboboxPopup",
-      "ComboboxSearchInput",
-      "ComboboxTrigger",
-    ],
-  ],
-  [
-    "~/components/ui/dialog",
-    [
-      "Dialog",
-      "DialogClose",
-      "DialogDescription",
-      "DialogFooter",
-      "DialogHeader",
-      "DialogPanel",
-      "DialogPopup",
-      "DialogTitle",
-    ],
-  ],
-  ["~/components/ui/input", ["Input"]],
-  ["~/components/ui/input-group", ["InputGroup", "InputGroupAddon", "InputGroupInput"]],
-  ["~/components/ui/label", ["Label"]],
-  [
-    "~/components/ui/menu",
-    [
-      "Menu",
-      "MenuGroup",
-      "MenuGroupLabel",
-      "MenuItem",
-      "MenuPopup",
-      "MenuSeparator",
-      "MenuSub",
-      "MenuSubPopup",
-      "MenuTrigger",
-    ],
-  ],
-  ["~/components/ui/radio-group", ["RadioGroup"]],
-  ["~/components/ui/refresh-icon", ["RefreshIcon"]],
-  [
-    "~/components/ui/select",
-    [
-      "Select",
-      "SelectButton",
-      "SelectContent",
-      "SelectItem",
-      "SelectPopup",
-      "SelectTrigger",
-      "SelectValue",
-    ],
-  ],
-  ["~/components/ui/shared-tooltip", ["SharedTooltipTrigger"]],
-  ["~/components/ui/sidebar", ["SidebarMenu", "SidebarMenuButton", "SidebarMenuItem"]],
-  ["~/components/ui/skeleton", ["Skeleton"]],
-  ["~/components/ui/spinner", ["Spinner"]],
-  ["~/components/ui/switch", ["Switch"]],
-  ["~/components/ui/textarea", ["Textarea"]],
-  ["~/components/ui/toast", ["stackedThreadToast", "toastManager"]],
-  ["~/components/ui/toggle-group", ["Toggle", "ToggleGroup", "ToggleGroupItem"]],
-  ["~/components/ui/tooltip", ["Tooltip", "TooltipPopup", "TooltipTrigger"]],
-  ["~/composerDraftStore", ["useComposerDraftStore"]],
-  ["~/editorPreferences", ["useOpenInPreferredEditor"]],
-  ["~/hooks/useHandleNewThread", ["useHandleNewThread"]],
-  ["~/hooks/useLocalStorage", ["useLocalStorage"]],
-  ["~/hooks/useSettings", ["useClientSettings"]],
-  ["~/hooks/useStableCallback", ["useStableCallback"]],
-  ["~/hooks/useTheme", ["useTheme"]],
-  ["~/lib/clientErrorReporting", ["reportClientError"]],
-  ["~/lib/sideChatPane", ["resolveThreadOpenRoute"]],
-  ["~/lib/utils", ["cn", "randomUUID"]],
-  ["~/localApi", ["ensureLocalApi"]],
-  ["~/plugins/DialogSidebar", ["DialogNavItem", "DialogSidebar"]],
-  ["~/plugins/SourceFileBrowser", ["SourceCodeFile", "SourceFileBrowser", "SourcePreview"]],
-  ["~/plugins/SourceFileHeader", ["SourceFileHeader"]],
-  ["~/plugins/ToolDetailDialog", ["ToolDetailDialog", "ToolDetailPopup"]],
-  ["~/plugins/registry", ["usePluginState"]],
-  ["~/rpc/atomRegistry", ["appAtomRegistry"]],
-  ["~/state/entities", ["readThreadShell", "useProjects"]],
-  ["~/state/environmentAtomList", ["environmentAtomList", "environmentIdsKey"]],
-  ["~/state/environments", ["useEnvironments"]],
-  ["~/state/managedPolicy", ["useManagedPolicy"]],
-  ["~/state/presentation", ["mcpFailuresByEnvironmentAtom"]],
-  ["~/state/query", ["formatEnvironmentQueryError", "useEnvironmentQuery"]],
-  ["~/state/server", ["serverEnvironment"]],
-  ["~/state/session", ["useEnvironmentScope", "useEnvironmentsWithScope"]],
-  ["~/state/use-atom-command", ["useAtomCommand"]],
-  ["~/threadRoutes", ["buildThreadRouteParams"]],
 ]);
+
+const sharedModules = [
+  "~/cloud/publicConfig",
+  "~/components/AppRouteModal",
+  "~/components/EnvironmentMachineIcon",
+  "~/components/Icons",
+  "~/components/McpServerIcon",
+  "~/components/ProjectFavicon",
+  "~/components/RelativeTime",
+  "~/components/RenderErrorBoundary",
+  "~/components/T3Wordmark",
+  "~/components/WorkspaceBreadcrumb",
+  "~/components/chat/McpSignInAction",
+  "~/components/chat/McpSignInDialog",
+  "~/components/chat/ProviderInstanceIcon",
+  "~/components/chat/markdownRenderer",
+  "~/components/chat/useProviderWorkspaceSnapshotRefresh",
+  "~/components/clerk/T3ConnectAccountPages",
+  "~/components/clerk/clerkLoadFailure",
+  "~/components/clerk/useT3ConnectAuthPrompt",
+  "~/components/files/fileSaveSessions",
+  "~/components/files/projectFilesQueryState",
+  "~/components/mcp/logos/claude.png",
+  "~/components/mcp/logos/muse.png",
+  "~/components/mcp/mcpApps",
+  "~/components/settings/FoldedSettingsSection",
+  "~/components/settings/McpServerDialog",
+  "~/components/settings/RedactedSensitiveText",
+  "~/components/settings/SettingsGroup",
+  "~/components/settings/SettingsScopeContext",
+  "~/components/settings/SettingsScopeSentence",
+  "~/components/settings/ToolsSettingsPanel",
+  "~/components/settings/settingsLayout",
+  "~/components/settings/settingsScopeAxis",
+  "~/composerDraftStore",
+  "~/editorPreferences",
+  "~/hooks/useHandleNewThread",
+  "~/hooks/useLocalStorage",
+  "~/hooks/useSettings",
+  "~/hooks/useStableCallback",
+  "~/hooks/useTheme",
+  "~/lib/clientErrorReporting",
+  "~/lib/sideChatPane",
+  "~/lib/utils",
+  "~/localApi",
+  "~/plugins/DialogSidebar",
+  "~/plugins/SourceFileBrowser",
+  "~/plugins/SourceFileHeader",
+  "~/plugins/ToolDetailDialog",
+  "~/plugins/registry",
+  "~/rpc/atomRegistry",
+  "~/state/entities",
+  "~/state/environmentAtomList",
+  "~/state/environments",
+  "~/state/managedPolicy",
+  "~/state/presentation",
+  "~/state/query",
+  "~/state/server",
+  "~/state/session",
+  "~/state/use-atom-command",
+  "~/threadRoutes",
+];
+const lazy = ["~/components/settings/ProjectIconPickerDialog"];
+
+export function discoverUiModules(files: string[]) {
+  const modules = new Set<string>();
+  for (const file of files) {
+    if (
+      !/^[\w-]+(?:\.[\w-]+)*\.tsx?$/.test(file) ||
+      /(?:^|\.)(?:d|test|spec|stories|story|fixtures?|dev|development|mocks?|worker|bench)\./i.test(
+        file,
+      )
+    )
+      continue;
+    const id = "~/components/ui/" + file.replace(/\.tsx?$/, "");
+    if (modules.has(id)) throw Error("Ambiguous plugin UI module: " + id);
+    modules.add(id);
+  }
+  return [...modules].sort();
+}
+
+export function parseDeclaredHostModules(dts: string): Record<string, string[]> {
+  const result: Record<string, string[]> = {};
+  const modulePattern = /declare module "(~\/components\/ui\/[^"]+)"\s*\{([\s\S]*?)^\}/gm;
+  for (const match of dts.matchAll(modulePattern)) {
+    const moduleId = match[1]!;
+    const body = match[2]!;
+    const exports = Array.from(
+      body.matchAll(/^\s*export\s+(?:function|const)\s+([A-Za-z0-9_]+)/gm),
+      (m) => m[1]!,
+    ).toSorted();
+    result[moduleId] = exports;
+  }
+  return result;
+}
+
+export function hostInventory(available: Map<string, string[]>) {
+  const types = NodeFS.readFileSync(
+    NodePath.resolve(import.meta.dirname, "../../../packages/plugin-sdk/host.d.ts"),
+    "utf8",
+  );
+  const supported = parseDeclaredHostModules(types);
+  for (const [key, names] of Object.entries(supported)) {
+    for (const name of names) {
+      if (!available.get(key)?.includes(name))
+        throw Error(`Missing supported plugin export ${key}: ${name}`);
+    }
+  }
+  return Object.fromEntries(
+    [...available.keys()].sort().map((key) => [
+      key,
+      {
+        loading: lazy.includes(key) ? "lazy" : "static",
+        exports: available.get(key)!.toSorted(),
+        supportedUiExports: supported[key] ?? [],
+      },
+    ]),
+  );
+}
 
 export function pluginTestConfig(directory: string | undefined) {
   if (!directory) return {};
   const web = NodePath.resolve(import.meta.dirname, "..");
-  const packages = Array.from(pluginHostImports.keys())
-    .filter((id) => !id.startsWith("~/"))
-    .map((id) =>
-      id
-        .split("/")
-        .slice(0, id.startsWith("@") ? 2 : 1)
-        .join("/"),
-    );
+  const packages = Array.from(externalImports.keys()).map((id) =>
+    id
+      .split("/")
+      .slice(0, id.startsWith("@") ? 2 : 1)
+      .join("/"),
+  );
   return {
     resolve: {
       alias: [{ find: "~", replacement: NodePath.join(web, "src") }],
@@ -356,7 +294,13 @@ export function pluginTestConfig(directory: string | undefined) {
 }
 
 export function pluginRuntime(): Plugin {
-  const lazy = ["~/components/settings/ProjectIconPickerDialog"];
+  const directory = NodePath.resolve(import.meta.dirname, "../src/components/ui");
+  const ui = discoverUiModules(
+    NodeFS.readdirSync(directory, { withFileTypes: true })
+      .filter((file) => file.isFile())
+      .map((file) => file.name),
+  );
+  const modules = [...sharedModules, ...ui];
   const bridge = "virtual:plugin-host";
   const virtualId = NodePath.resolve(import.meta.dirname, "..", "src/plugins/virtualHost.ts");
   const host = {
@@ -371,7 +315,12 @@ export function pluginRuntime(): Plugin {
           'import * as JSX from "react/jsx-runtime";',
         ];
         const fields = ["react: React", '"react/jsx-runtime":JSX'];
-        for (const [key, names] of pluginHostImports) {
+        for (const key of modules) {
+          const name = "ns" + lines.length;
+          lines.push(`import * as ${name} from "${key}";`);
+          fields.push(`"${key}":${name}`);
+        }
+        for (const [key, names] of externalImports) {
           const exports = [...names].map((name, index) => [name, "m" + lines.length + "_" + index]);
           lines.push(`import {${exports.map(([a, b]) => a + " as " + b)}} from "${key}";`);
           fields.push(`"${key}":{${exports.map(([a, b]) => a + ":" + b)}}`);
@@ -383,6 +332,41 @@ export function pluginRuntime(): Plugin {
   };
   return {
     ...host,
+    async generateBundle(_, bundle) {
+      const bridgeChunk = Object.values(bundle).find(
+        (chunk) => chunk.type === "chunk" && Object.hasOwn(chunk.modules, virtualId),
+      );
+      if (!bridgeChunk) return;
+      const available = new Map(externalImports);
+      // Node adds a synthetic "module.exports" key to CommonJS namespaces.
+      available.set("react", ["default", ...Object.keys((await import("react")).default)]);
+      available.set("react/jsx-runtime", [
+        "default",
+        ...Object.keys((await import("react/jsx-runtime")).default),
+      ]);
+      for (const key of [...modules, ...lazy]) {
+        const resolved = await this.resolve(key, virtualId);
+        const info = resolved && this.getModuleInfo(resolved.id);
+        if (!info || info.exports.includes("*"))
+          this.error("Cannot enumerate plugin exports for " + key);
+        available.set(key, info.exports);
+      }
+      const inventory = hostInventory(available);
+      this.emitFile({
+        type: "asset",
+        fileName: "plugin-host.json",
+        source:
+          JSON.stringify(
+            {
+              version: process.env.VITE_PLUGINS_RELEASE ?? null,
+              bridge: bridgeChunk.fileName,
+              modules: inventory,
+            },
+            null,
+            2,
+          ) + "\n",
+      });
+    },
     config() {
       // The dependency scanner runs its own Rolldown pipeline. Without this loader
       // it tries to read virtualHost.ts from disk and aborts the entire scan.
