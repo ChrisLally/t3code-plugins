@@ -4,6 +4,10 @@ import type { FrontendPlugin } from "./types";
 import { jsEntry, type Installed } from "./catalog";
 import { packageRevision, pluginMetadata } from "./package";
 
+// The SDK prefixes bundled entries with a single line of JSON mapping static
+// imports to their required names. An empty list requires only the namespace.
+const importsPrefix = "// @t3-plugin-imports ";
+
 export async function read(path: string, signal?: AbortSignal) {
   const response = await fetch(path, { cache: "no-store", signal: signal ?? null });
   if (!response.ok)
@@ -15,7 +19,10 @@ export async function load(item: Installed, signal?: AbortSignal) {
   const pages = new Map<string, string>();
   const revision = await packageRevision(item.files, async (name) => {
     const bytes = await (await read(root + name, signal)).arrayBuffer();
-    if (item.format === "html" && (name === "page.txt" || name === "plugin.json"))
+    if (
+      name === jsEntry ||
+      (item.format === "html" && (name === "page.txt" || name === "plugin.json"))
+    )
       pages.set(name, new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     return bytes;
   });
@@ -44,6 +51,11 @@ export async function load(item: Installed, signal?: AbortSignal) {
       htmlSurface: { title: item.title, html, connect: item.connect, revision: item.revision },
     };
   }
+  const code = pages.get(jsEntry);
+  // SDK bundles can run directly from the verified bytes. Older file plugins
+  // may use relative imports and need their original module URL.
+  if (code?.startsWith(importsPrefix))
+    return activateSnapshot(item, code, signal ?? new AbortController().signal);
   if (item.hostModules) await exposeHostModules();
   signal?.throwIfAborted();
   const path = root + jsEntry;
@@ -55,6 +67,37 @@ export async function load(item: Installed, signal?: AbortSignal) {
 async function exposeHostModules() {
   const { default: modules } = await import("virtual:plugin-host");
   Object.assign(globalThis, { __t3PluginHost: modules });
+  return modules;
+}
+
+export function checkImports(item: Installed, code: string, modules: Record<string, unknown>) {
+  if (!code.startsWith(importsPrefix)) return;
+  const invalid = () => Error(`${item.id} has invalid host import metadata. Rebuild the plugin.`);
+  const end = code.indexOf("\n");
+  if (end < 0) throw invalid();
+  let imports: unknown;
+  try {
+    imports = JSON.parse(code.slice(importsPrefix.length, end));
+  } catch {
+    throw invalid();
+  }
+  if (!imports || typeof imports !== "object" || Array.isArray(imports)) throw invalid();
+  for (const [path, names] of Object.entries(imports)) {
+    if (
+      !path ||
+      !Array.isArray(names) ||
+      !names.every((name) => typeof name === "string" && name.length > 0)
+    )
+      throw invalid();
+    const namespace = Object.hasOwn(modules, path) ? modules[path] : undefined;
+    const missing = names.find((name) => !namespace || !Object.hasOwn(namespace, name));
+    if (!namespace || typeof namespace !== "object" || missing) {
+      const request = missing ? `${missing} from ${path}` : path;
+      throw Error(
+        `${item.title || item.id} needs ${request}, which this frontend cannot provide as a static import. Check for a compatible frontend or plugin update.`,
+      );
+    }
+  }
 }
 
 export async function activateSnapshot(
@@ -72,7 +115,8 @@ export async function activateSnapshot(
         revision: item.revision,
       },
     };
-  if (item.hostModules) await exposeHostModules();
+  const modules = item.hostModules ? await exposeHostModules() : {};
+  checkImports(item, code, modules);
   signal.throwIfAborted();
   const event = randomUUID();
   const script = document.createElement("script");
