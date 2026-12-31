@@ -13,7 +13,7 @@ If the frontend won't load, choose **View → Restore Bundled Frontend**. Then [
 
 ## Update manually
 
-Save your work first. If **Update Everything** asks you to update separately, finish the T3 Code updates and return to **Settings → About → Frontend**.
+If **Update Everything** asks you to update separately, finish the T3 Code updates and return to **Settings → About → Frontend**.
 
 - **No Update button or local terminal?** Run `npx t3code-plugins@latest` on the computer running Desktop. On Windows, use PowerShell outside WSL. If you switched from a ZIP, select the new folder once in **View → Use Custom Frontend…**.
 - **Still seeing the old version?** Reload the window and check **Settings → About**. The frontend, npm installer and Desktop have separate versions. Use the sidebar to finish any remaining Desktop update.

@@ -16,7 +16,7 @@ npx t3code-plugins@latest
 ```
 
 1. Review the prompts, confirm installation and copy the folder path.
-2. Save your work. In Desktop, choose **View → Use Custom Frontend…**.
+2. In Desktop, choose **View → Use Custom Frontend…**.
 3. Paste the path and choose **Trust and Use** if you trust the build.
 
 [Install without Node.js](#install-from-a-zip-without-nodejs) · [Build from source](https://github.com/ChrisLally/t3code-plugins#try-the-github-checkout)
@@ -31,7 +31,7 @@ npx t3code-plugins@latest
 
 ## Update the frontend
 
-Click the sidebar update button. Review the changes, save your work and confirm. Desktop may reload.
+Click the sidebar update button. Review the changes and confirm. Desktop may reload.
 
 To check manually, open **Settings → About → Frontend**. [Update issues or ZIP installation?](./plugins-troubleshooting.md#update-manually)
 
@@ -49,7 +49,7 @@ To switch back to stock T3 Code, choose **View → Restore Bundled Frontend**.
 
 1. [Download the frontend ZIP](https://github.com/ChrisLally/t3code-plugins/releases/latest/download/t3code-plugins.zip) and [verify it](#verify-the-zip).
 2. Extract it somewhere permanent. Keep all files together.
-3. In **View → Use Custom Frontend…**, select the folder containing `index.html`. Save your work before choosing **Trust and Use**.
+3. In **View → Use Custom Frontend…**, select the folder containing `index.html`, then choose **Trust and Use**.
 
 ## Verify the ZIP
 

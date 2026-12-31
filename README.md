@@ -36,14 +36,14 @@ pnpm --dir apps/web run build
 ```
 
 1. In **View → Use Custom Frontend…**, select this checkout’s `apps/web/dist` folder. Choose **Trust and Use** only if you trust the checkout.
-2. Open **Settings → Plugins → Install plugin** and select a plugin. Review the package and choose **Install plugin**. Save unfinished work and use **Reload frontend** when prompted.
+2. Open **Settings → Plugins → Install plugin** and select a plugin. Review the package and choose **Install plugin**. Use **Reload frontend** when prompted.
 3. To return to stock T3, choose **View → Restore Bundled Frontend**. This does not uninstall plugins or sign you out.
 
 JavaScript plugins can read conversations, access connected environments and run commands. Only enable code you trust.
 
 ## Plugin documentation
 
-Use `npx t3code-plugins@latest` to install or update the frontend. Only plugin authors need the optional [SDK](https://www.npmjs.com/package/t3code-plugins-sdk). The installer, frontend and SDK have independent versions.
+Browse the [documentation site](https://plugins.christopherlally.com) or read the guides below. Use [`t3code-plugins`](https://www.npmjs.com/package/t3code-plugins) (`npx t3code-plugins@latest`) to install or update the frontend. Only plugin authors need the optional [`t3code-plugins-sdk`](https://www.npmjs.com/package/t3code-plugins-sdk). The installer, frontend and SDK have independent versions.
 
 - [Install and manage the frontend](./docs/user/plugins.md) · [Install and manage plugins](./docs/user/plugins-install.md) · [Catalog](./docs/user/plugins-catalog.md)
 - [Build your first plugin](./docs/user/plugins-first.md) · [HTML](./docs/user/plugins-html.md) · [JavaScript](./docs/user/plugins-javascript.md)

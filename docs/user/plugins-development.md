@@ -44,7 +44,7 @@ Install through **Environment** on a connected local computer or VM. Open **Sett
 Keep editing the original folder. Rebuild compiled plugins there. The client checks the package when you enable the mode, return to the window, reconnect to the environment or complete an agent run in the relevant project. If the folder has no matching T3 project, any completed run on that environment can trigger a check. There is no polling. If a background build finishes later, use the manual update button.
 
 - **HTML** requires explicit trust in the source folder. Anyone who can write there can change the running page. Updates reset page state. A change to the format or requested API origins requires review.
-- **JavaScript** stays on the running revision until you act. Choose **View changes** to inspect the diff. If you trust the build, save your work and choose **Update and reload** to replace the installed copy and reload the frontend. Changes to host module access require review.
+- **JavaScript** stays on the running revision until you act. Choose **View changes** to inspect the diff. If you trust the build, choose **Update and reload** to replace the installed copy and reload the frontend. Changes to host module access require review.
 
 Checks pause while the plugin is disabled or disconnected. If the package fails inspection, fix the files and check again. Turning off development mode keeps the installed copy. Changing the source, accepting new permissions, or applying a client-only edit clears development mode. Use a manual update to return an edited copy to the source version before enabling it again.
 

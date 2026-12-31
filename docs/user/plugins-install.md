@@ -35,7 +35,7 @@ Use the button beside the plugin’s switch.
 - **Check for updates** reads the saved GitHub branch or environment folder.
 - **Update from folder…** lets you select the local folder again.
 
-Review the changes and choose **Apply update**. Disabled plugins stay off. If prompted, save your work and choose **Reload frontend**.
+Review the changes and choose **Apply update**. Disabled plugins stay off. If prompted, choose **Reload frontend**.
 
 To remove a plugin, open its **Settings → Uninstall plugin** and confirm. The original files stay intact.
 

@@ -6,7 +6,7 @@ Install or update the [community frontend](https://github.com/ChrisLally/t3code-
 
 ## Install or update
 
-On the computer running Desktop, open a terminal with Node.js 22.14 or newer. On Windows, use PowerShell outside WSL. Save unfinished work before updating because Desktop may reload.
+On the computer running Desktop, open a terminal with Node.js 22.14 or newer. On Windows, use PowerShell outside WSL. Desktop may reload when updating.
 
 ```sh
 npx t3code-plugins@latest
