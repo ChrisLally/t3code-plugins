@@ -24,8 +24,7 @@ export function FrontendReleaseNotes({
 }
 
 export function confirmFrontendUpdate(version: string, notes: FrontendNotes) {
-  return requestConfirmDialog(
-    `Update the plugins frontend to ${version}? Save your work first. Desktop may reload during installation.`,
-    { details: <FrontendReleaseNotes version={version} notes={notes} embedded /> },
-  );
+  return requestConfirmDialog(`Update the plugins frontend to ${version}?`, {
+    details: <FrontendReleaseNotes version={version} notes={notes} embedded />,
+  });
 }

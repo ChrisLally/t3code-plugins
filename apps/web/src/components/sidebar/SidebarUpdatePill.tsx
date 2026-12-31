@@ -550,7 +550,7 @@ function SidebarUpdateControl() {
         ...(frontend
           ? [
               combined
-                ? `Update the plugins frontend to ${frontend}. Save your work. The window will reload${localUpdateVersion ? " before Desktop restarts" : ""}.`
+                ? `Update the plugins frontend to ${frontend}.`
                 : `Update the plugins frontend to ${frontend} after T3 Code finishes. Use this same sidebar button or Settings → About.`,
             ]
           : []),
