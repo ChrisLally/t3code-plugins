@@ -16,8 +16,8 @@ export interface T3PluginOptions {
   readonly maxBytes?: number;
   /**
    * Additional build-specific host modules beyond `react`, `react/jsx-runtime` and
-   * `~/components/ui/*`. Pass a map of `{ [moduleId]: exportNames }` for portable ESM,
-   * or a RegExp / array of specifiers when building with Rolldown (`vite-plus`).
+   * `~/components/ui/*`. Pass a RegExp or an array of paths and patterns. For a module map,
+   * its keys select paths. The bundle determines the required exports.
    */
   readonly extraHostModules?:
     | RegExp
@@ -30,9 +30,6 @@ export interface T3PluginOptions {
   /** File name of the emitted dependency notices asset when `licenseFile` is set. Defaults to `"licenses.md"`. */
   readonly noticesFile?: string;
 }
-
-/** Supported host UI modules and their named exports. */
-export declare const supportedUiModules: Readonly<Record<string, readonly string[]>>;
 
 /** Vite plugin for compiling a self-contained JavaScript plugin for T3 Code Desktop. */
 export declare function t3Plugin(options?: T3PluginOptions): {

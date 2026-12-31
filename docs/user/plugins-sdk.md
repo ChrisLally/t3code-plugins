@@ -74,20 +74,24 @@ In **Settings → Plugins → Install plugin**, choose **Environment** or **Loca
 
 Pass these options to `t3Plugin()`. Paths are relative to the Vite project root.
 
-| Option             | Default                                        | Purpose                                                                                                                                              |
-| ------------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entry`            | `src/entry.ts`                                 | Production plugin factory.                                                                                                                           |
-| `preview`          | Enabled unless `index.html` exists             | Set to `false` to disable the generated page, or supply the options below.                                                                           |
-| `preview.entry`    | Same as `entry`                                | Development-only factory inside the project.                                                                                                         |
-| `preview.context`  | Sample surface props                           | Override fields such as `projectName` or `threadId`. Values are visible in the preview page.                                                         |
-| `outFile`          | `com.christopherlally.t3code-plugins/index.js` | Where to write the bundle. Keep the required layout in the installable folder.                                                                       |
-| `maxBytes`         | `2097152` (2 MiB)                              | Build size limit. Raising it does not change the frontend’s install limit.                                                                           |
-| `extraHostModules` | None                                           | Map additional host module IDs to arrays of export names. Rolldown also accepts a regular expression or an array of strings and regular expressions. |
-| `lazyHostImports`  | `false`                                        | Rewrite dynamic `import("~/…")` calls in `src/` to use the host’s module loaders.                                                                    |
-| `licenseFile`      | None                                           | Append the project license and dependency notices to the bundle.                                                                                     |
-| `noticesFile`      | `licenses.md`                                  | Name of the generated dependency notices asset when using `licenseFile`.                                                                             |
+| Option             | Default                                        | Purpose                                                                                                                    |
+| ------------------ | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `entry`            | `src/entry.ts`                                 | Production plugin factory.                                                                                                 |
+| `preview`          | Enabled unless `index.html` exists             | Set to `false` to disable the generated page, or supply the options below.                                                 |
+| `preview.entry`    | Same as `entry`                                | Development-only factory inside the project.                                                                               |
+| `preview.context`  | Sample surface props                           | Override fields such as `projectName` or `threadId`. Values are visible in the preview page.                               |
+| `outFile`          | `com.christopherlally.t3code-plugins/index.js` | Where to write the bundle. Keep the required layout in the installable folder.                                             |
+| `maxBytes`         | `2097152` (2 MiB)                              | Build size limit. Raising it does not change the frontend’s install limit.                                                 |
+| `extraHostModules` | None                                           | Select additional host modules with a regular expression or an array of paths and patterns. A module map selects its keys. |
+| `lazyHostImports`  | `false`                                        | Rewrite dynamic `import("~/…")` calls in `src/` to use the host’s module loaders.                                          |
+| `licenseFile`      | None                                           | Append the project license and dependency notices to the bundle.                                                           |
+| `noticesFile`      | `licenses.md`                                  | Name of the generated dependency notices asset when using `licenseFile`.                                                   |
 
-The Vite entry also exports `supportedUiModules`, a map of supported UI module IDs to named exports. Extra host modules must already exist in the target frontend and may change between builds.
+The SDK forwards imports from `react`, `react/jsx-runtime` and top-level `~/components/ui/*` modules automatically. For other T3 modules, use `extraHostModules` (for example, `["~/hooks/useTheme"]`). Only match paths the frontend supplies. Leave plugin-local aliases and bundled packages out.
+
+The SDK records the static imports that survive bundling at the top of the generated entry. Frontends with import checking report missing modules and named exports before activation. Namespace imports only check that the module exists. Lazy modules load when requested.
+
+Check `plugin-host.json` in the target frontend build for available exports. Only the [documented UI subset](./plugins-ui.md#supported-ui-components) comes with SDK declarations. Other exports can change with upstream updates. The inventory replaces the SDK’s `supportedUiModules` list.
 
 ## Migrate from the combined package
 

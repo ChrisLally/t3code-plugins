@@ -42,8 +42,9 @@ export default function activate({ React }) {
 
 Use the factory’s `React` argument if your plugin only needs React. For shared components, set `"hostModules": true` in the [T3 extension object](./plugins-api.md#package-files). See the [Plugin UI and theme reference](./plugins-ui.md) for the supported `~/components/ui/*` catalog and theme CSS variables. See the [Plugin SDK](./plugins-sdk.md) for Vite and TypeScript setup. Include plugin-specific styles in your package.
 
-- **Supported UI** includes the listed exports under `~/components/ui/` documented in [Plugin UI and theme reference](./plugins-ui.md). Use `t3code-plugins-sdk/vite` or read them from `globalThis.__t3PluginHost` (for example, `globalThis.__t3PluginHost["~/components/ui/button"].Button`).
-- **Build-specific imports** include T3 stores, settings panels, session hooks and other modules outside that UI directory in [pluginRuntime.ts](https://github.com/ChrisLally/t3code-plugins/blob/main/apps/web/vite/pluginRuntime.ts). These can change with upstream updates. Test plugins using them against the target frontend build. Adding an export requires rebuilding the host.
+Use the [plugin factory and contribution APIs](./plugins-api.md#javascript-factory-result) to register your plugin. For UI, start with the documented exports. Other components, hooks and stores are experimental. Check the [target build’s inventory](./plugins-ui.md#supported-ui-components) before relying on them.
+
+If activation reports a missing import, compare the exact path and export name with the installed frontend’s inventory. Correct a typo and rebuild the plugin, or switch to a frontend version that provides the export. Updating the SDK alone cannot add a component to Desktop.
 
 ## Appearance toggles
 

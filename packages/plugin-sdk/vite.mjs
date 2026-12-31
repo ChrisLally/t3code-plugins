@@ -4,168 +4,81 @@ import themes from "./preview-themes.json" with { type: "json" };
 
 const DEFAULT_OUT_FILE = "com.christopherlally.t3code-plugins/index.js";
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
-const GLOBAL_NAME = "__t3PluginFactory";
+const uiModule = /^~\/components\/ui\/[^/]+$/;
 
-const REACT_EXPORTS = [
-  "Activity",
-  "Children",
-  "Component",
-  "Fragment",
-  "Profiler",
-  "PureComponent",
-  "StrictMode",
-  "Suspense",
-  "act",
-  "cache",
-  "cacheSignal",
-  "captureOwnerStack",
-  "cloneElement",
-  "createContext",
-  "createElement",
-  "createRef",
-  "forwardRef",
-  "isValidElement",
-  "lazy",
-  "memo",
-  "startTransition",
-  "use",
-  "useActionState",
-  "useCallback",
-  "useContext",
-  "useDebugValue",
-  "useDeferredValue",
-  "useEffect",
-  "useEffectEvent",
-  "useId",
-  "useImperativeHandle",
-  "useInsertionEffect",
-  "useLayoutEffect",
-  "useMemo",
-  "useOptimistic",
-  "useReducer",
-  "useRef",
-  "useState",
-  "useSyncExternalStore",
-  "useTransition",
-  "version",
-];
-
-const JSX_RUNTIME_EXPORTS = ["Fragment", "jsx", "jsxs"];
-
-/** Supported host UI modules and their named exports from apps/web/vite/pluginRuntime.ts. */
-export const supportedUiModules = Object.freeze({
-  "~/components/ui/alert-dialog": [
-    "AlertDialog",
-    "AlertDialogClose",
-    "AlertDialogDescription",
-    "AlertDialogFooter",
-    "AlertDialogHeader",
-    "AlertDialogPopup",
-    "AlertDialogTitle",
-  ],
-  "~/components/ui/badge": ["Badge"],
-  "~/components/ui/button": ["Button", "InlineButton"],
-  "~/components/ui/checkbox": ["Checkbox"],
-  "~/components/ui/combobox": [
-    "Combobox",
-    "ComboboxEmpty",
-    "ComboboxItem",
-    "ComboboxList",
-    "ComboboxPopup",
-    "ComboboxSearchInput",
-    "ComboboxTrigger",
-  ],
-  "~/components/ui/dialog": [
-    "Dialog",
-    "DialogClose",
-    "DialogDescription",
-    "DialogFooter",
-    "DialogHeader",
-    "DialogPanel",
-    "DialogPopup",
-    "DialogTitle",
-  ],
-  "~/components/ui/input": ["Input"],
-  "~/components/ui/input-group": ["InputGroup", "InputGroupAddon", "InputGroupInput"],
-  "~/components/ui/label": ["Label"],
-  "~/components/ui/menu": [
-    "Menu",
-    "MenuGroup",
-    "MenuGroupLabel",
-    "MenuItem",
-    "MenuPopup",
-    "MenuSeparator",
-    "MenuSub",
-    "MenuSubPopup",
-    "MenuTrigger",
-  ],
-  "~/components/ui/radio-group": ["RadioGroup"],
-  "~/components/ui/refresh-icon": ["RefreshIcon"],
-  "~/components/ui/select": [
-    "Select",
-    "SelectButton",
-    "SelectContent",
-    "SelectItem",
-    "SelectPopup",
-    "SelectTrigger",
-    "SelectValue",
-  ],
-  "~/components/ui/shared-tooltip": ["SharedTooltipTrigger"],
-  "~/components/ui/sidebar": ["SidebarMenu", "SidebarMenuButton", "SidebarMenuItem"],
-  "~/components/ui/skeleton": ["Skeleton"],
-  "~/components/ui/spinner": ["Spinner"],
-  "~/components/ui/switch": ["Switch"],
-  "~/components/ui/textarea": ["Textarea"],
-  "~/components/ui/toast": ["stackedThreadToast", "toastManager"],
-  "~/components/ui/toggle-group": ["Toggle", "ToggleGroup", "ToggleGroupItem"],
-  "~/components/ui/tooltip": ["Tooltip", "TooltipPopup", "TooltipTrigger"],
-});
-
-const builtInModules = new Map([
-  ["react", REACT_EXPORTS],
-  ["react/jsx-runtime", JSX_RUNTIME_EXPORTS],
-  ...Object.entries(supportedUiModules),
-]);
-
-function matchesExtra(id, extraHostModules) {
-  if (!extraHostModules) return false;
-  if (extraHostModules instanceof RegExp) return extraHostModules.test(id);
-  if (Array.isArray(extraHostModules)) {
-    return extraHostModules.some((item) => (item instanceof RegExp ? item.test(id) : item === id));
+function matchesExtra(id, extra) {
+  if (!extra) return false;
+  if (extra instanceof RegExp) {
+    extra.lastIndex = 0;
+    return extra.test(id);
   }
-  return Object.prototype.hasOwnProperty.call(extraHostModules, id);
+  if (Array.isArray(extra))
+    return extra.some((item) => (item instanceof RegExp ? matchesExtra(id, item) : item === id));
+  return Object.hasOwn(extra, id);
 }
 
-function extraNamedExports(id, extraHostModules) {
-  if (
-    extraHostModules &&
-    !(extraHostModules instanceof RegExp) &&
-    !Array.isArray(extraHostModules) &&
-    Object.prototype.hasOwnProperty.call(extraHostModules, id)
-  ) {
-    return extraHostModules[id];
-  }
-  return null;
-}
-
-function hostLookupExpression(key) {
-  return `globalThis.__t3PluginHost[${JSON.stringify(key)}]`;
-}
-
-function renderHostModule(key, namedExports) {
-  const lookup = hostLookupExpression(key);
-  if (key.endsWith(".png")) {
-    return `export default ${lookup}.default;\n`;
-  }
-  if (namedExports) {
-    const lines = [`const __m = ${lookup};`, "export default __m;"];
-    for (const name of namedExports) {
-      if (name === "default") continue;
-      lines.push(`export const ${name} = __m.${name};`);
+// Read final ESM bindings after tree shaking, so aliases, re-exports and erased
+// TypeScript imports require no source scanner or list of known UI exports.
+function wrapEntry(code, body, isHostModule) {
+  const required = new Map();
+  const parameters = [];
+  const args = [];
+  let factory;
+  let source = "";
+  let cursor = 0;
+  for (const node of body) {
+    if (node.type === "ImportDeclaration") {
+      const id = node.source.value;
+      if (!isHostModule(id)) throw Error("Unexpected external plugin dependency: " + id);
+      if (!required.has(id)) required.set(id, new Set());
+      const names = required.get(id);
+      const fields = [];
+      for (const specifier of node.specifiers) {
+        const local = specifier.local.name;
+        if (
+          specifier.type === "ImportNamespaceSpecifier" ||
+          (specifier.type === "ImportDefaultSpecifier" && id === "react")
+        ) {
+          parameters.push(local);
+          args.push(`__host(${JSON.stringify(id)})`);
+        } else {
+          const name = specifier.imported?.name ?? specifier.imported?.value ?? "default";
+          names.add(name);
+          fields.push(JSON.stringify(name) + ":" + local);
+        }
+      }
+      if (fields.length || !node.specifiers.length) {
+        parameters.push("{" + fields.join(",") + "}");
+        args.push(`__host(${JSON.stringify(id)})`);
+      }
+    } else if (node.type === "ExportNamedDeclaration" && !node.source) {
+      for (const specifier of node.specifiers) {
+        if (specifier.exported.name === "default") factory = specifier.local.name;
+      }
+    } else {
+      continue;
     }
-    return lines.join("\n") + "\n";
+    source += code.slice(cursor, node.start);
+    cursor = node.end;
   }
-  return `module.exports = ${lookup};\n`;
+  if (!factory) throw Error("Plugin entry must export a default activate function");
+  const imports = Object.fromEntries(
+    [...required.keys()].sort().map((id) => [id, [...required.get(id)].sort()]),
+  );
+  const header = required.size ? `// @t3-plugin-imports ${JSON.stringify(imports)}\n` : "";
+  const lookup = required.size
+    ? `function __host(id) {
+  const mod = globalThis.__t3PluginHost?.[id];
+  if (!mod || typeof mod !== "object") throw Error("Missing host module " + id + ". Check hostModules and update the frontend.");
+  return mod;
+}\n`
+    : "";
+  return `${header}${lookup}const __t3PluginFactory = ((${parameters.join(",")}) => {
+${source}${code.slice(cursor)}
+return ${factory};
+})(${args.join(",")});
+export default function activate(context) { return __t3PluginFactory(context); }
+`;
 }
 
 function formatLicenseBanner(licenseText, noticesText) {
@@ -255,7 +168,7 @@ if (import.meta.hot) import.meta.hot.dispose(() => root.unmount());
 /**
  * Vite plugin for compiling a self-contained JavaScript plugin for T3 Code Desktop.
  *
- * Rewrites `react`, `react/jsx-runtime` and supported `~/components/ui/*` imports to
+ * Rewrites `react`, `react/jsx-runtime` and `~/components/ui/*` imports to
  * `globalThis.__t3PluginHost`, bundles into a single file with
  * `export default function activate(context)` and checks the 2 MiB install limit.
  */
@@ -269,6 +182,15 @@ export function t3Plugin(options = {}) {
     licenseFile,
     noticesFile = "licenses.md",
   } = options;
+
+  function isHostModule(id) {
+    return (
+      id === "react" ||
+      id === "react/jsx-runtime" ||
+      uiModule.test(id) ||
+      matchesExtra(id, extraHostModules)
+    );
+  }
 
   let rootDir = process.cwd();
   let serving = false;
@@ -285,8 +207,7 @@ export function t3Plugin(options = {}) {
         write: false,
         lib: {
           entry,
-          formats: ["iife"],
-          name: GLOBAL_NAME,
+          formats: ["es"],
           fileName: () => "index.js",
         },
       };
@@ -328,26 +249,23 @@ export function t3Plugin(options = {}) {
         if (previewId && (id === "/__t3_surface.js" || id === previewId)) return previewId;
         return;
       }
-      if (builtInModules.has(id) || matchesExtra(id, extraHostModules)) {
-        return "\0host:" + id;
+      if (isHostModule(id)) {
+        return { id, external: true, moduleSideEffects: false };
       }
     },
     load(id) {
-      if (serving) {
-        if (id === previewId) return previewModule(rootDir, entry, options.preview);
-        return;
-      }
-      if (!id.startsWith("\0host:")) return;
-      const key = id.slice(6);
-      const named = builtInModules.get(key) ?? extraNamedExports(key, extraHostModules);
-      return renderHostModule(key, named);
+      if (serving && id === previewId) return previewModule(rootDir, entry, options.preview);
     },
     transform(code, id) {
       if (serving || !lazyHostImports) return;
       if (id.includes("/src/") && !id.includes("node_modules")) {
         const replaced = code.replace(
           /import\(["'](~\/[^"']+)["']\)/g,
-          'globalThis.__t3PluginHost["$1"]()',
+          (_, path) => `(async () => {
+            const load = globalThis.__t3PluginHost?.[${JSON.stringify(path)}];
+            if (typeof load !== "function") throw Error(${JSON.stringify("Missing lazy host module " + path + ". Check hostModules and update the frontend.")});
+            return load();
+          })()`,
         );
         if (replaced !== code) return replaced;
       }
@@ -382,8 +300,7 @@ export function t3Plugin(options = {}) {
               ? Buffer.from(noticesAsset.source).toString("utf8")
               : "";
 
-        let output = entryChunk.code;
-        output += `\nexport default function activate(context) { const fn = typeof ${GLOBAL_NAME} === "function" ? ${GLOBAL_NAME} : ${GLOBAL_NAME}?.default; if (typeof fn !== "function") throw new Error("Plugin entry must export a default activate function"); return fn(context); }\n`;
+        let output = wrapEntry(entryChunk.code, this.parse(entryChunk.code).body, isHostModule);
         output += formatLicenseBanner(licenseText, noticesText);
 
         const size = Buffer.byteLength(output, "utf8");

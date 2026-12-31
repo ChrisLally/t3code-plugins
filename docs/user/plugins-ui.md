@@ -41,7 +41,29 @@ Keep custom styles scoped to your plugin. If you bundle Tailwind CSS in a JavaSc
 
 Set `"hostModules": true` inside `extensions["com.christopherlally.t3code-plugins"]` in `plugin.json` to use host UI components. Every module below is resolved from `globalThis.__t3PluginHost` at runtime.
 
-Only the `~/components/ui/*` modules listed here are supported UI imports. Other modules in `apps/web/vite/pluginRuntime.ts` (such as stores, settings panels and Effect modules) are build-specific and may change with upstream T3 Code updates.
+The tables below list the supported exports with SDK types. The frontend also exposes other components, hooks and utilities. These experimental exports can change when T3 Code updates.
+
+To check a particular build, open `plugin-host.json` beside the frontend’s `index.html`. Look up the import path under `modules`. The `exports` array lists the runtime names and `supportedUiExports` identifies the documented subset. Use ordinary imports for entries marked `static`.
+
+For example, if `~/components/ui/table` lists these exports, a JavaScript surface can use them directly.
+
+```jsx
+import { Table, TableBody, TableRow, TableCell } from "~/components/ui/table";
+
+export function Example() {
+  return (
+    <Table>
+      <TableBody>
+        <TableRow>
+          <TableCell>Example</TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+  );
+}
+```
+
+Experimental imports may need local TypeScript declarations. Test the packaged plugin in Desktop. The [standalone preview](./plugins-development.md#use-test-data) has no host components.
 
 ### Actions and indicators
 

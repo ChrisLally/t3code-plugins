@@ -1,6 +1,7 @@
 import * as NodeAssert from "node:assert/strict";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
@@ -72,7 +73,16 @@ try {
   );
   console.log(run(app, "pnpm", "run", "build"));
   const manifest = JSON.parse(NodeFS.readFileSync(NodePath.join(app, "plugin.json"), "utf8"));
-  globalThis.__t3PluginHost = { react: {}, "react/jsx-runtime": {} };
+  const header = NodeFS.readFileSync(NodePath.join(app, entry), "utf8").split("\n")[0];
+  NodeAssert.ok(header.startsWith("// @t3-plugin-imports "));
+  const imports = JSON.parse(header.slice("// @t3-plugin-imports ".length));
+  NodeAssert.ok(imports.react.includes("useState"));
+  NodeAssert.ok(imports["react/jsx-runtime"].includes("jsx"));
+  const require = NodeModule.createRequire(NodePath.join(app, "package.json"));
+  globalThis.__t3PluginHost = {
+    react: require("react"),
+    "react/jsx-runtime": require("react/jsx-runtime"),
+  };
   const plugin = (await import(NodeURL.pathToFileURL(NodePath.join(app, entry)))).default();
   NodeAssert.equal(plugin.id, manifest.name);
   NodeAssert.equal(typeof plugin.contribute.surface.Component, "function");

@@ -3,134 +3,142 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeTest from "node:test";
-import { supportedUiModules, t3Plugin } from "./vite.mjs";
+import { build } from "vite-plus";
+import { t3Plugin } from "./vite.mjs";
 
-NodeTest.test("t3Plugin resolves React and supported UI modules to portable ESM host shims", () => {
-  const plugin = t3Plugin();
-
-  NodeAssert.equal(plugin.resolveId("react"), "\0host:react");
-  NodeAssert.equal(plugin.resolveId("react/jsx-runtime"), "\0host:react/jsx-runtime");
-  NodeAssert.equal(plugin.resolveId("~/components/ui/button"), "\0host:~/components/ui/button");
-  NodeAssert.equal(plugin.resolveId("~/state/entities"), undefined);
-
-  const buttonModule = plugin.load("\0host:~/components/ui/button");
-  NodeAssert.match(buttonModule, /globalThis\.__t3PluginHost\["~\/components\/ui\/button"\]/);
-  NodeAssert.match(buttonModule, /export const Button = __m\.Button;/);
-  NodeAssert.match(buttonModule, /export const InlineButton = __m\.InlineButton;/);
-  NodeAssert.doesNotMatch(buttonModule, /module\.exports/);
-
-  const reactModule = plugin.load("\0host:react");
-  NodeAssert.match(reactModule, /export default __m;/);
-  NodeAssert.match(reactModule, /export const useState = __m\.useState;/);
-  NodeAssert.doesNotMatch(reactModule, /module\.exports/);
-});
-
-NodeTest.test("t3Plugin supports extra host modules and lazy host imports", () => {
-  const plugin = t3Plugin({
-    extraHostModules: {
-      "~/state/entities": ["useProjects"],
-    },
-    lazyHostImports: true,
+async function compile(t, source, options = {}) {
+  const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-plugin-vite-"));
+  t.after(() => NodeFS.rmSync(root, { recursive: true, force: true }));
+  NodeFS.mkdirSync(NodePath.join(root, "src"));
+  NodeFS.writeFileSync(NodePath.join(root, "src/entry.ts"), source);
+  NodeFS.writeFileSync(
+    NodePath.join(root, "src/bridge.ts"),
+    'export { Table as Grid, TableRow } from "~/components/ui/table";',
+  );
+  NodeFS.writeFileSync(NodePath.join(root, "src/local.ts"), 'export const value = "local";');
+  NodeFS.writeFileSync(NodePath.join(root, "LICENSE"), "Plugin license */ demo");
+  await build({
+    root,
+    configFile: false,
+    logLevel: "silent",
+    resolve: { alias: { "~/local": NodePath.join(root, "src/local.ts") } },
+    plugins: [t3Plugin(options)],
   });
+  return NodeFS.readFileSync(
+    NodePath.join(root, "com.christopherlally.t3code-plugins/index.js"),
+    "utf8",
+  );
+}
 
-  NodeAssert.equal(plugin.resolveId("~/state/entities"), "\0host:~/state/entities");
-  const mod = plugin.load("\0host:~/state/entities");
-  NodeAssert.match(mod, /export const useProjects = __m\.useProjects;/);
-
-  const transformed = plugin.transform(
-    'const load = () => import("~/components/settings/ProjectIconPickerDialog");',
-    "/repo/src/dialog.tsx",
-  );
-  NodeAssert.equal(
-    transformed,
-    'const load = () => globalThis.__t3PluginHost["~/components/settings/ProjectIconPickerDialog"]();',
-  );
-  NodeAssert.equal(
-    plugin.transform('import("~/components/foo")', "/repo/node_modules/pkg/index.js"),
-    undefined,
-  );
-});
+function evaluate(code) {
+  return import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
+}
 
 NodeTest.test(
-  "t3Plugin supports RegExp extraHostModules for Rolldown builds and PNG assets",
-  () => {
-    const plugin = t3Plugin({
-      extraHostModules: /^(?:@clerk\/react$|~\/components\/mcp\/logos\/)/,
+  "the reviewed entry lists only live static imports and forwards the original bindings",
+  async (t) => {
+    const code = await compile(
+      t,
+      `
+    import React, { useState as state } from "react";
+    import { Grid } from "./bridge";
+    import { buttonVariants, type Props, Unused } from "~/components/ui/button";
+    import { NewExport } from "~/components/ui/future";
+    import type { T } from "~/components/ui/types";
+    import * as store from "~/state/store";
+    import { value } from "~/local";
+    import { dropped } from "~/components/ui/unused";
+    const dead = () => [Unused, dropped];
+    export default function activate() { return [React, state, Grid, buttonVariants, NewExport, store, value]; }
+  `,
+      { extraHostModules: [/^~\/state\//] },
+    );
+    const imports = JSON.parse(code.split("\n")[0].slice("// @t3-plugin-imports ".length));
+    NodeAssert.deepEqual(imports, {
+      react: ["useState"],
+      "~/components/ui/button": ["buttonVariants"],
+      "~/components/ui/future": ["NewExport"],
+      "~/components/ui/table": ["Table"],
+      "~/state/store": [],
     });
-
-    NodeAssert.equal(plugin.resolveId("@clerk/react"), "\0host:@clerk/react");
-    NodeAssert.equal(
-      plugin.load("\0host:@clerk/react"),
-      'module.exports = globalThis.__t3PluginHost["@clerk/react"];\n',
-    );
-    NodeAssert.equal(
-      plugin.load("\0host:~/components/mcp/logos/claude.png"),
-      'export default globalThis.__t3PluginHost["~/components/mcp/logos/claude.png"].default;\n',
+    const react = { useState() {} };
+    const store = { key: 42 };
+    globalThis.__t3PluginHost = {
+      react,
+      "~/components/ui/button": { buttonVariants: 1 },
+      "~/components/ui/table": { Table: 2 },
+      "~/components/ui/future": { NewExport: 3 },
+      "~/state/store": store,
+    };
+    t.after(() => {
+      delete globalThis.__t3PluginHost;
+    });
+    const result = (await evaluate(code)).default();
+    NodeAssert.deepEqual(result, [react, react.useState, 2, 1, 3, store, "local"]);
+    NodeAssert.equal(result[0], react);
+    NodeAssert.equal(result[5], store);
+    delete globalThis.__t3PluginHost["~/components/ui/table"];
+    await NodeAssert.rejects(
+      evaluate(code + "\n// older host"),
+      /Missing host module ~\/components\/ui\/table/,
     );
   },
 );
+
+NodeTest.test("keeps lazy host imports deferred and forwards asset defaults", async (t) => {
+  const code = await compile(
+    t,
+    `
+    import icon from "~/assets/example.png";
+    export default () => [icon, () => import("~/picker")];
+  `,
+    { extraHostModules: /^~\//, lazyHostImports: true },
+  );
+  NodeAssert.equal(
+    code.split("\n")[0],
+    '// @t3-plugin-imports {"~/assets/example.png":["default"]}',
+  );
+  let calls = 0;
+  globalThis.__t3PluginHost = {
+    "~/assets/example.png": { default: "image" },
+    "~/picker": async () => {
+      calls++;
+      return { Picker: true };
+    },
+  };
+  t.after(() => {
+    delete globalThis.__t3PluginHost;
+  });
+  const [icon, load] = (await evaluate(code)).default();
+  NodeAssert.equal(icon, "image");
+  NodeAssert.equal(calls, 0);
+  NodeAssert.deepEqual(await load(), { Picker: true });
+  delete globalThis.__t3PluginHost["~/picker"];
+  await NodeAssert.rejects(load(), /Missing lazy host module ~\/picker/);
+});
 
 NodeTest.test(
-  "t3Plugin writes wrapped activate export, optional license banner, and enforces size and asset checks",
-  () => {
-    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-plugin-vite-"));
-    try {
-      NodeFS.writeFileSync(NodePath.join(dir, "LICENSE"), "MIT License\n");
-      const plugin = t3Plugin({ licenseFile: "LICENSE" });
-      plugin.configResolved({ root: dir });
-
-      plugin.generateBundle.handler(
-        {},
-        {
-          "index.js": {
-            type: "chunk",
-            code: "var __t3PluginFactory = function(ctx) { return { id: 'demo' }; };",
+  "entries without host imports keep license notices and enforce size limits",
+  async (t) => {
+    const source = 'export default function activate() { return { id: "demo" }; }';
+    const code = await compile(t, source, { licenseFile: "LICENSE" });
+    NodeAssert.match(code, /Plugin license \* \/ demo/);
+    NodeAssert.doesNotMatch(code, /@t3-plugin-imports/);
+    NodeAssert.equal((await evaluate(code)).default().id, "demo");
+    await NodeAssert.rejects(compile(t, source, { maxBytes: 10 }), /exceeding the/);
+    NodeAssert.throws(
+      () =>
+        t3Plugin().generateBundle.handler(
+          {},
+          {
+            "index.js": { type: "chunk", code: source },
+            "style.css": { type: "asset", source: "body{}" },
           },
-          "licenses.md": { type: "asset", source: "Notice text */ trailing  \n" },
-        },
-      );
-
-      const out = NodeFS.readFileSync(
-        NodePath.join(dir, "com.christopherlally.t3code-plugins/index.js"),
-        "utf8",
-      );
-      NodeAssert.match(out, /export default function activate\(context\)/);
-      NodeAssert.match(out, /MIT License/);
-      NodeAssert.match(out, /Notice text \* \/ trailing/);
-
-      NodeAssert.throws(
-        () =>
-          plugin.generateBundle.handler(
-            {},
-            {
-              "index.js": { type: "chunk", code: "x" },
-              "licenses.md": { type: "asset", source: "" },
-              "style.css": { type: "asset", source: "body{}" },
-            },
-          ),
-        /import CSS with \?inline/,
-      );
-
-      const smallLimit = t3Plugin({ maxBytes: 10 });
-      smallLimit.configResolved({ root: dir });
-      NodeAssert.throws(
-        () =>
-          smallLimit.generateBundle.handler(
-            {},
-            { "index.js": { type: "chunk", code: "0123456789abcdef" } },
-          ),
-        /exceeding the/,
-      );
-    } finally {
-      NodeFS.rmSync(dir, { recursive: true, force: true });
-    }
+        ),
+      /import CSS with \?inline/,
+    );
   },
 );
-
-NodeTest.test("supportedUiModules exposes the button and badge primitives", () => {
-  NodeAssert.deepEqual(supportedUiModules["~/components/ui/button"], ["Button", "InlineButton"]);
-  NodeAssert.deepEqual(supportedUiModules["~/components/ui/badge"], ["Badge"]);
-});
 
 NodeTest.test("preview entry and fixture data stay out of the installable plugin", () => {
   const options = {
@@ -155,5 +163,5 @@ NodeTest.test("preview entry and fixture data stay out of the installable plugin
   const prod = t3Plugin(options);
   NodeAssert.equal(prod.config({}, { command: "build" }).build.lib.entry, "src/real.tsx");
   NodeAssert.equal(prod.resolveId("/__t3_surface.js"), undefined);
-  NodeAssert.equal(prod.resolveId("react"), "\0host:react");
+  NodeAssert.equal(prod.resolveId("react").external, true);
 });
