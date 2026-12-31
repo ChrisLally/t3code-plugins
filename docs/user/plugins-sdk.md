@@ -11,7 +11,7 @@ Use [`t3code-plugins-sdk` on npm](https://www.npmjs.com/package/t3code-plugins-s
 
 ## Start with a template
 
-Copy the [React surface starter](https://github.com/ChrisLally/t3code-plugin-catalog/tree/main/templates/react-surface) into your project. From the copied folder, run `pnpm install`, then `pnpm dev`. Open the URL printed in the terminal.
+Use Node.js 26 and pnpm 12 for the starter. Copy the [React surface starter](https://github.com/ChrisLally/t3code-plugin-catalog/tree/main/templates/react-surface) into your project. From the copied folder, run `pnpm install`, then `pnpm dev`. Open the URL printed in the terminal.
 
 Run `pnpm build` to type-check and package the plugin. The starter uses Vite Plus and includes its own configuration. Skip to [Install the build](#install-the-build).
 
@@ -39,7 +39,7 @@ Set `hostModules: true` in the [manifest’s T3 extension](./plugins-api.md#pack
 
 ### TypeScript
 
-Import plugin types where you use them.
+If your project lacks TypeScript or React declarations, install them with `pnpm add -D typescript @types/react @types/react-dom`. Import plugin types where you use them.
 
 ```ts
 import type { FrontendPlugin, PluginSurfaceProps } from "t3code-plugins-sdk/types";
@@ -70,6 +70,18 @@ com.christopherlally.t3code-plugins/index.js
 
 In **Settings → Plugins → Install plugin**, choose **Environment** or **Local folder** and select the folder containing `plugin.json`. Review the package and test it in Desktop. For repeated edits, see [Development mode](./plugins-development.md#development-mode).
 
+## Check frontend compatibility
+
+The frontend supplies the runtime modules. The SDK builds your plugin against import names. You can use new frontend exports without waiting for an SDK release.
+
+1. Open `plugin-host.json` beside the target frontend’s `index.html`. For an installer-managed build, look in `~/.t3/frontends/t3code-plugins/current/` on the computer running Desktop. For a ZIP, use the extracted folder.
+2. Find the exact path under `modules`. Check `exports` for the name and `loading` for `static` or `lazy`. The [documented UI exports](./plugins-ui.md#supported-ui-components) appear in `supportedUiExports` and have SDK types. Experimental imports may need local declarations.
+3. Build the plugin and test it in Desktop. If you support several frontend versions, check each target. A successful Vite preview only tests your preview entry.
+
+The SDK records static imports that survive bundling in the first line of `index.js`. Frontends with import checking catch missing modules and named exports before activation. Prefer named imports. Namespace imports only check the module, and lazy imports resolve when used. Older bundles without this metadata skip the check. Changes to props, return values or behavior can still break a plugin.
+
+If T3 renames an export, [check for a compatible update](./plugins-troubleshooting.md#missing-host-import). When maintaining the plugin, change the import and any affected calls, then rebuild and share the updated package.
+
 ## Vite options
 
 Pass these options to `t3Plugin()`. Paths are relative to the Vite project root.
@@ -89,9 +101,17 @@ Pass these options to `t3Plugin()`. Paths are relative to the Vite project root.
 
 The SDK forwards imports from `react`, `react/jsx-runtime` and top-level `~/components/ui/*` modules automatically. For other T3 modules, use `extraHostModules` (for example, `["~/hooks/useTheme"]`). Only match paths the frontend supplies. Leave plugin-local aliases and bundled packages out.
 
-The SDK records the static imports that survive bundling at the top of the generated entry. Frontends with import checking report missing modules and named exports before activation. Namespace imports only check that the module exists. Lazy modules load when requested.
+For example, to use the experimental `useTheme` hook on a frontend that lists it as static, add the module to your production build.
 
-Check `plugin-host.json` in the target frontend build for available exports. Only the [documented UI subset](./plugins-ui.md#supported-ui-components) comes with SDK declarations. Other exports can change with upstream updates. The inventory replaces the SDK’s `supportedUiModules` list.
+```ts
+t3Plugin({
+  entry: "src/entry.tsx",
+  extraHostModules: ["~/hooks/useTheme"],
+  preview: { entry: "src/preview.tsx" },
+});
+```
+
+Import `{ useTheme }` from `"~/hooks/useTheme"` in the production entry. Keep the [preview entry](./plugins-development.md#use-test-data) independent of T3. Adding a path to `extraHostModules` only tells Vite where to resolve it. The frontend must already expose it.
 
 ## Migrate from the combined package
 

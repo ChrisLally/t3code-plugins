@@ -35,6 +35,12 @@ If the update fails, quit Desktop and put the previous folder back.
 - **No editor button?** The installed copy has no filesystem path. Opening the original requires a connected environment that can verify the manifest and selected file. Use the pencil to edit the installed copy.
 - **Can't uninstall a checkout plugin?** Manage it in the [frontend checkout](./plugins-development.md#checkout-installations).
 
+## Missing host import
+
+If a plugin reports that the frontend cannot provide a module or export, check **Settings → About → Frontend**. [Update the frontend](./plugins.md#update-the-frontend) and [check for a plugin update](./plugins-install.md#update-or-remove). You don’t need to install the SDK to run a plugin.
+
+If the error persists, disable the plugin and send its author the full error, plugin revision and frontend version. Authors can [compare the imports with the frontend inventory](./plugins-sdk.md#check-frontend-compatibility).
+
 ## GitHub ownership changes
 
 Updates follow the repository ID through renames. If ownership changes, review both accounts before applying an update. Another repository at the old address cannot supply updates.

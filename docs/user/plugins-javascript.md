@@ -44,7 +44,7 @@ Use the factory’s `React` argument if your plugin only needs React. For shared
 
 Use the [plugin factory and contribution APIs](./plugins-api.md#javascript-factory-result) to register your plugin. For UI, start with the documented exports. Other components, hooks and stores are experimental. Check the [target build’s inventory](./plugins-ui.md#supported-ui-components) before relying on them.
 
-If activation reports a missing import, compare the exact path and export name with the installed frontend’s inventory. Correct a typo and rebuild the plugin, or switch to a frontend version that provides the export. Updating the SDK alone cannot add a component to Desktop.
+For a compiled plugin, [check frontend compatibility](./plugins-sdk.md#check-frontend-compatibility). The SDK records static imports in the bundle. The frontend checks them before activation and reports missing modules or named exports. Handwritten JavaScript using the factory’s React argument needs no build step.
 
 ## Appearance toggles
 

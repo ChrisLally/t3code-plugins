@@ -43,9 +43,11 @@ JavaScript plugins can read conversations, access connected environments and run
 
 ## Plugin documentation
 
-- [Overview](./docs/user/plugins.md) · [Install and manage plugins](./docs/user/plugins-install.md) · [Catalog](./docs/user/plugins-catalog.md)
+Use `npx t3code-plugins@latest` to install or update the frontend. Only plugin authors need the optional [SDK](https://www.npmjs.com/package/t3code-plugins-sdk). The installer, frontend and SDK have independent versions.
+
+- [Install and manage the frontend](./docs/user/plugins.md) · [Install and manage plugins](./docs/user/plugins-install.md) · [Catalog](./docs/user/plugins-catalog.md)
 - [Build your first plugin](./docs/user/plugins-first.md) · [HTML](./docs/user/plugins-html.md) · [JavaScript](./docs/user/plugins-javascript.md)
-- [Plugin SDK](./docs/user/plugins-sdk.md) · [Plugin API](./docs/user/plugins-api.md) · [Development and updates](./docs/user/plugins-development.md) · [Security](./docs/user/plugins-security.md)
+- [Plugin SDK](./docs/user/plugins-sdk.md) · [Plugin API](./docs/user/plugins-api.md) · [UI and theme](./docs/user/plugins-ui.md) · [Development and updates](./docs/user/plugins-development.md) · [Security](./docs/user/plugins-security.md)
 
 ---
 
