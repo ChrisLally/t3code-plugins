@@ -8,6 +8,8 @@ jobs:
     if: github.repository == 'ChrisLally/t3code-plugins' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
     permissions:
       contents: read
     steps:
@@ -19,7 +21,8 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: npm install --global "$(node -p "require('./package.json').packageManager")"
-      - run: bash scripts/pack-plugin-release.sh cli
+      - id: pack
+        run: bash scripts/pack-plugin-release.sh cli
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: t3code-plugins
@@ -43,3 +46,18 @@ jobs:
         with:
           name: t3code-plugins
       - run: npm publish ./t3code-plugins-0.0.0-*.tgz --access public --tag latest --provenance --ignore-scripts
+
+  tag:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the published commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          [[ $VERSION =~ ^0\.0\.0-[0-9]{8}\.[1-9][0-9]*$ ]] || exit 1
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref="refs/tags/cli-v$VERSION" -f sha="$GITHUB_SHA"

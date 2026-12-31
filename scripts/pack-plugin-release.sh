@@ -38,3 +38,6 @@ if [[ $1 == sdk ]]; then
   pnpm --dir "$dir" run check:release --catalog "$catalog" --archive "$archive"
 fi
 npm publish "$archive" --dry-run --access public --tag latest --ignore-scripts
+if [[ -n ${GITHUB_OUTPUT:-} ]]; then
+  echo "version=$version" >> "$GITHUB_OUTPUT"
+fi
