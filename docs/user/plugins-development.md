@@ -37,6 +37,25 @@ Both entries must default-export a [plugin factory](./plugins-javascript.md#reac
 
 Use `pnpm exec vite build` to package the production entry. Install that build to verify T3 styling, permissions and real workspace behavior.
 
+### Capture screenshots
+
+To create preview images for the catalog and plugin overview, start the Vite preview and open the framed URLs in T3 Browser (or another browser) at a 16:10 viewport such as `960×600`.
+
+- `/?theme=dark&frame=sidebar` and `/?theme=light&frame=sidebar` show the surface inside a simulated right sidebar beside a thread. Append `&width=480` (280–1200) to adjust the right-panel width.
+- `/?theme=dark&frame=panel` and `/?theme=light&frame=panel` show only the right-panel tab strip above the surface.
+
+Save the PNG or WebP files under `com.christopherlally.t3code-plugins/` and declare them in [`plugin.json`](./plugins-api.md#package-files):
+
+```json
+"screenshots": [
+  {
+    "light": "com.christopherlally.t3code-plugins/screenshots/preview-light.png",
+    "dark": "com.christopherlally.t3code-plugins/screenshots/preview-dark.png",
+    "alt": "Surface preview beside a thread"
+  }
+]
+```
+
 ## Development mode
 
 Install through **Environment** on a connected local computer or VM. Open **Settings → Plugins**, select the installed plugin, open **Settings** and turn on **Development mode**. This is optional and off by default. A catalog is optional too.
