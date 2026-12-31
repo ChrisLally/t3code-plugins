@@ -36,6 +36,7 @@ import data from "blume:data";
   </div>
 </SitePage>
 <script>
+  import { pluginReadmeUrl } from "../../web/src/plugins/catalog";
   import { mark } from "../catalogClient";
   import type { loadDetail } from "../catalog";
   async function showDetail() {
@@ -62,7 +63,7 @@ import data from "blume:data";
     document.title = plugin.title;
     mark(root.querySelector(".mark")!, plugin);
     root.querySelector("h1")!.textContent = plugin.title;
-    root.querySelector("small")!.textContent = [plugin.author, plugin.kind, plugin.version].filter(Boolean).join(" · ");
+    root.querySelector("small")!.textContent = [plugin.author, plugin.kind, plugin.version, plugin.license && plugin.license + ' license'].filter(Boolean).join(" · ");
     root.querySelector(".description")!.textContent = plugin.description ?? "";
     root.querySelector(".permissions")!.textContent = plugin.access;
     root.querySelector<HTMLAnchorElement>(".actions a")!.href = plugin.sourceUrl;
@@ -83,7 +84,21 @@ import data from "blume:data";
     if (plugin.readme) {
       const readme = root.querySelector<HTMLElement>(".readme")!;
       // The Worker renders Markdown with raw HTML and unsafe protocols disabled.
-      readme.innerHTML = plugin.readme;
+      // Keep images inert until removed so a README cannot trigger remote requests.
+      const template = document.createElement("template");
+      template.innerHTML = plugin.readme;
+      for (const image of template.content.querySelectorAll("img")) image.replaceWith(image.alt || "[image]");
+      for (const link of template.content.querySelectorAll("a")) {
+        const url = pluginReadmeUrl(link.getAttribute("href") ?? "");
+        if (!url) {
+          link.replaceWith(...link.childNodes);
+          continue;
+        }
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      }
+      readme.replaceChildren(template.content);
       readme.hidden = false;
     }
     root.querySelector<HTMLElement>(".box")!.hidden = false;
