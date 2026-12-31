@@ -2,6 +2,10 @@
   "name": "t3code-plugins",
   "version": "0.0.0-20261229.8",
   "description": "Install and update a community frontend for T3 Code Desktop",
+  "homepage": "https://plugins.christopherlally.com",
+  "bugs": {
+    "url": "https://github.com/ChrisLally/t3code-plugins/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
