@@ -8,7 +8,9 @@ import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
 const sdk = NodeURL.fileURLToPath(new URL(".", import.meta.url));
-const { values } = NodeUtil.parseArgs({ options: { catalog: { type: "string" } } });
+const { values } = NodeUtil.parseArgs({
+  options: { catalog: { type: "string" }, archive: { type: "string" } },
+});
 const catalog =
   values.catalog === undefined
     ? NodePath.resolve(sdk, "../../../chrislally-t3code-plugin-catalog")
@@ -40,7 +42,11 @@ try {
     NodeFS.mkdirSync(NodePath.dirname(NodePath.join(app, file)), { recursive: true });
     NodeFS.copyFileSync(NodePath.join(starter, file), NodePath.join(app, file));
   }
-  const archive = run(sdk, "npm", "pack", "--silent", "--pack-destination", temp);
+  const archive = "sdk.tgz";
+  const source = values.archive
+    ? NodePath.resolve(process.env.INIT_CWD ?? process.cwd(), values.archive)
+    : NodePath.join(temp, run(sdk, "npm", "pack", "--silent", "--pack-destination", temp));
+  NodeFS.copyFileSync(source, NodePath.join(temp, archive));
   const pkg = JSON.parse(NodeFS.readFileSync(NodePath.join(app, "package.json"), "utf8"));
   NodeAssert.ok(pkg.devDependencies["t3code-plugins-sdk"]);
   pkg.devDependencies["t3code-plugins-sdk"] = "file:../" + archive;
