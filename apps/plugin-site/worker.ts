@@ -1,3 +1,9 @@
+import { initWasm } from "@resvg/resvg-wasm";
+import wasm from "@resvg/resvg-wasm/index_bg.wasm";
+import regular from "../mobile-nitro/src/assets/fonts/DMSans_400Regular.ttf";
+import bold from "../mobile-nitro/src/assets/fonts/DMSans_700Bold.ttf";
+import logo from "./public/logo.svg";
+import { renderCard } from "./socialCard";
 import type * as Worker from "@cloudflare/workers-types";
 declare const HTMLRewriter: typeof Worker.HTMLRewriter;
 declare const Response: typeof Worker.Response;
@@ -54,6 +60,32 @@ async function cachedDetail(url: URL, plugin: Plugin) {
   return data;
 }
 
+let renderer: Promise<void> | undefined;
+
+function imagePath(id: string, sha: string) {
+  return `/og/catalog/${id}.png?v=${sha}`;
+}
+
+async function socialImage(url: URL, plugin: Plugin, load: () => Promise<Plugin>) {
+  const cache = await caches.open("social-cards");
+  const key = new URL(imagePath(plugin.id, plugin.sha), url).href;
+  if (url.searchParams.get("v") !== plugin.sha) {
+    const hit = await cache.match(key);
+    if (hit) return hit;
+  }
+  renderer ??= initWasm(wasm);
+  const [data] = await Promise.all([load(), renderer]);
+  const bytes = renderCard(logo, [new Uint8Array(regular), new Uint8Array(bold)], data);
+  const response = new Response(bytes, {
+    headers: {
+      "Content-Type": "image/png",
+      "Cache-Control": "public, max-age=300, s-maxage=86400",
+    },
+  });
+  await cache.put(key, response.clone());
+  return response;
+}
+
 export default {
   async fetch(
     request: Worker.Request,
@@ -62,18 +94,29 @@ export default {
   ) {
     const url = new URL(request.url);
     const detail = /^\/catalog\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(url.pathname);
-    if (!detail && url.pathname !== "/api/catalog") return env.ASSETS.fetch(request);
+    const image = /^\/og\/catalog\/([a-z0-9-]+)\.png$/.exec(url.pathname);
+    if (!detail && !image && url.pathname !== "/api/catalog") return env.ASSETS.fetch(request);
     if (request.method !== "GET" && request.method !== "HEAD")
       return new Response(null, { status: 405 });
     try {
-      const plugins = await catalog(url, ctx, detail?.[1]);
+      // A shared link can still use its pinned image during a GitHub outage.
+      const revision = url.searchParams.get("v");
+      if (image && revision && /^[a-f0-9]{40}([a-f0-9]{24})?$/.test(revision)) {
+        const cache = await caches.open("social-cards");
+        const hit = await cache.match(url.origin + imagePath(image[1], revision));
+        if (hit) return hit;
+      }
+      const id = (detail ?? image)?.[1];
+      const plugins = await catalog(url, ctx, id);
       const headers = { "Cache-Control": "no-store" };
-      if (!detail) return Response.json(plugins, { headers });
-      const plugin = plugins.find((item) => item.id === detail[1]);
+      if (!detail && !image) return Response.json(plugins, { headers });
+      const plugin = plugins.find((item) => item.id === id);
       if (!plugin) return env.ASSETS.fetch(request);
+      const load = () => cachedDetail(url, plugin);
+      if (image) return await socialImage(url, plugin, load);
       const [shell, data] = await Promise.all([
         env.ASSETS.fetch(new URL("/plugin-detail/", url).href),
-        cachedDetail(url, plugin),
+        load(),
       ]);
       if (!shell.ok) throw Error("Missing plugin detail template");
       return new HTMLRewriter()
@@ -92,6 +135,13 @@ export default {
         })
         .on('meta[property="og:url"]', {
           element: (el) => void el.setAttribute("content", url.origin + url.pathname),
+        })
+        .on('meta[property="og:image"], meta[name="twitter:image"]', {
+          element: (el) =>
+            void el.setAttribute("content", url.origin + imagePath(plugin.id, plugin.sha)),
+        })
+        .on('meta[property="og:image:alt"], meta[name="twitter:image:alt"]', {
+          element: (el) => void el.setAttribute("content", `${plugin.title} plugin for T3 Code`),
         })
         .on("#plugin-data", {
           element: (el) =>

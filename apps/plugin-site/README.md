@@ -6,7 +6,8 @@ Run `pnpm --dir apps/plugin-site dev` from the repository root. Edit the guides 
 
 Run `pnpm --dir apps/plugin-site build` to validate links and generate `dist/`.
 For verification while the dev server is running, use
-`pnpm --dir apps/plugin-site exec blume build --isolated` instead.
+`pnpm --dir apps/plugin-site exec blume build --isolated` followed by
+`pnpm --dir apps/plugin-site exec node homeCard.mjs .blume-verify/dist` instead.
 
 ## Cloudflare Workers Builds
 
@@ -41,3 +42,10 @@ The demo and Browse use `/api/catalog`. Each `/catalog/<name>` page loads its
 README and screenshots from the same commit as the listing. The source link
 points to that commit. The installation URL follows the plugin folder on `main`.
 The site reuses the frontend manifest and image validators and never runs plugin code.
+
+## Link previews
+
+The production build replaces Blume’s homepage card with a custom 1200 × 630 PNG.
+The Worker renders plugin cards on demand from the first screenshot or the plugin
+icon and caches them by catalog commit for a day. Both use the DM Sans fonts in
+`apps/mobile-nitro/src/assets/fonts`. Include that directory in build watch paths.

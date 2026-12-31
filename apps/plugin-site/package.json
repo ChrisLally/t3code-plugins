@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "blume dev",
-    "build": "blume validate && blume build",
+    "build": "blume validate && blume build && node homeCard.mjs",
     "check": "blume validate"
   },
   "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2",
     "blume": "2.2.7",
     "micromark": "4.0.2"
   },
