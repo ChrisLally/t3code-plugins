@@ -26,6 +26,12 @@ Leave all upstream locale catalogs untouched, including `apps/web/src/i18n/trans
 - Keep unrelated work intact. Do not commit, push, restart services or modify live app data unless requested.
 - [T3's agent guide](T3-CODE-AGENTS.md) is a verbatim upstream reference, refreshed by sync. This file governs the experiment. Use the reference for relevant T3 engineering details only.
 
+## Release tags
+
+Only `frontend-v<version>` creates a GitHub Release. After npm accepts a publication, the separate tagging job creates `cli-v<version>` or `sdk-v<version>` on the exact workflow commit. If tagging alone fails, retry only the failed job. Keep prefixes out of package versions and `VERSION.txt`.
+
+Before the first `frontend-v` release, publish the updated CLI and verify npm’s `latest` tag. The previous frontend needs a one-time manual update with `npx t3code-plugins@latest` after the release.
+
 ## Publishing the frontend
 
 Use `pnpm install --frozen-lockfile` and `pnpm release:frontend` to test, build and verify a release candidate without publishing. Run from the repository root with the project's Node and pnpm versions, Bash, curl, Python 3 and sha256sum. The command prints the temporary output path. The version uses the UTC date and the next number after the latest published GitHub release. Cancelled builds do not consume numbers.

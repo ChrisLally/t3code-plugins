@@ -1,6 +1,6 @@
 import { ReleaseNotesCard } from "../components/sidebar/SidebarUpdateReleaseNotes";
 import { requestConfirmDialog } from "../confirmDialog";
-import { repo, type FrontendNotes } from "./frontendUpdates";
+import { frontendReleaseUrl, repo, type FrontendNotes } from "./frontendUpdates";
 
 export function FrontendReleaseNotes({
   version,
@@ -17,6 +17,7 @@ export function FrontendReleaseNotes({
       version={version}
       notes={notes}
       repository={repo}
+      releaseUrlFor={frontendReleaseUrl}
       shell={window.desktopBridge}
       embedded={embedded}
     />

@@ -87,6 +87,7 @@ export function ReleaseNotesCard({
   version,
   notes,
   repository,
+  releaseUrlFor,
   shell,
   embedded = false,
 }: {
@@ -94,6 +95,7 @@ export function ReleaseNotesCard({
   version: string | null;
   notes: Pick<DesktopUpdateState, "releaseNotes" | "omittedReleaseCount">;
   repository?: string;
+  releaseUrlFor?: (version: string) => string;
   shell: DesktopUpdateShell | undefined;
   embedded?: boolean;
 }) {
@@ -126,7 +128,9 @@ export function ReleaseNotesCard({
         )}
       >
         {notes.releaseNotes.map((releaseNote, index) => {
-          const releaseUrl = getDesktopUpdateReleaseUrl(releaseNote.version, repository);
+          const releaseUrl =
+            releaseUrlFor?.(releaseNote.version) ??
+            getDesktopUpdateReleaseUrl(releaseNote.version, repository);
           const omittedItemCount = Math.max(0, releaseNote.totalItems - releaseNote.items.length);
           const linkLabel =
             releaseNote.stats ??

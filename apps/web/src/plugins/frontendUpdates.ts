@@ -4,6 +4,13 @@ import { create } from "zustand";
 export const repo = "ChrisLally/t3code-plugins";
 export const repoUrl = "https://github.com/" + repo;
 export const releases = repoUrl + "/releases";
+const tagPrefix = "frontend-v";
+export function frontendReleaseUrl(version: string) {
+  return releases + "/tag/" + tagPrefix + encodeURIComponent(version);
+}
+export function frontendArchiveUrl(version: string) {
+  return releases + "/download/" + tagPrefix + encodeURIComponent(version) + "/t3code-plugins.zip";
+}
 export const updateCommand = "npx t3code-plugins@latest";
 export const frontendVersionSearchTitle = "Frontend version";
 export const runningVersion: string | undefined = import.meta.env.VITE_PLUGINS_RELEASE;
@@ -37,12 +44,12 @@ export function frontendNotes(
   for (const release of history) {
     if (
       typeof release?.tag_name !== "string" ||
-      !release.tag_name.startsWith("v") ||
+      !release.tag_name.startsWith(tagPrefix) ||
       release.draft ||
       release.prerelease
     )
       continue;
-    const version = release.tag_name.slice(1);
+    const version = release.tag_name.slice(tagPrefix.length);
     if (
       !versionPattern.test(version) ||
       versionKey(version) <= versionKey(current) ||
@@ -81,8 +88,8 @@ async function readHistory(signal: AbortSignal): Promise<Release[]> {
 }
 
 export function availableRelease(current: string, release: Release) {
-  if (!release.tag_name?.startsWith("v")) throw Error("Missing release tag.");
-  const next = release.tag_name.slice(1);
+  if (!release.tag_name?.startsWith(tagPrefix)) throw Error("Missing release tag.");
+  const next = release.tag_name.slice(tagPrefix.length);
   if (
     !["t3code-plugins.zip", "t3code-plugins.zip.sha256"].every((name) =>
       release.assets?.some((asset) => asset.name === name),

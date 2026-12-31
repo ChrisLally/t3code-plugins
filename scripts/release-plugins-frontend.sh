@@ -20,7 +20,7 @@ check_main() {
 }
 if [[ $publish ]]; then check_main; fi
 previous=$(latest)
-if [[ ! $previous =~ ^v0\.0\.0-([0-9]{8})\.([0-9]+)$ ]]; then
+if [[ ! ${previous#frontend-} =~ ^v0\.0\.0-([0-9]{8})\.([0-9]+)$ ]]; then
   echo "Unexpected latest frontend tag: $previous" >&2
   exit 1
 fi
@@ -104,6 +104,6 @@ url="https://github.com/$repo"
   echo 'Run `npx t3code-plugins@latest` on the computer running T3 Code Desktop with Node.js 22.14 or newer, or download `t3code-plugins.zip` below.'
   echo "[Installation and updates]($url/blob/$sha/docs/user/plugins.md)"
 } > "$out/notes.md"
-gh release create "v$VITE_PLUGINS_RELEASE" --repo "$repo" --target "$sha" --latest \
-  --title "T3 Code Plugins v$VITE_PLUGINS_RELEASE" --notes-file "$out/notes.md" \
+gh release create "frontend-v$VITE_PLUGINS_RELEASE" --repo "$repo" --target "$sha" --latest \
+  --title "T3 Code Plugins Frontend v$VITE_PLUGINS_RELEASE" --notes-file "$out/notes.md" \
   "$out/t3code-plugins.zip" "$out/t3code-plugins.zip.sha256"

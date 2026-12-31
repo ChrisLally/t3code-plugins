@@ -8,7 +8,7 @@ import {
   checkFrontendUpdate,
   repo,
   repoUrl,
-  releases,
+  frontendReleaseUrl,
   runningVersion,
   useFrontendUpdate,
 } from "./frontendUpdates";
@@ -36,7 +36,7 @@ export function FrontendUpdateRow() {
   const { available, checking, checked, error } = useFrontendUpdate();
   const id = setting("frontend-version").id;
   const title = runningVersion ? (
-    <VersionTitle version={runningVersion} releaseUrl={releases + "/tag/v" + runningVersion} />
+    <VersionTitle version={runningVersion} releaseUrl={frontendReleaseUrl(runningVersion)} />
   ) : (
     "Version"
   );

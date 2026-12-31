@@ -13,13 +13,16 @@ const next = "0.0.0-20261228.10";
 const assets = ["t3code-plugins.zip", "t3code-plugins.zip.sha256"].map((name) => ({ name }));
 
 it("orders date and run number numerically and rejects incomplete or untrusted release paths", () => {
-  const release = { tag_name: "v" + next, assets };
+  const release = { tag_name: "frontend-v" + next, assets };
   expect(availableRelease(current, release)).toBe(next);
+  for (const prefix of ["cli-v", "sdk-v"]) {
+    expect(() => availableRelease(current, { ...release, tag_name: prefix + next })).toThrow();
+  }
   expect(availableRelease(next, release)).toBeNull();
   expect(availableRelease("0.0.0-20261229.1", release)).toBeNull();
   expect(() => availableRelease(current, { ...release, assets: assets.slice(0, 1) })).toThrow();
   expect(() =>
-    availableRelease(current, { ...release, tag_name: "v" + next + "/other" }),
+    availableRelease(current, { ...release, tag_name: "frontend-v" + next + "/other" }),
   ).toThrow();
 });
 
@@ -66,7 +69,9 @@ it("retries a failed automatic check once, preserves a known update across trans
     .fn()
     .mockRejectedValueOnce(Error("offline"))
     .mockResolvedValueOnce(new Response(null, { status: 429 }))
-    .mockResolvedValueOnce(Response.json({ tag_name: "v" + next, assets, body: "- Latest change" }))
+    .mockResolvedValueOnce(
+      Response.json({ tag_name: "frontend-v" + next, assets, body: "- Latest change" }),
+    )
     .mockRejectedValueOnce(Error("offline"));
   vi.stubGlobal("fetch", (url: string) =>
     url === "/VERSION.txt"
@@ -167,12 +172,12 @@ it("keeps the designated latest release and limits change previews to six groups
   const date = "2026-12-28T10:00:00Z";
   const notes = frontendNotes(version(1), version(11), { body, published_at: date }, [
     ...[1, 2, 3, 4, 5, 6, 7, 7, 10, 11, 12].map((n) => ({
-      tag_name: "v" + version(n),
+      tag_name: "frontend-v" + version(n),
       body: "- Old",
     })),
-    { tag_name: "v" + version(9), draft: true },
-    { tag_name: "v" + version(8), prerelease: true },
-    { tag_name: "vbad" },
+    { tag_name: "frontend-v" + version(9), draft: true },
+    { tag_name: "frontend-v" + version(8), prerelease: true },
+    { tag_name: "frontend-vbad" },
   ]);
   expect(notes.releaseNotes.map((n) => n.version)).toEqual([11, 10, 7, 6, 5, 4].map(version));
   expect(notes.omittedReleaseCount).toBe(2);

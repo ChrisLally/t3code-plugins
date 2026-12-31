@@ -5,13 +5,25 @@ import {
   getDesktopUpdateReleaseUrl,
   getDesktopUpdateReleaseHistoryUrl,
 } from "../components/desktopUpdate.logic";
-import { repo, releases, frontendNotes } from "./frontendUpdates";
+import {
+  repo,
+  releases,
+  frontendNotes,
+  frontendReleaseUrl,
+  frontendArchiveUrl,
+} from "./frontendUpdates";
 
 const version = "0.0.0-20261229.10";
 const notes = frontendNotes("0.0.0-20261229.9", version, { body: "- Preview changes" }, []);
 
 it("links release details and history to the frontend repository", () => {
-  expect(getDesktopUpdateReleaseUrl(version, repo)).toBe(releases + "/tag/v" + version);
+  expect(frontendReleaseUrl(version)).toBe(releases + "/tag/frontend-v" + version);
+  expect(frontendArchiveUrl(version)).toBe(
+    releases + "/download/frontend-v" + version + "/t3code-plugins.zip",
+  );
+  expect(getDesktopUpdateReleaseUrl(version, "pingdotgg/t3code")).toBe(
+    "https://github.com/pingdotgg/t3code/releases/tag/v" + version,
+  );
   expect(getDesktopUpdateReleaseHistoryUrl(repo)).toBe(releases);
 });
 

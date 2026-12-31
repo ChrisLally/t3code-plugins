@@ -14,7 +14,7 @@ import { useEnvironment } from "~/state/environments";
 import { Button } from "~/components/ui/button";
 import { toastManager } from "~/components/ui/toast";
 import { ensureLocalApi } from "~/localApi";
-import { releases, updateCommand } from "./frontendUpdates";
+import { frontendArchiveUrl, frontendReleaseUrl, updateCommand } from "./frontendUpdates";
 import { updateThread, type Session } from "./frontendInstall";
 
 const Terminal = lazy(async () => ({
@@ -117,9 +117,7 @@ export default function FrontendUpdateDialog({
               <Button
                 size="sm"
                 onClick={() =>
-                  void ensureLocalApi().shell.openExternal(
-                    releases + "/download/v" + version + "/t3code-plugins.zip",
-                  )
+                  void ensureLocalApi().shell.openExternal(frontendArchiveUrl(version))
                 }
               >
                 Download ZIP
@@ -128,9 +126,7 @@ export default function FrontendUpdateDialog({
             <Button
               size="sm"
               variant="link"
-              onClick={() =>
-                void ensureLocalApi().shell.openExternal(releases + "/tag/v" + version)
-              }
+              onClick={() => void ensureLocalApi().shell.openExternal(frontendReleaseUrl(version))}
             >
               Release notes
             </Button>
