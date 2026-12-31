@@ -116,14 +116,14 @@ NodeTest.test("pins both assets and rejects a bad checksum or interrupted downlo
   const { root, update, version } = await setup(t);
   await update(first);
   const url =
-    "https://github.com/ChrisLally/t3code-plugins/releases/download/v" +
+    "https://github.com/ChrisLally/t3code-plugins/releases/download/frontend-v" +
     second +
     "/t3code-plugins.zip";
   let interrupted = false;
   t.mock.method(globalThis, "fetch", async (input) => {
     if (input.endsWith("/releases/latest"))
       return Response.json({
-        tag_name: "v" + second,
+        tag_name: "frontend-v" + second,
         assets: [{ name: "t3code-plugins.zip", size: 4 }],
       });
     if (input === url + ".sha256")

@@ -27,15 +27,17 @@ async function response(url, signal) {
 async function latest(signal) {
   const res = await response("https://api.github.com/repos/" + repo + "/releases/latest", signal);
   const { tag_name, assets } = await res.json();
-  if (!tag_name?.startsWith("v")) throw Error("Missing release version");
+  // During the cutover the CLI ships before the first frontend-v release.
+  const match = typeof tag_name === "string" && /^(?:frontend-)?v(.+)$/.exec(tag_name);
+  if (!match) throw Error("Missing release version");
   const size = assets?.find((asset) => asset.name === archive)?.size;
   if (!Number.isSafeInteger(size) || size <= 0 || size > 256 * MiB)
     throw Error("Missing or invalid release ZIP size");
-  return { version: tag_name.slice(1), size };
+  return { version: match[1], tag: tag_name, size };
 }
 
-async function download(version, path, signal, progress, phase) {
-  const url = source + "/releases/download/v" + version + "/" + archive;
+async function download(tag, path, signal, progress, phase) {
+  const url = source + "/releases/download/" + tag + "/" + archive;
   const checksum = (await (await response(url + ".sha256", signal)).text()).trim();
   if (!/^[a-f0-9]{64}  t3code-plugins\.zip$/.test(checksum))
     throw Error("Invalid release checksum");
@@ -212,11 +214,12 @@ export async function install(
     let next = previous;
     let version;
     let size;
+    let tag;
     if (rollback) {
       version = await managed(previous);
       if (!version) throw Error("No previous frontend to restore");
     } else {
-      ({ version, size } = await getLatest(signal));
+      ({ version, size, tag } = await getLatest(signal));
       signal.throwIfAborted();
       const key = versionKey(version);
       if (current && key <= versionKey(current)) {
@@ -231,7 +234,7 @@ export async function install(
       temp = await NodeFSP.mkdtemp(NodePath.join(root, "stage-"));
       next = NodePath.join(temp, "build");
       const zip = NodePath.join(temp, archive);
-      await getArchive(version, zip, signal, progress, phase);
+      await getArchive(tag, zip, signal, progress, phase);
       phase?.("installing");
       signal.throwIfAborted();
       await extract(zip, next, signal);
