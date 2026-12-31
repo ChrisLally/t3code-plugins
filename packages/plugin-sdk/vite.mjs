@@ -109,16 +109,225 @@ const previewPage = `<!doctype html>
   <style>
     ${themeCss("light")}
     ${themeCss("dark")}
-    :root { background: var(--background); color: var(--foreground); font: 14px var(--font-sans); }
-    body { margin: 0; }
-    #root { height: 100dvh; display: flex; flex-direction: column; overflow: auto; }
+    *, *::before, *::after { box-sizing: border-box; }
+    :root {
+      --sidebar: var(--muted);
+      --sidebar-row-active: var(--accent-surface);
+      --toolbar-background: var(--card);
+      background: var(--background);
+      color: var(--foreground);
+      font: 14px var(--font-sans);
+    }
+    body { margin: 0; height: 100dvh; overflow: hidden; }
+    button { font: inherit; color: inherit; background: transparent; }
+    #__t3_shell { height: 100dvh; display: flex; }
+    #__t3_thread { display: none; }
+    #__t3_panel { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+    #__t3_tabs { display: none; }
+    #root { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+    :root[data-frame="panel"] #__t3_tabs,
+    :root[data-frame="sidebar"] #__t3_tabs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      height: 40px;
+      flex-shrink: 0;
+      padding: 0 10px;
+      background: var(--toolbar-background);
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      user-select: none;
+    }
+    .__t3_tabs_left,
+    .__t3_tabs_right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+    .__t3_tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 7px;
+      color: var(--muted-foreground);
+      font-weight: 500;
+    }
+    .__t3_tab[data-active] {
+      background: var(--accent-surface);
+      color: var(--foreground);
+      font-weight: 550;
+      box-shadow: inset 0 0 0 1px var(--border);
+    }
+    .__t3_icon_btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      color: var(--muted-foreground);
+    }
+    .__t3_icon_btn[data-active] {
+      background: var(--accent-surface);
+      color: var(--foreground);
+    }
+    :root[data-frame="sidebar"] #__t3_thread {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 0;
+      min-width: 220px;
+      border-right: 1px solid var(--border);
+      background: var(--background);
+    }
+    :root[data-frame="sidebar"] #__t3_panel {
+      flex: 0 0 var(--t3-panel-width, min(740px, 64vw));
+      max-width: 100%;
+    }
+    .__t3_thread_bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      height: 40px;
+      flex-shrink: 0;
+      padding: 0 12px 0 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--toolbar-background);
+      font-size: 12.5px;
+      color: var(--muted-foreground);
+      user-select: none;
+    }
+    .__t3_crumbs {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .__t3_crumb_sep { opacity: 0.45; }
+    .__t3_crumb_current {
+      color: var(--foreground);
+      font-weight: 550;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .__t3_thread_body {
+      flex: 1;
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow: hidden;
+    }
+    .__t3_msg_user {
+      align-self: flex-end;
+      width: 68%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--accent-surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .__t3_msg_agent {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 84%;
+    }
+    .__t3_line {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--border);
+    }
+    .__t3_composer_wrap {
+      padding: 0 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .__t3_composer {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 12px 12px 10px 14px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      box-shadow: 0 1px 3px rgb(0 0 0 / 6%);
+    }
+    :root.dark .__t3_composer { box-shadow: none; }
+    .__t3_composer_input {
+      font-size: 13px;
+      color: var(--muted-foreground);
+      line-height: 1.4;
+      min-height: 22px;
+    }
+    .__t3_composer_bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .__t3_composer_left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted-foreground);
+      font-size: 12px;
+    }
+    .__t3_composer_chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: var(--accent-surface);
+      color: var(--muted-foreground);
+      font-size: 11.5px;
+    }
+    .__t3_composer_send {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--foreground);
+      color: var(--background);
+      opacity: 0.22;
+    }
+    .__t3_composer_foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      font-size: 11.5px;
+      color: var(--muted-foreground);
+      opacity: 0.78;
+    }
   </style>
   <script>
     (() => {
-      const mode = new URLSearchParams(location.search).get("theme");
+      const params = new URLSearchParams(location.search);
+      const mode = params.get("theme");
+      const frame = params.get("frame");
+      const width = Number(params.get("width"));
+      const root = document.documentElement;
+      if (frame === "panel" || frame === "sidebar") root.dataset.frame = frame;
+      if (Number.isFinite(width) && width >= 280 && width <= 1200) {
+        root.style.setProperty("--t3-panel-width", Math.round(width) + "px");
+      }
       const system = matchMedia("(prefers-color-scheme: dark)");
       function applyTheme() {
-        const root = document.documentElement;
         const dark = mode === "dark" || (mode !== "light" && system.matches);
         root.classList.toggle("dark", dark);
         root.classList.toggle("light", !dark);
@@ -129,7 +338,101 @@ const previewPage = `<!doctype html>
     })();
   </script>
 </head>
-<body><div id="root"></div><script type="module" src="/__t3_surface.js"></script></body>
+<body>
+  <div id="__t3_shell">
+    <aside id="__t3_thread" aria-hidden="true">
+      <div class="__t3_thread_bar">
+        <div class="__t3_crumbs">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;color:var(--foreground);opacity:0.85">
+            <rect x="3" y="3" width="18" height="18" rx="4"/>
+            <path d="M8 9h8M8 15h5"/>
+          </svg>
+          <span id="__t3_project_title">atlas</span>
+          <span class="__t3_crumb_sep">/</span>
+          <span>Workspace</span>
+          <span class="__t3_crumb_sep">/</span>
+          <span class="__t3_crumb_current">Review project setup</span>
+        </div>
+        <span class="__t3_icon_btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="4" width="16" height="16" rx="2.5"/>
+            <path d="M8 9h8M8 12h8M8 15h5"/>
+          </svg>
+        </span>
+      </div>
+      <div class="__t3_thread_body">
+        <div class="__t3_msg_user">
+          <span class="__t3_line" style="width: 90%"></span>
+          <span class="__t3_line" style="width: 58%"></span>
+        </div>
+        <div class="__t3_msg_agent">
+          <span class="__t3_line" style="width: 96%"></span>
+          <span class="__t3_line" style="width: 88%"></span>
+          <span class="__t3_line" style="width: 64%"></span>
+        </div>
+        <div class="__t3_msg_user" style="width: 52%">
+          <span class="__t3_line" style="width: 82%"></span>
+        </div>
+        <div class="__t3_msg_agent">
+          <span class="__t3_line" style="width: 92%"></span>
+          <span class="__t3_line" style="width: 74%"></span>
+        </div>
+      </div>
+      <div class="__t3_composer_wrap">
+        <div class="__t3_composer">
+          <div class="__t3_composer_input">Ask anything…</div>
+          <div class="__t3_composer_bar">
+            <div class="__t3_composer_left">
+              <span class="__t3_composer_chip">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              </span>
+              <span class="__t3_composer_chip">
+                <span class="__t3_line" style="width: 44px; height: 6px; background: currentColor; opacity: 0.45"></span>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+            </div>
+            <span class="__t3_composer_send">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </span>
+          </div>
+        </div>
+        <div class="__t3_composer_foot">
+          <span>Local</span>
+          <span>main</span>
+        </div>
+      </div>
+    </aside>
+    <div id="__t3_panel">
+      <div id="__t3_tabs" aria-hidden="true">
+        <div class="__t3_tabs_left">
+          <span class="__t3_tab" data-active>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.75">
+              <rect x="14" y="3" width="7" height="7" rx="1"/>
+              <path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3"/>
+            </svg>
+            <span id="__t3_tab_title">Plugin</span>
+          </span>
+          <span class="__t3_icon_btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </span>
+        </div>
+        <div class="__t3_tabs_right">
+          <span class="__t3_icon_btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          </span>
+          <span class="__t3_icon_btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 15h18"/></svg>
+          </span>
+          <span class="__t3_icon_btn" data-active>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M15 3v18"/></svg>
+          </span>
+        </div>
+      </div>
+      <div id="root"></div>
+    </div>
+  </div>
+  <script type="module" src="/__t3_surface.js"></script>
+</body>
 </html>`;
 
 function previewModule(root, entry, preview) {
@@ -159,6 +462,10 @@ if (!surface?.Component) {
   throw new Error(container.textContent);
 }
 document.title = surface.title + " · Plugin preview";
+const tab = document.getElementById("__t3_tab_title");
+if (tab) tab.textContent = surface.title;
+const project = document.getElementById("__t3_project_title");
+if (project && ${JSON.stringify(context.projectName)}) project.textContent = ${JSON.stringify(context.projectName)};
 const root = createRoot(container);
 root.render(React.createElement(surface.Component, ${JSON.stringify(context)}));
 if (import.meta.hot) import.meta.hot.dispose(() => root.unmount());

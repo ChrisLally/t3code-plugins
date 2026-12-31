@@ -155,6 +155,7 @@ NodeTest.test("preview entry and fixture data stay out of the installable plugin
   const source = dev.load(id);
   NodeAssert.match(source, /import activate from "\.\/src\/demo\.tsx"/);
   NodeAssert.match(source, /Sample course/);
+  NodeAssert.match(source, /__t3_tab_title/);
   NodeAssert.doesNotMatch(source, /__t3PluginHost|real\.tsx/);
   for (const name of ["react", "react/jsx-runtime", "~/state/session"]) {
     NodeAssert.equal(dev.resolveId(name), undefined);

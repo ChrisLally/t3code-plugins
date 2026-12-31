@@ -17,7 +17,7 @@ For a JavaScript plugin that contributes `contribute.surface`, run Vite in the p
 
 The generated page fills the viewport. Your own `index.html` takes precedence. Set `preview: false` to disable the generated page. The surface starts active with preview IDs, project name **Preview** and no workspace path.
 
-The generated preview uses T3’s standard HTML preview colors, font stacks and radius. It follows the browser’s color preference. Open `/?theme=light` or `/?theme=dark` to check contrast, or `/?theme=system` to follow the browser again. Use [semantic CSS variables](./plugins-ui.md) such as `--background`, `--foreground` and `--primary`. Check custom themes and installed fonts in Desktop.
+The generated preview uses T3’s standard HTML preview colors, font stacks and radius. It follows the browser’s color preference. Open `/?theme=light` or `/?theme=dark` to check contrast, or `/?theme=system` to follow the browser again. Add `&frame=panel` to include a right-panel tab strip, or `&frame=sidebar` (with an optional `&width=480`) to preview and screenshot the surface inside a simulated right sidebar beside a thread. Use [semantic CSS variables](./plugins-ui.md) such as `--background`, `--foreground` and `--primary`. Check custom themes and installed fonts in Desktop.
 
 ### Use test data
 
