@@ -83,14 +83,22 @@ You can also capture the installed plugin in Desktop. Check the image for privat
 
 ## Development mode
 
-Install through **Environment** on a connected local computer or VM. Open **Settings → Plugins**, select the installed plugin, open **Settings** and turn on **Development mode**. This is optional and off by default. A catalog is optional too.
+Run any installed plugin from a folder you're working in, including plugins from a catalog and Plugin Manager itself. You don't need to publish, commit or change the version.
 
-Keep editing the original folder. Rebuild compiled plugins there. The client checks the package when you enable the mode, return to the window, reconnect to the environment or complete an agent run in the relevant project. If the folder has no matching T3 project, any completed run on that environment can trigger a check. There is no polling. If a background build finishes later, use the manual update button.
+1. Open **Settings → Plugins**, select the plugin and open **Settings**.
+2. Turn on **Development mode** and choose a connected environment. The frontend looks for the plugin in that environment's T3 projects, your saved catalogs and `~/.t3/plugins`. You can also browse to the folder.
+3. Review the changes and choose **Trust and start**.
 
-- **HTML** requires explicit trust in the source folder. Anyone who can write there can change the running page. Updates reset page state. A change to the format or requested API origins requires review.
-- **JavaScript** stays on the running revision until you act. Choose **View changes** to inspect the diff. If you trust the build, choose **Update and reload** to replace the installed copy and reload the frontend. Changes to host module access require review.
+Keep editing the original folder. Checks read built files, so rebuild compiled plugins there. The client checks when you start, return to the window, reconnect to the environment or complete an agent run in the relevant project. If the folder has no matching T3 project, any completed run on that environment can trigger a check. There is no polling. If a background build finishes later, choose **Check for changes**.
 
-Checks pause while the plugin is disabled or disconnected. If the package fails inspection, fix the files and check again. Turning off development mode keeps the installed copy. Changing the source, accepting new permissions, or applying a client-only edit clears development mode. Use a manual update to return an edited copy to the source version before enabling it again.
+- **HTML** updates apply automatically and reset page state. Anyone who can write to the folder can change the running page. A change to the format or requested API origins requires review.
+- **JavaScript** stays on the running revision until you choose **Update and reload**. Choose **View changes** to inspect the diff first. Changes to host module access require review.
+
+The development copy runs over your installation without changing it. Turn off development mode to return to the original, with its earlier on or off state. Catalog updates and client-only edits are unavailable until then. Checks pause while the plugin is disabled or disconnected.
+
+### Plugin Manager
+
+If a Plugin Manager build fails, the original runs instead. If a build stops responding while it starts or opens in Settings, quit and reopen Desktop to return to the original. **Settings → Plugins** shows the error and **Turn off development mode**. Fix and rebuild the folder to try again. A build can only use host imports that the built-in Plugin Manager already uses. Adding one needs a frontend release. New Tailwind classes may also be unstyled until then. Plugin Manager development is unavailable if your organization turned off updates.
 
 ## Checkout installations
 

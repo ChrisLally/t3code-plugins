@@ -1,8 +1,9 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { clientStore, type ClientRecord } from "../clientStore";
 import { discoverCatalog, prepareSnapshot } from "../installation/installSource";
 import { managerId, managerSource } from "./managerIdentity";
-import { managerReleases, verifyManager } from "./managerRelease";
+import { managerReleases, verifyDevelopmentManager, verifyManager } from "./managerRelease";
 import { pluginManagement, togglePlugin } from "../registry";
 import { pluginNamespace } from "../catalog";
 
@@ -66,7 +67,6 @@ it("reserves the manager for the official reviewed release path", async () => {
   await expect(pluginManagement.toggle(row)).rejects.toThrow("reserved");
   await expect(togglePlugin({ ...row, enabled: false })).rejects.toThrow("reserved");
   await expect(pluginManagement.remove(managerId)).rejects.toThrow("reserved");
-  await expect(pluginManagement.setDevelopment(row, true)).rejects.toThrow("reserved");
   await expect(
     pluginManagement.proposeEdit(managerId, row.revision, "index.js", ""),
   ).rejects.toThrow("reserved");
@@ -191,6 +191,191 @@ it("keeps a broken update out of both mounts and starts the bundled copy after r
     await restored.approve(b, undefined);
     expect(restored.store.getState()).toMatchObject({ builtIn: true, staged: true });
     expect(read).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+const developmentOrigin = {
+  kind: "environment" as const,
+  environmentId: EnvironmentId.make("env"),
+  label: "Laptop",
+  path: "/work/plugin-manager",
+};
+const developmentSnapshot = (text: string) => ({
+  source: "Laptop · /work/plugin-manager",
+  origin: developmentOrigin,
+  // Older than the bundled release.
+  manifest: JSON.stringify({ ...manifest, version: "0.0.0-20260101.1" }),
+  code: text,
+});
+
+it("accepts only compatible environment builds for development, and never as releases", async () => {
+  const build = developmentSnapshot(code);
+  expect((await verifyDevelopmentManager(build, modules, frontend)).item.id).toBe(managerId);
+  await expect(verifyManager(build, modules, frontend)).rejects.toThrow("official");
+  await expect(verifyDevelopmentManager(snapshot, modules, frontend)).rejects.toThrow(
+    "environment",
+  );
+  await expect(verifyDevelopmentManager(build, modules, "0.0.0-20270101.25")).rejects.toThrow(
+    "Requires frontend",
+  );
+  await expect(verifyDevelopmentManager(build, {}, frontend)).rejects.toThrow(
+    /useState from react.*frontend release/,
+  );
+  const other = JSON.stringify({ ...JSON.parse(build.manifest), name: "counter" });
+  await expect(
+    verifyDevelopmentManager({ ...build, manifest: other }, modules, frontend),
+  ).rejects.toThrow("Expected a versioned");
+});
+
+it("recovers from broken development builds without touching the release", async () => {
+  const release = await prepareSnapshot(snapshot);
+  const bundled = (await bundle()).snapshot;
+  const releaseRecord = { id: managerId, revision: release.item.revision, snapshot };
+  const stores = new Map<string, ClientRecord>([["manager:device", releaseRecord]]);
+  const saved = () => stores.get("manager-development:device");
+  const closed = new Map<string, string>();
+  const page = new EventTarget();
+  let lock: Promise<unknown> = Promise.resolve();
+  const ui = () =>
+    Object.fromEntries(
+      [
+        "Panel",
+        "SidebarItems",
+        "ViewIcon",
+        "ViewDialog",
+        "DiffView",
+        "SidebarShortcuts",
+        "PanelItems",
+        "Appearance",
+        "Notification",
+      ].map((part) => [part, () => null]),
+    );
+  const executed: string[] = [];
+  let run: (text: string) => Promise<unknown> = async () => ui;
+  // Each fresh module registry is a separate window on the same storage.
+  const open = async () => {
+    vi.resetModules();
+    const { clientStore } = await import("../clientStore");
+    const loader = await import("../loader");
+    const { managerSession } = await import("./managerSession");
+    vi.spyOn(clientStore, "list").mockImplementation(async (storage) => {
+      const record = stores.get(storage);
+      return record ? [record] : [];
+    });
+    vi.spyOn(clientStore, "save").mockImplementation(async (storage, next, expected) => {
+      const current = stores.get(storage);
+      if (current?.revision !== expected?.revision || current?.failed !== expected?.failed)
+        throw Error("Changed by another window");
+      stores.set(storage, next);
+      return next.id;
+    });
+    vi.spyOn(clientStore, "remove").mockImplementation(async (storage) => {
+      stores.delete(storage);
+    });
+    vi.spyOn(loader, "readFactory").mockImplementation(async (text) => {
+      if (text === code) return ui;
+      executed.push(text);
+      return run(text);
+    });
+    vi.stubGlobal("window", page);
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => closed.get(key) ?? null,
+      setItem: (key: string, value: string) => void closed.set(key, value),
+      removeItem: (key: string) => void closed.delete(key),
+    });
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: (_name: string, _options: unknown, start: () => Promise<void>) => {
+          const result = lock.then(start);
+          lock = result.catch(() => {});
+          return result;
+        },
+      },
+    });
+    return managerSession("device", { bundled, modules });
+  };
+  type Session = Awaited<ReturnType<typeof open>>;
+  const build = (name: string) => prepareSnapshot(developmentSnapshot(code + "//" + name));
+  const expectRelease = (session: Session, reason: string) => {
+    const state = session.store.getState();
+    expect(state.active?.item.version).toBe("0.0.0-20270101.2");
+    expect(state.developmentFailure).toContain(reason);
+    expect(state.failure).toBeUndefined();
+    expect(stores.get("manager:device")).toBe(releaseRecord);
+  };
+  vi.stubEnv("VITE_PLUGINS_RELEASE", frontend);
+  try {
+    let session = await open();
+    const broken = await build("broken");
+    await session.developments.save(broken, undefined);
+    run = async () => {
+      throw Error("Import failed");
+    };
+    session = await open();
+    await session.load();
+    expectRelease(session, "Import failed");
+    session = await open();
+    await session.load();
+    expectRelease(session, "Import failed");
+    expect(executed).toHaveLength(1);
+
+    // A new revision gets another try, including from two windows at once.
+    run = async () => ui;
+    const fixed = await build("fixed");
+    await session.developments.save(fixed, saved());
+    const first = await open();
+    const second = await open();
+    await Promise.all([first.load(), second.load()]);
+    for (const window of [first, second]) {
+      expect(window.store.getState().active?.item.revision).toBe(fixed.item.revision);
+      expect(window.store.getState().developmentFailure).toBeUndefined();
+    }
+    expect(saved()?.failed).toBeUndefined();
+
+    // Several mounts can report one render failure. Only the development build is at fault.
+    const failedUi = first.store.getState().ui!;
+    await Promise.all([first.failed("Bad render", failedUi), first.failed("Bad render", failedUi)]);
+    expectRelease(first, "Bad render");
+    expect(saved()?.failed).toBe("Bad render");
+
+    // Leaving the page mid-start is retried. A hung page never reports leaving.
+    run = () => new Promise(() => {});
+    await first.developments.save(await build("slow"), saved());
+    const interrupt = async () => {
+      const count = executed.length;
+      const window = await open();
+      void window.load();
+      await vi.waitFor(() => expect(executed).toHaveLength(count + 1));
+    };
+    await interrupt();
+    page.dispatchEvent(new Event("pagehide"));
+    lock = Promise.resolve();
+    await interrupt();
+    lock = Promise.resolve();
+    session = await open();
+    await session.load();
+    expectRelease(session, "stopped responding");
+
+    // Settings draws more than the start did, so it is guarded again.
+    run = async () => ui;
+    await session.developments.save(await build("settings"), saved());
+    session = await open();
+    await session.load();
+    expect(saved()?.failed).toBeUndefined();
+    const opened = session.openPanel();
+    await vi.waitFor(() => expect(session.store.getState().panelReady).toBe(true));
+    expect(saved()?.failed).toContain("stopped responding");
+    await opened;
+    expect(saved()?.failed).toBeUndefined();
+
+    await session.developments.stop();
+    session = await open();
+    await session.load();
+    expect(session.store.getState()).toMatchObject({ builtIn: false, record: releaseRecord });
+    expect(session.store.getState().development).toBeUndefined();
+    expect(session.store.getState().active?.item.revision).toBe(release.item.revision);
   } finally {
     vi.unstubAllEnvs();
   }

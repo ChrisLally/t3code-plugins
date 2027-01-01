@@ -58,6 +58,9 @@ it("reports saved-source changes without installing or prompting for local files
   ]);
   expect(checks.mock.calls.map(([row]) => row.id)).toEqual(["remote", "broken"]);
   expect(install).not.toHaveBeenCalled();
+  await expect(
+    checkInstalledUpdate("watched", "before", new AbortController().signal),
+  ).rejects.toThrow(/Development mode is on/);
 });
 
 it("shares the frontend cadence and keeps manual checks available when scheduling is off", async () => {

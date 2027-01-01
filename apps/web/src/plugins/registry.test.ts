@@ -1,9 +1,10 @@
 import * as loader from "./loader";
-import { jsEntry } from "./catalog";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { htmlEntry, jsEntry } from "./catalog";
 import { fixtureManifest } from "../../scripts/pluginFixtures";
 import { clientStore, type ClientRecord } from "./clientStore";
 import { prepareSnapshot } from "./installation/installSource";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import {
   setIncludeInUpdates,
   canIncludeUpdate,
@@ -139,7 +140,9 @@ it("runs the reviewed client revision, preserves approvals and respects removal"
     code: "export default function activate() {}",
   });
   const records = new Map<string, ClientRecord>();
-  vi.spyOn(clientStore, "list").mockImplementation(async () => [...records.values()]);
+  vi.spyOn(clientStore, "list").mockImplementation(async (storage) =>
+    storage.startsWith("development:") ? [] : [...records.values()],
+  );
   vi.spyOn(clientStore, "save").mockImplementation(async (_, record, expected) => {
     expect(expected).toEqual(records.get(record.id));
     records.set(record.id, record);
@@ -370,4 +373,257 @@ it("releases startup when discovery stalls and reports the failure", async () =>
     vi.useRealTimers();
     vi.unstubAllGlobals();
   }
+});
+
+// Runs the real conditional writes. Each request settles before its transaction does.
+function stubIndexedDb() {
+  const databases = new Map<string, Map<string, ClientRecord>>();
+  const records = (name: string) => {
+    const found = databases.get(name) ?? new Map<string, ClientRecord>();
+    databases.set(name, found);
+    return found;
+  };
+  const transaction = (name: string) => {
+    const store = records(name);
+    const tx: Record<string, unknown> = { error: null };
+    let aborted = false;
+    let pending = 0;
+    const settle = () => {
+      if (!pending) (tx[aborted ? "onabort" : "oncomplete"] as () => void)();
+    };
+    const request = <T>(run: () => T) => {
+      const result: { result?: T; onsuccess?: () => void } = {};
+      pending++;
+      queueMicrotask(() => {
+        try {
+          result.result = run();
+          result.onsuccess?.();
+        } catch (error) {
+          tx.error = error;
+          aborted = true;
+        }
+        pending--;
+        settle();
+      });
+      return result;
+    };
+    const put = (record: ClientRecord) => store.set(record.id, structuredClone(record));
+    return Object.assign(tx, {
+      abort: () => {
+        aborted = true;
+      },
+      objectStore: () => ({
+        get: (id: string) => request(() => structuredClone(store.get(id))),
+        getAll: () => request(() => structuredClone([...store.values()])),
+        put: (record: ClientRecord) => request(() => put(record)),
+        add: (record: ClientRecord) =>
+          request(() => {
+            if (store.has(record.id)) throw new DOMException("", "ConstraintError");
+            put(record);
+          }),
+        delete: (id: string) => request(() => store.delete(id)),
+      }),
+    });
+  };
+  vi.stubGlobal("indexedDB", {
+    open: (name: string) => {
+      const open: { result: unknown; onsuccess?: () => void } = {
+        result: { transaction: () => transaction(name), close: () => {} },
+      };
+      queueMicrotask(() => open.onsuccess?.());
+      return open;
+    },
+  });
+  return (storage: string) => records("t3code:plugins:" + storage);
+}
+
+async function developmentFixture(code: string, format?: "html") {
+  // The registry is shared by this file, so keep its installation.
+  const installation = "a".repeat(32);
+  const stored = stubIndexedDb();
+  const values = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  });
+  vi.stubGlobal("fetch", async () => Response.json({ installation, entries: [] }));
+  onTestFinished(async () => {
+    stored(installation).clear();
+    stored("development:" + installation).clear();
+    await refreshPlugins();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  const manifest = (connect?: string[]) =>
+    JSON.stringify(
+      fixtureManifest({
+        id: "demo",
+        minFrontendVersion: "0.0.0-20270101.25",
+        ...(format ? { format, title: "Demo" } : {}),
+        ...(connect ? { connect } : {}),
+      }),
+    );
+  const origin = {
+    kind: "environment" as const,
+    environmentId: EnvironmentId.make("vm"),
+    label: "VM",
+    path: "/repo",
+    entry: "plugins/demo",
+  };
+  const build = (code: string, change: { path?: string; connect?: string[] } = {}) =>
+    prepareSnapshot({
+      source: "VM",
+      origin: { ...origin, path: change.path ?? origin.path },
+      manifest: manifest(change.connect),
+      code,
+    });
+  const original = await prepareSnapshot({ source: "Catalog", manifest: manifest(), code });
+  await refreshPlugins();
+  await pluginManagement.install(original);
+  return {
+    build,
+    original,
+    values,
+    row: () => pluginSnapshot().rows[0]!,
+    originals: stored(installation),
+    copies: stored("development:" + installation),
+    running: () => getRegisteredPlugins()[0]?.htmlSurface?.html,
+  };
+}
+
+it("keeps the original and its approval through development start, updates and stop", async () => {
+  const { build, original, values, row, originals, copies, running } = await developmentFixture(
+    "original",
+    "html",
+  );
+  // Records saved by the earlier development mode still carry its flag.
+  Object.assign(originals.get("demo")!, { development: "old" });
+  await refreshPlugins();
+  const before = structuredClone(originals.get("demo"));
+  const approval = [...values];
+  await expect(pluginManagement.startDevelopment(original, row())).rejects.toThrow(/environment/);
+
+  await pluginManagement.startDevelopment(await build("one"), row());
+  expect(running()).toBe("one");
+  expect(pluginManagement.installedCopy("demo")?.code).toBe("one");
+  expect(pluginManagement.originalCopy("demo")?.code).toBe("original");
+  await pluginManagement.updateDevelopment(await build("two"), row());
+  expect(running()).toBe("two");
+  await expect(
+    pluginManagement.updateDevelopment(await build("moved", { path: "/other" }), row()),
+  ).rejects.toThrow(/approval changed/);
+  const wider = await build("wider", { connect: ["https://api.github.com"] });
+  await expect(pluginManagement.updateDevelopment(wider, row())).rejects.toThrow(
+    /approval changed/,
+  );
+  await pluginManagement.install(wider, row().revision);
+  expect(running()).toBe("wider");
+
+  await expect(
+    pluginManagement.proposeEdit("demo", row().revision, htmlEntry, "mine"),
+  ).rejects.toThrow(/development folder/);
+  for (const other of [original, await build("moved", { path: "/other" })])
+    await expect(pluginManagement.install(other)).rejects.toThrow(/Development mode is on/);
+  await expect(setIncludeInUpdates(row(), true)).rejects.toThrow(/development mode/);
+  expect(originals.get("demo")).toEqual(before);
+
+  await pluginManagement.stopDevelopment(row());
+  expect(running()).toBe("original");
+  expect(row().development).toBeUndefined();
+  expect([...values]).toEqual(approval);
+  expect(copies.size).toBe(0);
+
+  // A disabled original returns disabled, and its flagged record can still be replaced.
+  await togglePlugin(row());
+  await pluginManagement.startDevelopment(await build("three"), row());
+  expect(running()).toBe("three");
+  await pluginManagement.stopDevelopment(row());
+  expect(row().enabled).toBe(false);
+  expect(running()).toBeUndefined();
+  const next = await prepareSnapshot({ ...original.snapshot, code: "next" });
+  await pluginManagement.install(next, row().revision);
+  expect(originals.get("demo")).not.toHaveProperty("development");
+
+  await pluginManagement.startDevelopment(await build("four"), row());
+  await pluginManagement.remove("demo");
+  expect([originals.size, copies.size, values.size]).toEqual([0, 0, 0]);
+});
+
+it("lets another window's development change win and keeps Stop available for broken copies", async () => {
+  const { build, row, originals, copies, running } = await developmentFixture("original", "html");
+  await pluginManagement.startDevelopment(await build("one"), row());
+  const saveOther = async (code: string) => {
+    const other = await build(code);
+    copies.set("demo", {
+      id: "demo",
+      revision: other.item.revision,
+      snapshot: structuredClone(other.snapshot),
+    });
+    return other.item.revision;
+  };
+  const revision = await saveOther("other window");
+  await expect(pluginManagement.updateDevelopment(await build("two"), row())).rejects.toThrow(
+    /Plugin changed/,
+  );
+  expect(copies.get("demo")?.snapshot.code).toBe("other window");
+  // The failed save picks up the other window's copy, so later checks can succeed.
+  expect(row().revision).toBe(revision);
+  await saveOther("newer");
+  await expect(pluginManagement.stopDevelopment(row())).rejects.toThrow(/Plugin changed/);
+  expect(copies.size).toBe(1);
+  await pluginManagement.stopDevelopment(row());
+  expect(running()).toBe("original");
+
+  // This window has not seen the copy, and must not change the original underneath it.
+  await saveOther("unseen");
+  const saved = originals.get("demo");
+  await expect(pluginManagement.install(await build("update"), row().revision)).rejects.toThrow(
+    /another window/,
+  );
+  expect(originals.get("demo")).toBe(saved);
+  await pluginManagement.stopDevelopment(row());
+
+  const stale = row();
+  await saveOther("unseen");
+  await expect(pluginManagement.startDevelopment(await build("two"), stale)).rejects.toThrow(
+    /Plugin changed/,
+  );
+
+  copies.get("demo")!.snapshot.code = "tampered";
+  await refreshPlugins();
+  expect(row().error).toContain("Turn off development mode");
+  expect(running()).toBeUndefined();
+  await pluginManagement.stopDevelopment(row());
+  expect(running()).toBe("original");
+
+  await pluginManagement.startDevelopment(await build("one"), row());
+  originals.clear();
+  await refreshPlugins();
+  expect(row().error).toContain("original installation is missing");
+  expect(running()).toBeUndefined();
+  await pluginManagement.stopDevelopment(row());
+  expect(pluginSnapshot().rows).toEqual([]);
+
+  await pluginManagement.install(await build("again"));
+  await saveOther("unseen");
+  await pluginManagement.remove("demo");
+  expect([originals.size, copies.size]).toEqual([0, 0]);
+});
+
+it("waits for a reload before replacing running JavaScript in either direction", async () => {
+  vi.spyOn(loader, "activateSnapshot").mockImplementation(async ({ id }) => ({ id }));
+  const code = (name: string) => `export default function activate() { return "${name}" }`;
+  const { build, original, row } = await developmentFixture(code("original"));
+  const one = await build(code("one"));
+  await pluginManagement.startDevelopment(one, row());
+  expect(row()).toMatchObject({
+    enabled: true,
+    pending: true,
+    revision: one.item.revision,
+    running: original.item.revision,
+  });
+  await pluginManagement.stopDevelopment(row());
+  expect(row()).toMatchObject({ enabled: true, running: original.item.revision });
+  expect(row().pending).toBeFalsy();
 });

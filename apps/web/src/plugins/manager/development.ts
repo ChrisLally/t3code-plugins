@@ -52,16 +52,21 @@ export function relevantCompletion(
   return latest;
 }
 
-// A focus event can finish checks for several plugins together. Each install refreshes
-// the shared registry, so wait for that refresh before committing another revision.
+// A focus event can finish checks for several plugins together. Each save refreshes
+// the shared registry, so wait for that refresh before committing another change.
 let saving = Promise.resolve();
-export function saveDevelopmentUpdate(row: Row, next: Prepared, signal: AbortSignal) {
-  const save = () => {
-    signal.throwIfAborted();
-    return pluginManagement.install(next, row.revision, row);
-  };
+function enqueue(save: () => Promise<void>) {
   saving = saving.then(save, save);
   return saving;
+}
+export function saveDevelopmentUpdate(row: Row, next: Prepared, signal: AbortSignal) {
+  return enqueue(() => {
+    signal.throwIfAborted();
+    return pluginManagement.updateDevelopment(next, row);
+  });
+}
+export function stopDevelopment(row: Row) {
+  return enqueue(() => pluginManagement.stopDevelopment(row));
 }
 
 export function scheduleChecks(check: () => Promise<void>, signal: AbortSignal) {

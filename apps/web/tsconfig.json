@@ -22,6 +22,8 @@
       "~/plugins/managerHost": ["./src/plugins/manager/managerHost"],
       "~/plugins/managerSession": ["./src/plugins/manager/managerSession"],
       "~/plugins/PluginDevelopment": ["./src/plugins/manager/PluginDevelopment"],
+      "~/plugins/developmentTypes": ["./src/plugins/manager/developmentTypes"],
+      "~/plugins/developmentSources": ["./src/plugins/installation/developmentSources"],
       "~/plugins/installSource": ["./src/plugins/installation/installSource"],
       "~/plugins/environmentSource": ["./src/plugins/installation/environmentSource"],
       "~/plugins/savedSources": ["./src/plugins/installation/savedSources"],

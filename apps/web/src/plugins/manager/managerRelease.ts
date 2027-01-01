@@ -10,6 +10,7 @@ import {
 import { managerId, managerSource, managerVersion } from "./managerIdentity";
 import { compatibilityError, versionPattern } from "../releaseVersion";
 import { clientStore, type ClientRecord } from "../clientStore";
+import { developmentScope } from "../registry";
 
 async function inspectManager(
   snapshot: Snapshot,
@@ -103,5 +104,101 @@ export function managerReleases(
     restore(record: ClientRecord) {
       return clientStore.remove(storage, managerId, record);
     },
+  };
+}
+
+/** A development build skips the release source and version rules, never the package checks. */
+export async function verifyDevelopmentManager(
+  snapshot: Snapshot,
+  modules: Record<string, unknown>,
+  frontend: string | undefined,
+) {
+  const prepared = await prepareSnapshot(snapshot);
+  managerVersion(prepared);
+  if (!developmentScope(prepared)) throw Error("Choose a Plugin Manager folder on an environment.");
+  const issue = compatibilityError(prepared.item.minFrontendVersion, frontend);
+  if (issue) throw Error(issue);
+  let declared: boolean;
+  try {
+    declared = checkImports(prepared.item, snapshot.code, modules);
+  } catch (error) {
+    throw Error(
+      (error instanceof Error ? error.message : String(error)) +
+        " Plugin Manager can only use imports the built-in version already uses. Adding one needs a frontend release.",
+      { cause: error },
+    );
+  }
+  if (!declared) throw Error("Missing Plugin Manager import metadata.");
+  return prepared;
+}
+
+const interrupted =
+  "The page closed or stopped responding while starting this build. Change the build to try again.";
+
+export function managerDevelopments(
+  installation: string,
+  modules: Record<string, unknown>,
+  frontend: string | undefined,
+) {
+  const storage = "manager-development:" + installation;
+  const closedKey = "t3code:plugins:" + storage + ":closed";
+  const verify = (snapshot: Snapshot) => verifyDevelopmentManager(snapshot, modules, frontend);
+  async function read() {
+    const records = await clientStore.list(storage);
+    return records.find((record) => record.id === managerId);
+  }
+  const same = (a: ClientRecord | undefined, b: ClientRecord | undefined) =>
+    a?.revision === b?.revision &&
+    JSON.stringify(a?.snapshot.origin) === JSON.stringify(b?.snapshot.origin);
+  // Another window may have replaced or stopped this build. Its choice wins.
+  async function setOutcome(build: ClientRecord, failed?: string) {
+    const current = await read();
+    if (!current || !same(current, build)) return;
+    if (!failed && current.failed !== interrupted) return;
+    const { failed: _, ...rest } = current;
+    await clientStore.save(storage, failed ? { ...rest, failed } : rest, current);
+  }
+  return {
+    read,
+    same,
+    verify,
+    fail: (build: ClientRecord, reason: string) => setOutcome(build, reason),
+    async select(record: ClientRecord) {
+      // Reloading or closing the window mid-start is not a failure. A hung page cannot report it.
+      const closed =
+        record.failed === interrupted && localStorage.getItem(closedKey) === record.revision;
+      if (record.failed && !closed) throw Error(record.failed);
+      const prepared = await verify(record.snapshot);
+      if (record.revision !== prepared.item.revision)
+        throw Error("Stored Plugin Manager files changed.");
+      return prepared;
+    },
+    /** Saved as failed before it runs, so a build that hangs the page is skipped next time. */
+    async attempt(record: ClientRecord, start: () => Promise<void>) {
+      await clientStore.save(storage, { ...record, failed: interrupted }, record);
+      localStorage.removeItem(closedKey);
+      const closing = () => localStorage.setItem(closedKey, record.revision);
+      window.addEventListener("pagehide", closing);
+      try {
+        await start();
+        await setOutcome(record);
+      } finally {
+        window.removeEventListener("pagehide", closing);
+      }
+    },
+    async save(review: Prepared, expected: ClientRecord | undefined) {
+      const next = await verify(review.snapshot);
+      const current = await read();
+      if (current && !expected)
+        throw Error("Development mode was turned on in another window. Reload the frontend.");
+      if (next.item.revision !== review.item.revision || !same(current, expected))
+        throw Error("The Plugin Manager development build changed. Review it again.");
+      await clientStore.save(
+        storage,
+        { id: managerId, revision: next.item.revision, snapshot: next.snapshot },
+        current,
+      );
+    },
+    stop: () => clientStore.remove(storage, managerId),
   };
 }

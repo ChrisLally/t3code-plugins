@@ -4,6 +4,8 @@ import type { AppRouter } from "~/router";
 import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { useEnvironmentConnectedWithConfig } from "~/state/environments";
 import { ManagerPart, PluginUpdateChecks } from "./ManagerPart";
+import { ManagerDevelopment } from "./managerDevelopment";
+import type { DevelopmentControls, DevelopmentStatus } from "./developmentTypes";
 import type { DevelopmentNotice } from "./managerSession";
 import { pluginDisplayName } from "../catalog";
 import {
@@ -17,17 +19,18 @@ import {
   relevantCompletion,
   scheduleChecks,
   saveDevelopmentUpdate,
+  stopDevelopment,
 } from "./development";
 
-type DevelopmentStatus = "checking" | "current" | "available" | { error: string };
 type Review = { row: Row; next: Prepared };
 const useDevelopment = create<{
   review: Review | null;
   paused: string | null;
   /** Mounted plugin pages: in Settings, in a tab, or briefly both while Settings closes. */
   pages: number;
-  status: Record<string, DevelopmentStatus>;
-}>(() => ({ review: null, paused: null, pages: 0, status: {} }));
+  /** Written by the watcher of each connected development copy. */
+  watched: Record<string, { status?: DevelopmentStatus; check: () => void }>;
+}>(() => ({ review: null, paused: null, pages: 0, watched: {} }));
 
 export function useDevelopmentReview(
   paused: string | null,
@@ -63,7 +66,6 @@ function isCurrent(row: Row) {
       r.id === row.id &&
       r.enabled &&
       !r.pending &&
-      !r.error &&
       r.development === row.development &&
       r.revision === row.revision,
   );
@@ -76,8 +78,11 @@ export function PluginDevelopment({ router }: { router: AppRouter }) {
       {catalog && (
         <PluginUpdateChecks key={catalog.installation} installation={catalog.installation} />
       )}
+      {catalog && <ManagerDevelopment installation={catalog.installation} />}
       {rows.map((row) => {
-        if (!row.development || !row.enabled || row.pending || row.error) return null;
+        // Keep watching a copy that failed to load, since the folder may hold the fix.
+        if (!row.development || !row.enabled || row.pending) return null;
+        if (!pluginManagement.originalCopy(row.id)) return null;
         const origin = pluginManagement.installedCopy(row.id)?.origin;
         return origin?.kind === "environment" ? (
           <Watch
@@ -131,8 +136,11 @@ function Watch({
     const { signal } = controller;
 
     let offered: string | undefined;
+    let repeat = false;
     const status = (text: DevelopmentStatus) =>
-      useDevelopment.setState((s) => ({ status: { ...s.status, [id]: text } }));
+      useDevelopment.setState((s) => ({
+        watched: { ...s.watched, [id]: { check: checkNow, status: text } },
+      }));
     const clearNotice = () => {
       setNotice(undefined);
       offered = undefined;
@@ -166,7 +174,8 @@ function Watch({
           return;
         }
         status("available");
-        if (offered === next.item.revision) return;
+        if (offered === next.item.revision && !repeat) return;
+        repeat = false;
         clearNotice();
         offered = next.item.revision;
         const view = () => {
@@ -186,7 +195,10 @@ function Watch({
             await saveDevelopmentUpdate(row, next, signal);
             window.location.reload();
           } catch (error) {
-            fail(error);
+            // Another window changed it first. Finish the reload the user asked for.
+            if (pluginSnapshot().rows.some((r) => r.id === id && r.pending))
+              window.location.reload();
+            else fail(error);
           }
         };
         setNotice({
@@ -199,16 +211,22 @@ function Watch({
       }
     }
     const trigger = scheduleChecks(check, signal);
+    // A manual check shows the offer again, even after its notification was dismissed.
+    function checkNow() {
+      repeat = true;
+      trigger();
+    }
     schedule.current = trigger;
+    useDevelopment.setState((s) => ({ watched: { ...s.watched, [id]: { check: checkNow } } }));
     window.addEventListener("focus", trigger);
     if (!checkedSinceConnect.current) trigger();
     return () => {
       controller.abort();
       clearNotice();
       useDevelopment.setState((s) => {
-        const status = { ...s.status };
-        delete status[id];
-        return { status };
+        const watched = { ...s.watched };
+        delete watched[id];
+        return { watched };
       });
       window.removeEventListener("focus", trigger);
       schedule.current = () => {};
@@ -217,6 +235,27 @@ function Watch({
   return notice ? <ManagerPart>{(ui) => <ui.Notification notice={notice} />}</ManagerPart> : null;
 }
 
-export function useDevelopmentStatus(id: string) {
-  return useDevelopment((s) => s.status[id]);
+export function useDevelopmentControls(row: Row): DevelopmentControls {
+  const watched = useDevelopment((s) => s.watched[row.id]);
+  const source = row.development ? pluginManagement.installedCopy(row.id)?.origin : undefined;
+  const origin = source?.kind === "environment" ? source : undefined;
+  const connected = useEnvironmentConnectedWithConfig(origin?.environmentId ?? null);
+  const status = watched?.status;
+  const state = (): DevelopmentControls["state"] => {
+    if (!row.development) return "off";
+    if (row.error && status !== "checking" && status !== "available") return { error: row.error };
+    if (!row.enabled) return "paused";
+    if (row.pending) return "reload";
+    if (!connected) return "disconnected";
+    return status ?? "enabled";
+  };
+  return {
+    origin,
+    state: state(),
+    check: watched?.check,
+    async stop() {
+      await stopDevelopment(row);
+      if (pluginSnapshot().rows.some((r) => r.id === row.id && r.pending)) window.location.reload();
+    },
+  };
 }

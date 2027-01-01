@@ -33,7 +33,7 @@ export function useAutomaticChecks(installation: string) {
 export function usePluginUpdatesOff() {
   return usePrimaryManagedPolicy()?.limits?.updates?.mode === "off";
 }
-function updatesOff() {
+export function updatesOff() {
   const primary = readPrimaryEnvironmentId();
   return (
     primary &&
@@ -191,6 +191,8 @@ export async function checkInstalledUpdate(
   const snapshot = pluginManagement.installedCopy(id);
   if (!row || !snapshot || updatesOff())
     throw Error("Plugin update unavailable. Refresh plugins and try again.");
+  if (row.development)
+    throw Error("Development mode is on. Check its folder from the plugin's Settings instead.");
   const result = await checkPluginUpdate(row, snapshot, signal, files);
   signal.throwIfAborted();
   if (!pluginSnapshot().rows.includes(row) || updatesOff())

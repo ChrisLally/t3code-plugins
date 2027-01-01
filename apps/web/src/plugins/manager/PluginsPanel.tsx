@@ -16,6 +16,7 @@ import {
 import { managerId, managerSource } from "./managerIdentity";
 import { usePluginState, withTimeout } from "../registry";
 import { managerSession, message, type ManagerInfo, type ManagerUI } from "./managerSession";
+import { useManagerDevelopmentControls } from "./managerDevelopment";
 import type { Prepared } from "../installation/installSource";
 
 class ManagerBoundary extends Component<
@@ -78,7 +79,7 @@ export function ManagerContent({
   }, [failure, session]);
   if (!ui || failure) return null;
   return (
-    <ManagerBoundary onFailure={(reason) => void session.failed(reason)}>
+    <ManagerBoundary onFailure={(reason) => void session.failed(reason, ui)}>
       {children(ui)}
     </ManagerBoundary>
   );
@@ -96,7 +97,8 @@ export function AutomaticUpdates({ installation }: { installation: string }) {
   useEffect(() => {
     if (!active || failure) return;
     return startPluginChecks(automatic, async (signal, batch) => {
-      if (session.store.getState().staged) return;
+      const { staged, development } = session.store.getState();
+      if (staged || development) return;
       const next = await session.check(active, signal, batch);
       if (!session.store.getState().staged) return next;
     });
@@ -106,7 +108,23 @@ export function AutomaticUpdates({ installation }: { installation: string }) {
 
 function Manager({ installation }: { installation: string }) {
   const session = useManager(installation);
-  const { active, ui, builtIn, record, staged, failure } = useStore(session.store);
+  const {
+    active,
+    ui,
+    builtIn,
+    record,
+    staged,
+    failure,
+    development,
+    developmentFailure,
+    panelReady,
+  } = useStore(session.store);
+  const guarded = !!ui && !!development && !developmentFailure && !panelReady;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- record the attempt before drawing a development panel that may hang the page
+  useEffect(() => {
+    if (guarded) void session.openPanel();
+  }, [guarded, session]);
+  const controls = useManagerDevelopmentControls(session);
   const updatesOff = usePluginUpdatesOff();
   const [review, setReview] = useState<Prepared>();
   const [task, setTask] = useState<ManagerInfo["task"]>();
@@ -127,7 +145,7 @@ function Manager({ installation }: { installation: string }) {
   };
   const recovery = (
     <>
-      {record && (!builtIn || failure || staged) && (
+      {record && (failure || (!development && (!builtIn || staged))) && (
         <Button
           size="sm"
           variant="outline"
@@ -149,9 +167,42 @@ function Manager({ installation }: { installation: string }) {
       )}
     </>
   );
+  // Kept outside the manager's own UI so a broken build can always be turned off.
+  const developmentRecovery = development && (
+    <section
+      aria-label="Plugin Manager development mode"
+      className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4 text-sm"
+    >
+      <div className="min-w-0 flex-1 wrap-anywhere">
+        {developmentFailure ? (
+          <p role="alert" className="text-destructive">
+            Your Plugin Manager development build failed: {developmentFailure}{" "}
+            {!failure && "The original Plugin Manager is running instead."}
+          </p>
+        ) : (
+          <p>Plugin Manager development mode is on.</p>
+        )}
+        <p className="text-xs text-muted-foreground">{development.snapshot.source}</p>
+      </div>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={busy}
+        onClick={() => void run("restoring", controls.stop)}
+      >
+        Turn off development mode
+      </Button>
+      {error && !failure && (
+        <p role="alert" className="basis-full text-destructive">
+          {error}
+        </p>
+      )}
+    </section>
+  );
   if (failure) {
     return (
       <div className="space-y-3">
+        {developmentRecovery}
         <p role="alert" className="text-sm text-destructive">
           {error || failure}
         </p>
@@ -159,9 +210,19 @@ function Manager({ installation }: { installation: string }) {
       </div>
     );
   }
-  if (!ui || !active) return <p role="status">Loading Plugin Manager…</p>;
+  if (!ui || !active || guarded)
+    return (
+      <>
+        {developmentRecovery}
+        <p role="status">Loading Plugin Manager…</p>
+      </>
+    );
   const check = () =>
     void run("checking", async () => {
+      if (development) {
+        setNotice("Plugin Manager release updates are paused while development mode is on.");
+        return;
+      }
       const next = await withTimeout("Plugin Manager update", (signal) =>
         session.check(active, signal),
       );
@@ -203,29 +264,34 @@ function Manager({ installation }: { installation: string }) {
     </section>
   );
   return (
-    <ManagerBoundary onFailure={(reason) => void session.failed(reason)}>
-      <ui.Panel
-        manager={{
-          version: active.item.version!,
-          description: active.item.description ?? "Manage plugins on this device.",
-          source: builtIn ? managerSource : active.snapshot.source,
-          builtIn: !!builtIn,
-          task,
-          staged: !!staged,
-          check,
-          reviewChecked: () => setReview(checkedUpdate(managerId, "")),
-          dismiss: () => {
-            setReview(undefined);
-            setNotice("");
-            setError("");
-          },
-          notice,
-          error,
-          review: approval,
-          recovery,
-        }}
-      />
-    </ManagerBoundary>
+    <>
+      {developmentRecovery}
+      <ManagerBoundary onFailure={(reason) => void session.failed(reason, ui)}>
+        <ui.Panel
+          manager={{
+            active,
+            version: active.item.version!,
+            description: active.item.description ?? "Manage plugins on this device.",
+            source: builtIn ? managerSource : active.snapshot.source,
+            builtIn: !!builtIn,
+            task,
+            staged: !!staged,
+            check,
+            reviewChecked: () => setReview(checkedUpdate(managerId, "")),
+            dismiss: () => {
+              setReview(undefined);
+              setNotice("");
+              setError("");
+            },
+            notice,
+            error,
+            review: approval,
+            recovery,
+            development: controls,
+          }}
+        />
+      </ManagerBoundary>
+    </>
   );
 }
 export function PluginsPanel() {

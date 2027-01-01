@@ -74,7 +74,7 @@ it("debounces focus and turn events, queues one follow-up and cancels on disconn
 it("serializes concurrent saves and skips a queued check when its source disconnects", async () => {
   const first = Promise.withResolvers<void>();
   const install = vi
-    .spyOn(pluginManagement, "install")
+    .spyOn(pluginManagement, "updateDevelopment")
     .mockReturnValueOnce(first.promise)
     .mockResolvedValue(undefined);
   const controller = new AbortController();

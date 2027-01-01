@@ -4,7 +4,6 @@ export interface ClientRecord {
   id: string;
   revision: string;
   snapshot: Snapshot;
-  development?: string;
   includeInUpdates?: true;
   failed?: string;
 }
@@ -35,7 +34,6 @@ async function transact<T>(
               current.failed !== expected.failed ||
               current.includeInUpdates !== expected.includeInUpdates ||
               current.snapshot?.source !== expected.snapshot?.source ||
-              current.development !== expected.development ||
               JSON.stringify(current.snapshot?.origin) !== JSON.stringify(expected.snapshot?.origin)
             ) {
               reject(Error("Plugin changed. Refresh plugins and try again."));
@@ -46,7 +44,13 @@ async function transact<T>(
           };
         } else request = operation(store);
         tx.oncomplete = () => resolve(request.result);
-        tx.onabort = () => reject(tx.error ?? Error("Plugin storage failed."));
+        tx.onabort = () =>
+          reject(
+            // Another window added this record first.
+            tx.error?.name === "ConstraintError"
+              ? Error("Plugin changed. Refresh plugins and try again.")
+              : (tx.error ?? Error("Plugin storage failed.")),
+          );
       } catch (error) {
         reject(error);
       } finally {

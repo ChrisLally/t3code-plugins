@@ -4,7 +4,13 @@ import { Switch } from "~/components/ui/switch";
 import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
-import { prepareSnapshot, type Prepared } from "../installation/installSource";
+import {
+  environmentDirectory,
+  prepareSnapshot,
+  type Prepared,
+} from "../installation/installSource";
+import { startManagerDevelopment } from "./managerDevelopment";
+import { managerId } from "./managerIdentity";
 import { clearPluginUpdate, usePluginUpdatesOff } from "../automaticUpdates";
 import {
   setIncludeInUpdates,
@@ -25,6 +31,7 @@ export {
 export const pluginManagement = {
   inspect: requests.inspect,
   installedCopy: requests.installedCopy,
+  originalCopy: requests.originalCopy,
   read: requests.read,
   proposeEdit: requests.proposeEdit,
 
@@ -108,6 +115,7 @@ export function ApproveInstall({
         />
         <span className="leading-snug wrap-anywhere">
           I reviewed and trust {item.id} from {snapshot.source}.
+          {current?.development && " This updates the development copy."}
           {!baseRevision && " It will be enabled immediately."}
         </span>
       </label>
@@ -148,52 +156,74 @@ export function IncludeInUpdates({
   );
 }
 
-export function DevelopmentApproval({
-  row,
-  run,
+/** Host-owned trust step for a development folder. Handles ordinary plugins and Plugin Manager. */
+export function ApproveDevelopment({
+  prepared,
   disabled,
+  run,
 }: {
-  row: Row;
-  run: Run;
+  prepared: Prepared;
   disabled: boolean;
+  run: Run;
 }) {
-  const [confirm, setConfirm] = useState<Row>();
-  const html = row.format === "html";
-  const onChange = (value: boolean) => void run(() => requests.setDevelopment(row, value));
+  const [approval, setApproval] = useState<string>();
+  const { item, snapshot } = prepared;
+  const { origin } = snapshot;
+  const approvalKey = ({ item, snapshot }: Prepared) => {
+    const { catalog, rows } = pluginSnapshot();
+    const current = rows.find((row) => row.id === item.id);
+    return JSON.stringify([
+      catalog?.installation,
+      item.id,
+      item.revision,
+      snapshot.source,
+      snapshot.origin,
+      current?.revision,
+      current?.source,
+      current?.development,
+    ]);
+  };
+  const key = approvalKey(prepared);
+  if (origin?.kind !== "environment")
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        Choose a folder in an environment to use development mode.
+      </p>
+    );
+  const start = async () => {
+    const checked = await prepareSnapshot(snapshot);
+    const { catalog, rows } = pluginSnapshot();
+    if (!catalog || approval !== key || approvalKey(checked) !== key)
+      throw Error("Plugin or folder changed. Review the folder again.");
+    if (item.id === managerId) {
+      await startManagerDevelopment(catalog.installation, checked);
+      return;
+    }
+    const row = rows.find((row) => row.id === item.id);
+    if (!row) throw Error("Install this plugin before using development mode.");
+    await requests.startDevelopment(checked, row);
+    if (pluginSnapshot().rows.some((row) => row.id === item.id && row.pending))
+      window.location.reload();
+  };
   return (
     <>
-      <Switch
-        aria-label="Development mode"
-        checked={!!row.development}
-        disabled={disabled}
-        onCheckedChange={(value) => {
-          if (value && html) setConfirm(row);
-          else onChange(value);
-        }}
-      />
-      {confirm === row && (
-        <div className="order-last col-span-full space-y-2 text-sm">
-          <p>
-            Trust this folder? Anyone who can write here, including agents, can change the HTML
-            running on this device.
-          </p>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              disabled={disabled}
-              onClick={() => {
-                setConfirm(undefined);
-                onChange(true);
-              }}
-            >
-              Trust and enable
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirm(undefined)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      )}
+      <label className="flex basis-full cursor-pointer items-start gap-2.5 text-xs">
+        <Checkbox
+          checked={approval === key}
+          disabled={disabled}
+          onCheckedChange={(value) => setApproval(value ? key : undefined)}
+        />
+        <span className="leading-snug wrap-anywhere">
+          I trust {item.id} from {environmentDirectory(origin)} on {origin.label}. Anyone who can
+          write to this folder, including agents, can change what runs here.{" "}
+          {item.format === "html"
+            ? "HTML changes apply automatically."
+            : "JavaScript has full frontend access, and each change waits for your approval."}
+        </span>
+      </label>
+      <Button size="sm" disabled={disabled || approval !== key} onClick={() => void run(start)}>
+        Trust and start
+      </Button>
     </>
   );
 }
