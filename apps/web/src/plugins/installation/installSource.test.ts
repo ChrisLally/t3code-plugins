@@ -781,9 +781,13 @@ it("limits development updates to the approved folder, format and access", async
     manifest: manifest({}),
     code: "export default function activate() {}",
   });
-  expect(
-    developmentAction({ ...js.item, enabled: true, development: developmentScope(js)! }, js),
-  ).toBe("reload");
+  const jsRow = { ...js.item, enabled: true, development: developmentScope(js)! };
+  expect(developmentAction(jsRow, js)).toBe("reload");
+  const wider = await prepareSnapshot({
+    ...js.snapshot,
+    manifest: manifest({ uses: ["runs-commands"] }),
+  });
+  expect(developmentAction(jsRow, wider)).toBe("review");
   for (const change of [
     js.snapshot,
     { origin: { ...origin, path: "/different" } },

@@ -338,8 +338,9 @@ export function developmentScope({ item, snapshot }: Prepared) {
     origin.path,
     origin.entry,
     item.format,
-    item.connect,
+    item.connect?.toSorted(),
     !!item.hostModules,
+    item.uses?.toSorted(),
   ]);
 }
 
@@ -377,6 +378,7 @@ export async function setIncludeInUpdates(row: Row, enabled: boolean) {
   const snapshot = requireClientCopy(row.id, row.revision);
   if (enabled && !updateScope({ item: row, snapshot }))
     throw Error("Choose an installed plugin with a saved update source.");
+  await refuseUnseenDevelopment(catalog.installation, row.id);
   await clientStore.save(
     catalog.installation,
     {
@@ -462,10 +464,7 @@ async function installOnClient(prepared: Prepared, expectedRevision?: string) {
   if (expectedRevision !== undefined) requireClientCopy(item.id, expectedRevision);
   const keepSwitch = expectedRevision === undefined ? undefined : prior;
   if (!runtime.developmentRecords.has(item.id)) {
-    if (await readDevelopment(installation, item.id)) {
-      await refreshPlugins();
-      throw Error("Development mode was turned on in another window. Turn it off first.");
-    }
+    await refuseUnseenDevelopment(installation, item.id);
     return saveCopy(installation, prepared, {
       includeInUpdates: !!prior && canIncludeUpdate(prior, prepared),
       keepSwitch,
@@ -543,6 +542,13 @@ async function readDevelopment(installation: string, id: string) {
   return records.find((record) => record.id === id);
 }
 
+/** Changing the original under a copy this window has not seen would surprise the user later. */
+async function refuseUnseenDevelopment(installation: string, id: string) {
+  if (!(await readDevelopment(installation, id))) return;
+  await refreshPlugins();
+  throw Error("Development mode was turned on in another window. Turn it off first.");
+}
+
 async function removeDevelopment(installation: string, id: string, record: ClientRecord) {
   await clientStore.remove(developmentStorage(installation), id, record);
   localStorage.removeItem(key(installation, { id, development: "removed" }));
@@ -585,7 +591,9 @@ export async function togglePlugin(row: Row) {
   if (!runtime.state.catalog || runtime.state.busy || !runtime.state.rows.includes(row)) return;
   const issue = pluginCompatibilityError(row);
   if (!row.enabled && issue) throw Error(issue);
-  const storageKey = key(runtime.state.catalog.installation, row);
+  const { installation } = runtime.state.catalog;
+  if (row.clientInstalled && !row.development) await refuseUnseenDevelopment(installation, row.id);
+  const storageKey = key(installation, row);
   if (row.enabled) localStorage.removeItem(storageKey);
   else localStorage.setItem(storageKey, approval(row));
   await refreshPlugins();

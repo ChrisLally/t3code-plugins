@@ -583,6 +583,15 @@ it("lets another window's development change win and keeps Stop available for br
   );
   expect(originals.get("demo")).toBe(saved);
   await pluginManagement.stopDevelopment(row());
+  for (const change of [
+    () => pluginManagement.toggle(row()),
+    () => setIncludeInUpdates(row(), false),
+  ]) {
+    await saveOther("unseen");
+    await expect(change()).rejects.toThrow(/another window/);
+    await pluginManagement.stopDevelopment(row());
+    expect(running()).toBe("original");
+  }
 
   const stale = row();
   await saveOther("unseen");
