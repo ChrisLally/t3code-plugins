@@ -3,6 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeTest from "node:test";
+import * as NodeVM from "node:vm";
 import { build } from "vite-plus";
 import { t3Plugin } from "./vite.mjs";
 
@@ -167,3 +168,57 @@ NodeTest.test("preview entry and fixture data stay out of the installable plugin
   NodeAssert.equal(prod.resolveId("/__t3_surface.js"), undefined);
   NodeAssert.equal(prod.resolveId("react").external, true);
 });
+
+NodeTest.test(
+  "Thread details previews only compact views and needs a chat even for a global view",
+  () => {
+    function preview(context) {
+      const dev = t3Plugin({ preview: { context } });
+      dev.config({}, { command: "serve" });
+      dev.configResolved({ root: import.meta.dirname });
+      dev.configureServer({});
+      const source = dev.load(dev.resolveId("/__t3_surface.js"));
+      const labels = [];
+      const picker = {
+        setAttribute() {},
+        selectedIndex: 0,
+        style: {},
+        add: (option) => labels.push(option.label),
+      };
+      const views = [
+        { id: "first", title: "First", places: ["panel"], Component: "full" },
+        { id: "second", title: "Second", places: ["dialog"], ThreadDetails: "compact" },
+      ];
+      let rendered;
+      // Run the generated entry with a minimal picker and inspect the elements passed to React.
+      NodeVM.runInNewContext(
+        source.slice(source.indexOf("const plugin ="), source.indexOf("if (import.meta.hot)")),
+        {
+          activate: () => ({ contribute: { views } }),
+          document: { getElementById: () => ({ before() {} }), createElement: () => picker },
+          Option: function Option(label) {
+            return { label };
+          },
+          React: { createElement: (type, props, ...children) => ({ type, props, children }) },
+          createRoot: () => ({
+            render(element) {
+              rendered = element;
+            },
+          }),
+        },
+      );
+      NodeAssert.deepEqual(labels, ["First · panel", "Second · dialog", "Second · Thread details"]);
+      NodeAssert.equal(rendered.type, "full");
+      picker.selectedIndex = 2;
+      picker.onchange();
+      return rendered;
+    }
+    const chat = { environmentId: "local", threadId: "thread", workspaceRoot: "/work" };
+    const card = preview(chat);
+    NodeAssert.equal(card.type, "section");
+    NodeAssert.equal(card.children[0].children[0], "Second");
+    NodeAssert.equal(card.children[1].type, "compact");
+    NodeAssert.deepEqual({ ...card.children[1].props }, chat);
+    NodeAssert.equal(preview(null), "This view requires a preview chat.");
+  },
+);

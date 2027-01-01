@@ -10,7 +10,7 @@ pnpm add -D t3code-plugins-sdk
 
 Import `t3Plugin` from `t3code-plugins-sdk/vite`, plugin types from `t3code-plugins-sdk/types` and the host UI declarations with `/// <reference types="t3code-plugins-sdk/host" />`.
 
-Declare React views in `contribute.views` using `PluginViewProps`. Set `minFrontendVersion` in your manifest extension to the earliest frontend release your plugin needs. The preview lets you choose a view and container. Set `preview.context` to `null` to test without a chat.
+Declare React views in `contribute.views` using `PluginViewProps`. Set `minFrontendVersion` in your manifest extension to the earliest frontend release your plugin needs. The preview lets you choose a view and container. Views with a `ThreadDetails` component also offer **Thread details**, which shows the compact component in a narrow card using the preview chat. If you use a separate preview entry, include the component there too. Set `preview.context` to `null` to test without a chat.
 
 Start with the [React surface template](https://github.com/ChrisLally/t3code-plugin-catalog/tree/main/templates/react-surface). Set `hostModules: true` in your manifest’s T3 extension when importing React or shared UI. The SDK forwards top-level `~/components/ui/*` imports automatically. Use `extraHostModules` for other shared paths.
 

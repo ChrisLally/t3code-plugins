@@ -124,6 +124,12 @@ const previewPage = `<!doctype html>
     #__t3_thread { display: none; }
     #__t3_panel { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
     #__t3_tabs { display: none; }
+    .__t3_details {
+      box-sizing: border-box; width: min(100%, 20rem); margin: 12px auto;
+      padding: 10px 18px; font-size: 12px; overflow-wrap: anywhere;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    }
+    .__t3_details h3 { margin: 0 0 8px; font-size: 11px; font-weight: 500; color: var(--muted-foreground); }
     #root { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
     :root[data-frame="panel"] #__t3_tabs,
     :root[data-frame="sidebar"] #__t3_tabs {
@@ -467,7 +473,11 @@ const container = document.getElementById("root");
 const root = createRoot(container);
 const picker = document.createElement("select");
 picker.setAttribute("aria-label","Preview view and container");
-const options = views.flatMap(view => ["panel","dialog"].filter(place=>view.places.includes(place)).map(place=>({view,place})));
+const options = views.flatMap(view => {
+ const places = ["panel","dialog"].filter(place=>view.places.includes(place));
+ if(view.ThreadDetails) places.push("Thread details");
+ return places.map(place=>({view,place}));
+});
 for(const {view,place} of options) picker.add(new Option(view.title+" · "+place));
 if(options.length>1){
  container.before(picker);
@@ -478,7 +488,13 @@ function render(){
  tab.textContent=view.title;
  document.title=view.title+" · Plugin preview";
  const props={chat,place,active:true,key:view.id+place};
- if(view.needsChat && !chat) return root.render("This view requires a preview chat.");
+ if((view.needsChat || place==="Thread details") && !chat) return root.render("This view requires a preview chat.");
+ if(place==="Thread details"){
+   const {environmentId,threadId,workspaceRoot}=chat;
+   return root.render(React.createElement("section",{className:"__t3_details",key:view.id},
+     React.createElement("h3",null,view.title),
+     React.createElement(view.ThreadDetails,{environmentId,threadId,workspaceRoot})));
+ }
  if(place==="panel") return root.render(React.createElement(view.Component,props));
  const close=()=>root.render(React.createElement("button",{onClick:render},"Reopen dialog"));
  root.render(React.createElement("dialog",{open:true,style:{position:"fixed",inset:0,margin:"auto",width:view.dialogSize==="wide"?"min(90vw, 56rem)":"min(90vw, 40rem)",maxHeight:"80vh",overflow:"auto",background:"var(--background)",color:"inherit",border:"1px solid var(--border)"}},
