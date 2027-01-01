@@ -1,15 +1,15 @@
-import { setThreadDetailsItem } from "~/components/chat/threadDetailsItems";
-import { getClientSettings, updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { usePlugins } from "./registry";
-import { viewOptions, type PluginSurfaceId } from "./views";
+import { updateViewChoice, useViewChoices, viewOptions, type PluginSurfaceId } from "./views";
 
-export function useThreadDetailChoices() {
-  return useClientSettings((settings) => settings.threadDetailsItems);
+export function useThreadDetailChoices(): Readonly<Record<string, boolean>> {
+  const [choices] = useViewChoices();
+  return Object.fromEntries(
+    Object.entries(choices).map(([id, choice]) => [id, choice.threadDetails === true]),
+  );
 }
 
 export function setThreadDetail(id: PluginSurfaceId, visible: boolean) {
-  const items = setThreadDetailsItem(getClientSettings(), { id }, visible);
-  return updateClientSettings({ threadDetailsItems: items });
+  updateViewChoice(id, { threadDetails: visible });
 }
 
 export function useThreadDetailViews() {

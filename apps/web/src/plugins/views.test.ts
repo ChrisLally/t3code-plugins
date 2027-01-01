@@ -1,4 +1,6 @@
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { useClosedViewStore } from "../closedViewStore";
 import { reopenClosedView } from "../reopenClosedView";
@@ -7,6 +9,7 @@ import {
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
+import { setThreadDetail, useThreadDetailChoices } from "./threadDetails";
 import * as pluginSurfaces from "./views";
 
 afterEach(() => {
@@ -118,7 +121,12 @@ it("retains explicit sidebar choices until reset and preserves other view settin
     },
   ];
   const choices = {
-    "plugin:demo/pinned": { sidebar: true, panel: false, sidebarOpens: "dialog" as const },
+    "plugin:demo/pinned": {
+      sidebar: true,
+      panel: false,
+      sidebarOpens: "dialog" as const,
+      threadDetails: true,
+    },
     "plugin:demo/default": { sidebar: false },
   };
   const before = pluginSurfaces.sidebarEntries(plugins, choices);
@@ -131,6 +139,11 @@ it("retains explicit sidebar choices until reset and preserves other view settin
   expect(before.visible.map((item) => item.view.id)).toEqual(["pinned"]);
   expect(before.changed).toBe(true);
   const reset = pluginSurfaces.resetSidebar(choices);
+  expect(reset["plugin:demo/pinned"]).toEqual({
+    panel: false,
+    sidebarOpens: "dialog",
+    threadDetails: true,
+  });
   const after = pluginSurfaces.sidebarEntries(plugins, reset);
   expect(after.visible.map((item) => item.view.id)).toEqual(["default"]);
   expect(after.changed).toBe(false);
@@ -139,4 +152,33 @@ it("retains explicit sidebar choices until reset and preserves other view settin
     panel: false,
     sidebarOpens: "dialog",
   });
+});
+
+it("keeps Thread details off until chosen and keeps other choices when one changes", () => {
+  const read = () => {
+    let result: unknown[] = [];
+    renderToStaticMarkup(
+      createElement(() => {
+        result = [pluginSurfaces.useViewChoices()[0], useThreadDetailChoices()];
+        return null;
+      }),
+    );
+    return result;
+  };
+  const first = "plugin:demo/first";
+  const second = "plugin:demo/second";
+  const panelChoices = { panel: false, sidebarOpens: "dialog" } as const;
+  pluginSurfaces.updateViewChoice(first, panelChoices);
+  setThreadDetail(second, true);
+  expect(read()[1]).toEqual({ [first]: false, [second]: true });
+  setThreadDetail(first, true);
+  pluginSurfaces.updateViewChoice(first, { sidebar: true });
+  setThreadDetail(second, false);
+  expect(read()).toEqual([
+    {
+      [first]: { ...panelChoices, threadDetails: true, sidebar: true },
+      [second]: { threadDetails: false },
+    },
+    { [first]: true, [second]: false },
+  ]);
 });

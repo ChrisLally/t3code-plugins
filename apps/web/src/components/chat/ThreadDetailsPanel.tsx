@@ -34,7 +34,6 @@ import {
   resolveThreadDetailsVisibility,
   THREAD_DETAILS_ITEMS,
   type ThreadDetailsBlockId,
-  type ExtraDetailId,
 } from "./threadDetailsItems";
 import { ThreadDetailsBlocks } from "./ThreadDetailsBlocks";
 import { useAtomValue } from "@effect/atom-react";
@@ -60,7 +59,7 @@ interface ThreadDetailsPanelProps extends Pick<
   ComponentProps<typeof ThreadDetailsCard>,
   "anchor" | "handle"
 > {
-  extraBlocks?: readonly { id: ExtraDetailId; title: string; group: null; content: ReactNode }[];
+  extraSections?: ReactNode;
   forceNewWorktree?: boolean;
   environmentId: EnvironmentId;
   threadId: ThreadId;
@@ -113,12 +112,7 @@ const scratchWorkspaceRootAtomFamily = Atom.family((environmentId: EnvironmentId
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
-  const extraBlocks = props.extraBlocks ?? [];
-  const savedOrder = useClientSettings(resolveThreadDetailsOrder);
-  const order = [
-    ...savedOrder,
-    ...extraBlocks.map((block) => block.id).filter((id) => !savedOrder.includes(id)),
-  ];
+  const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
   const t3File = useT3ProjectFileState(
     props.environmentId,
@@ -186,9 +180,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       threadRef={{ environmentId: props.environmentId, threadId: props.threadId }}
       anchor={props.anchor}
       handle={props.handle}
-      contentKey={`${extraBlocks.map((block) => block.id).join()}:${order.join()}:${THREAD_DETAILS_ITEMS.filter(
-        (item) => visible[item.id],
-      )
+      contentKey={`${order.join()}:${THREAD_DETAILS_ITEMS.filter((item) => visible[item.id])
         .map((item) => item.id)
         .join()}:${showChanges}`}
       onContextMenu={(event) => {
@@ -240,7 +232,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           showGitControls: props.offersWorkspaceModes,
         } satisfies ComponentProps<typeof BranchToolbar>;
         const blocks: Record<ThreadDetailsBlockId, ReactNode> = {
-          ...Object.fromEntries(extraBlocks.map((block) => [block.id, block.content])),
           environment: show.environment ? (
             <BranchToolbar
               {...runContextProps}
@@ -373,7 +364,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         return (
           <>
             <div className="group/details-items">
-              <ThreadDetailsBlocks extraBlocks={extraBlocks} order={order} blocks={blocks} />
+              <ThreadDetailsBlocks order={order} blocks={blocks} />
+              {props.extraSections}
 
               {/* Shown only when no section above has content, so an emptied card can be refilled.
                   `:not(:empty)` instead of `>*` makes WebKit restyle the page for each added icon. */}

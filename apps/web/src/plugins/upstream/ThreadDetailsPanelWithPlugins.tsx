@@ -5,24 +5,22 @@ import { PluginBoundary } from "../PluginBoundary";
 import { useThreadDetailViews } from "../threadDetails";
 
 export function ThreadDetailsPanelWithPlugins(
-  props: Omit<ComponentProps<typeof ThreadDetailsPanel>, "extraBlocks">,
+  props: Omit<ComponentProps<typeof ThreadDetailsPanel>, "extraSections">,
 ) {
   const views = useThreadDetailViews();
   const { environmentId, threadId } = props;
   const workspaceRoot = props.worktreePath ?? props.gitCwd ?? undefined;
-  const extraBlocks = views
+  const sections = views
     .filter((view) => view.enabled && props.isServerThread)
-    .map(({ id, pluginId, title, Component }) => ({
-      id,
-      title,
-      group: null,
-      content: (
-        <ThreadDetailsSection
-          data-thread-details-extra-section
-          headingId={`thread-details-${id}`}
-          title={title}
-          separated={false}
-        >
+    .map(({ id, pluginId, title, Component }) => (
+      // T3 looks for content in data-thread-details-block to hide its "Choose what to show" row.
+      // A section whose view renders nothing hides, and a divider only follows visible content.
+      <div
+        key={id}
+        data-thread-details-extra-section
+        className="border-border/65 not-has-[[data-thread-details-block]>*]:hidden [div:has([data-thread-details-block]>*)~&]:border-t"
+      >
+        <ThreadDetailsSection headingId={`thread-details-${id}`} title={title} separated={false}>
           <div data-thread-details-block className="max-h-40 min-w-0 overflow-auto px-2.5 text-xs">
             <PluginBoundary
               pluginId={pluginId}
@@ -39,7 +37,7 @@ export function ThreadDetailsPanelWithPlugins(
             </PluginBoundary>
           </div>
         </ThreadDetailsSection>
-      ),
-    }));
-  return <ThreadDetailsPanel {...props} extraBlocks={extraBlocks} />;
+      </div>
+    ));
+  return <ThreadDetailsPanel {...props} extraSections={sections} />;
 }

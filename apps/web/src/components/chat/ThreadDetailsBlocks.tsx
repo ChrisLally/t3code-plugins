@@ -24,15 +24,9 @@ import {
   moveThreadDetailsBlock,
   THREAD_DETAILS_BLOCKS,
   type ThreadDetailsBlockId,
-  type ExtraDetailId,
 } from "./threadDetailsItems";
 
-type Block =
-  | (typeof THREAD_DETAILS_BLOCKS)[number]
-  | { id: ExtraDetailId; title: string; group: null };
-function blockTitle(block: Block, m: ReturnType<typeof useMessages>) {
-  return "title" in block ? block.title : m(block.label);
-}
+type Block = (typeof THREAD_DETAILS_BLOCKS)[number];
 
 // A new items array re-renders every grip through the sortable context, and the card renders
 // often, so each list of ids is reused while it stays the same.
@@ -48,7 +42,6 @@ function sameIdsAsBefore(ids: string[]) {
 
 /** Renders the card's blocks in the saved order; each one drags by the grip in its left gutter. */
 export function ThreadDetailsBlocks(props: {
-  readonly extraBlocks?: readonly { id: ExtraDetailId; title: string; group: null }[];
   readonly order: ReadonlyArray<ThreadDetailsBlockId>;
   readonly blocks: Readonly<Record<ThreadDetailsBlockId, ReactNode>>;
 }) {
@@ -62,11 +55,9 @@ export function ThreadDetailsBlocks(props: {
   const listRef = useRef<HTMLDivElement>(null);
   const [hiddenWhileDragging, setHiddenWhileDragging] = useState<ReadonlySet<string>>(new Set());
   const [dragged, setDragged] = useState<Block | null>(null);
-  const extraBlocks = props.extraBlocks ?? [];
-  const definitions = [...THREAD_DETAILS_BLOCKS, ...extraBlocks];
   const shown = props.order
-    .filter((id) => props.blocks[id] != null)
-    .map((id) => definitions.find((block) => block.id === id)!);
+    .filter((id) => props.blocks[id] !== null)
+    .map((id) => THREAD_DETAILS_BLOCKS.find((block) => block.id === id)!);
   // Neighbors of one group share a section, as the card laid them out before blocks could move.
   const runs: Block[][] = [];
   for (const block of shown) {
@@ -96,7 +87,6 @@ export function ThreadDetailsBlocks(props: {
         props.order,
         event.active.id as ThreadDetailsBlockId,
         event.over.id as ThreadDetailsBlockId,
-        extraBlocks.map((block) => block.id),
       ),
     });
   };
@@ -105,8 +95,8 @@ export function ThreadDetailsBlocks(props: {
     shown.map((block) => block.id).filter((id) => !hiddenWhileDragging.has(id)),
   );
   const blockName = (id: string | number) => {
-    const block = definitions.find((candidate) => candidate.id === id);
-    return block ? blockTitle(block, m) : String(id);
+    const block = THREAD_DETAILS_BLOCKS.find((candidate) => candidate.id === id);
+    return block ? m(block.label) : String(id);
   };
 
   return (
@@ -137,7 +127,7 @@ export function ThreadDetailsBlocks(props: {
       modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
       onDragStart={(event) => {
         syncHiddenBlocks();
-        setDragged(definitions.find((block) => block.id === event.active.id) ?? null);
+        setDragged(THREAD_DETAILS_BLOCKS.find((block) => block.id === event.active.id) ?? null);
       }}
       onDragMove={syncHiddenBlocks}
       onDragEnd={handleDragEnd}
@@ -168,10 +158,7 @@ export function ThreadDetailsBlocks(props: {
                   inset={group === null ? "section" : "row"}
                   disabled={hiddenWhileDragging.has(block.id)}
                 />
-                {/* Extra sections mark their body instead, so an empty body hides the heading and grip. */}
-                <div data-thread-details-block={"title" in block ? undefined : ""}>
-                  {props.blocks[block.id]}
-                </div>
+                <div data-thread-details-block>{props.blocks[block.id]}</div>
               </div>
             ));
             return (
@@ -218,7 +205,7 @@ export function ThreadDetailsBlocks(props: {
               )}
             >
               <GripVerticalIcon className="size-3 text-muted-foreground" aria-hidden />
-              {blockTitle(dragged, m)}
+              {m(dragged.label)}
             </div>
           ) : null}
         </DragOverlay>,
@@ -274,7 +261,7 @@ const BlockGrip = memo(function BlockGrip(props: {
         style={{ position: "absolute" }}
         {...attributes}
         {...listeners}
-        aria-label={gt`Move ${{ name: blockTitle(props.block, m) }}`}
+        aria-label={gt`Move ${{ name: m(props.block.label) }}`}
         className={cn(
           "z-10 flex h-8 w-2.5 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground/70 opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover/block:opacity-100 active:cursor-grabbing pointer-coarse:hidden",
           // A section's grip centers on its first row, which is 24px tall in compact sections.

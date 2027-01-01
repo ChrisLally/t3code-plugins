@@ -41,7 +41,6 @@ export function ThreadDetailsItemsMenuItems() {
           </MenuCheckboxItem>
         ))}
       </MenuGroup>
-      <PluginThreadDetailsMenu />
       <MenuSeparator />
       <MenuItem
         disabled={
@@ -51,6 +50,7 @@ export function ThreadDetailsItemsMenuItems() {
       >
         <T>Reset to default</T>
       </MenuItem>
+      <PluginThreadDetailsMenu />
     </>
   );
 }

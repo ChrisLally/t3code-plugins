@@ -1,4 +1,3 @@
-import { useThreadDetailViews } from "~/plugins/threadDetails";
 import { useGT } from "gt-react";
 import { ChevronDownIcon } from "lucide-react";
 
@@ -22,11 +21,7 @@ export function ThreadDetailsItemsRow() {
   const searchableSetting = useSearchableSetting();
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
-  const views = useThreadDetailViews();
-  const total = THREAD_DETAILS_ITEMS.length + views.length;
-  const enabled =
-    views.filter((view) => view.enabled).length +
-    THREAD_DETAILS_ITEMS.filter((item) => visibility[item.id]).length;
+  const enabled = THREAD_DETAILS_ITEMS.filter((item) => visibility[item.id]).length;
   return (
     <SettingsRow
       {...searchableSetting("thread-details-items")}
@@ -48,11 +43,11 @@ export function ThreadDetailsItemsRow() {
                 variant="outline"
                 size="sm"
                 className="w-full justify-between sm:w-40"
-                aria-label={gt`Thread details: ${{ enabled }} of ${{ total }} on`}
+                aria-label={gt`Thread details: ${{ enabled }} of ${{ total: THREAD_DETAILS_ITEMS.length }} on`}
               />
             }
           >
-            {gt`${{ enabled }} of ${{ total }} on`}
+            {gt`${{ enabled }} of ${{ total: THREAD_DETAILS_ITEMS.length }} on`}
             <ChevronDownIcon aria-hidden />
           </MenuTrigger>
           <MenuPopup align="end">

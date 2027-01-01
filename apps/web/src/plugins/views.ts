@@ -4,6 +4,7 @@ import {
   readLocalStorageValue,
   subscribeLocalStorageKey,
   useLocalStorage,
+  writeLocalStorageValue,
 } from "../hooks/useLocalStorage";
 import type { ThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
 import {
@@ -22,6 +23,7 @@ const choicesSchema = Schema.Record(
     panel: Schema.optional(Schema.Boolean),
     sidebar: Schema.optional(Schema.Boolean),
     sidebarOpens: Schema.optional(Schema.Literals(["panel", "dialog"])),
+    threadDetails: Schema.optional(Schema.Boolean),
   }),
 );
 type Choices = typeof choicesSchema.Type;
@@ -37,6 +39,15 @@ export function useViewChoices() {
 function readChoices() {
   return readLocalStorageValue(
     choicesKey(pluginSnapshot().catalog?.installation),
+    noChoices,
+    choicesSchema,
+  );
+}
+
+export function updateViewChoice(id: PluginSurfaceId, patch: Choices[string]) {
+  writeLocalStorageValue(
+    choicesKey(pluginSnapshot().catalog?.installation),
+    (current) => ({ ...current, [id]: { ...current[id], ...patch } }),
     noChoices,
     choicesSchema,
   );
@@ -95,7 +106,7 @@ export function sidebarEntries(plugins: readonly FrontendPlugin[], choices: Choi
 
 export function resetSidebar(choices: Choices): Choices {
   return Object.fromEntries(
-    Object.entries(choices).map(([id, { panel, sidebarOpens }]) => [id, { panel, sidebarOpens }]),
+    Object.entries(choices).map(([id, { sidebar: _sidebar, ...rest }]) => [id, rest]),
   );
 }
 

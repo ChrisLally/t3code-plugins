@@ -9,7 +9,7 @@ import {
 import { FilePreviewDialogHost } from "../files/FilePreviewDialog";
 import { WorkspaceMutationIdContext } from "./ChatMarkdownMedia";
 import { RightPanelSurfaceContent } from "./RightPanelSurfaceContent";
-import { ThreadDetailsPanelWithPlugins } from "~/plugins/upstream/ThreadDetailsPanelWithPlugins";
+import { ThreadDetailsPanelWithPlugins as ThreadDetailsPanel } from "~/plugins/upstream/ThreadDetailsPanelWithPlugins";
 
 // Each finished tool changes the workspace mutation id. These read it themselves, so the change
 // renders the reader and not the chat view around it.
@@ -42,16 +42,13 @@ export function ThreadRightPanelSurfaceContent(
 }
 
 export function ThreadDetailsPanelHost(
-  props: Omit<ComponentProps<typeof ThreadDetailsPanelWithPlugins>, "workspaceMutationId"> & {
+  props: Omit<ComponentProps<typeof ThreadDetailsPanel>, "workspaceMutationId"> & {
     readonly workspace: ThreadWorkspace;
   },
 ) {
   const { workspace, ...rest } = props;
   return (
-    <ThreadDetailsPanelWithPlugins
-      {...rest}
-      workspaceMutationId={useThreadWorkspaceRevision(workspace)}
-    />
+    <ThreadDetailsPanel {...rest} workspaceMutationId={useThreadWorkspaceRevision(workspace)} />
   );
 }
 
