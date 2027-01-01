@@ -24,9 +24,15 @@ import {
   moveThreadDetailsBlock,
   THREAD_DETAILS_BLOCKS,
   type ThreadDetailsBlockId,
+  type ExtraDetailId,
 } from "./threadDetailsItems";
 
-type Block = (typeof THREAD_DETAILS_BLOCKS)[number];
+type Block =
+  | (typeof THREAD_DETAILS_BLOCKS)[number]
+  | { id: ExtraDetailId; title: string; group: null };
+function blockTitle(block: Block, m: ReturnType<typeof useMessages>) {
+  return "title" in block ? block.title : m(block.label);
+}
 
 // A new items array re-renders every grip through the sortable context, and the card renders
 // often, so each list of ids is reused while it stays the same.
@@ -42,6 +48,7 @@ function sameIdsAsBefore(ids: string[]) {
 
 /** Renders the card's blocks in the saved order; each one drags by the grip in its left gutter. */
 export function ThreadDetailsBlocks(props: {
+  readonly extraBlocks: readonly { id: ExtraDetailId; title: string; group: null }[];
   readonly order: ReadonlyArray<ThreadDetailsBlockId>;
   readonly blocks: Readonly<Record<ThreadDetailsBlockId, ReactNode>>;
 }) {
@@ -55,9 +62,10 @@ export function ThreadDetailsBlocks(props: {
   const listRef = useRef<HTMLDivElement>(null);
   const [hiddenWhileDragging, setHiddenWhileDragging] = useState<ReadonlySet<string>>(new Set());
   const [dragged, setDragged] = useState<Block | null>(null);
+  const definitions = [...THREAD_DETAILS_BLOCKS, ...props.extraBlocks];
   const shown = props.order
-    .filter((id) => props.blocks[id] !== null)
-    .map((id) => THREAD_DETAILS_BLOCKS.find((block) => block.id === id)!);
+    .filter((id) => props.blocks[id] != null)
+    .map((id) => definitions.find((block) => block.id === id)!);
   // Neighbors of one group share a section, as the card laid them out before blocks could move.
   const runs: Block[][] = [];
   for (const block of shown) {
@@ -95,8 +103,8 @@ export function ThreadDetailsBlocks(props: {
     shown.map((block) => block.id).filter((id) => !hiddenWhileDragging.has(id)),
   );
   const blockName = (id: string | number) => {
-    const block = THREAD_DETAILS_BLOCKS.find((candidate) => candidate.id === id);
-    return block ? m(block.label) : String(id);
+    const block = definitions.find((candidate) => candidate.id === id);
+    return block ? blockTitle(block, m) : String(id);
   };
 
   return (
@@ -127,7 +135,7 @@ export function ThreadDetailsBlocks(props: {
       modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
       onDragStart={(event) => {
         syncHiddenBlocks();
-        setDragged(THREAD_DETAILS_BLOCKS.find((block) => block.id === event.active.id) ?? null);
+        setDragged(definitions.find((block) => block.id === event.active.id) ?? null);
       }}
       onDragMove={syncHiddenBlocks}
       onDragEnd={handleDragEnd}
@@ -205,7 +213,7 @@ export function ThreadDetailsBlocks(props: {
               )}
             >
               <GripVerticalIcon className="size-3 text-muted-foreground" aria-hidden />
-              {m(dragged.label)}
+              {blockTitle(dragged, m)}
             </div>
           ) : null}
         </DragOverlay>,
@@ -261,7 +269,7 @@ const BlockGrip = memo(function BlockGrip(props: {
         style={{ position: "absolute" }}
         {...attributes}
         {...listeners}
-        aria-label={gt`Move ${{ name: m(props.block.label) }}`}
+        aria-label={gt`Move ${{ name: blockTitle(props.block, m) }}`}
         className={cn(
           "z-10 flex h-8 w-2.5 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground/70 opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover/block:opacity-100 active:cursor-grabbing pointer-coarse:hidden",
           // A section's grip centers on its first row, which is 24px tall in compact sections.

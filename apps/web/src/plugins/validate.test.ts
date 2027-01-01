@@ -102,6 +102,8 @@ it("rejects unsupported placements and obsolete contributions", () => {
   const check = (contribute: unknown) =>
     validatePlugins([{ id: "one", contribute: contribute as never }]);
   check({ views: [view] });
+  check({ views: [{ ...view, ThreadDetails: () => null }] });
+  expect(() => check({ views: [{ ...view, ThreadDetails: true }] })).toThrow(/view/i);
   check({ views: [{ ...view, dialogSize: "wide" }] });
   for (const invalid of [
     { places: [] },

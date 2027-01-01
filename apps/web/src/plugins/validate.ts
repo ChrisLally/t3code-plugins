@@ -120,6 +120,7 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
         typeof view.title !== "string" ||
         !view.title.trim() ||
         typeof view.Component !== "function" ||
+        (view.ThreadDetails !== undefined && typeof view.ThreadDetails !== "function") ||
         typeof view.needsChat !== "boolean" ||
         (icon !== undefined &&
           typeof icon !== "function" &&

@@ -39,7 +39,13 @@ export const THREAD_DETAILS_ITEMS = [
 ] as const;
 
 export type ThreadDetailsItemId = (typeof THREAD_DETAILS_ITEMS)[number]["id"];
-export type ThreadDetailsVisibility = Readonly<Record<ThreadDetailsItemId, boolean>>;
+export type ExtraDetailId = `plugin:${string}/${string}`;
+export type ThreadDetailsVisibility = Readonly<
+  Record<ThreadDetailsItemId, boolean> & Partial<Record<ExtraDetailId, boolean>>
+>;
+function isExtraDetail(id: string): id is ExtraDetailId {
+  return /^plugin:[^/]+\/[^/]+$/.test(id);
+}
 
 type ThreadDetailsItem = (typeof THREAD_DETAILS_ITEMS)[number];
 type ThreadDetailsItemSettings = Pick<
@@ -61,21 +67,25 @@ function defaultVisible(item: ThreadDetailsItem, settings: ThreadDetailsItemSett
 export function resolveThreadDetailsVisibility(
   settings: ThreadDetailsItemSettings,
 ): ThreadDetailsVisibility {
-  return Object.fromEntries(
-    THREAD_DETAILS_ITEMS.map((item) => [
+  return Object.fromEntries([
+    ...Object.entries(settings.threadDetailsItems).filter(
+      ([id, enabled]) => enabled && isExtraDetail(id),
+    ),
+    ...THREAD_DETAILS_ITEMS.map((item) => [
       item.id,
       settings.threadDetailsItems[item.id] ?? defaultVisible(item, settings),
     ]),
-  ) as Record<ThreadDetailsItemId, boolean>;
+  ]) as ThreadDetailsVisibility;
 }
 
 /** Stores only choices that differ from the default, so a later default change reaches everyone else. */
 export function setThreadDetailsItem(
   settings: ThreadDetailsItemSettings,
-  item: ThreadDetailsItem,
+  item: ThreadDetailsItem | { id: ExtraDetailId },
   visible: boolean,
 ): ClientSettings["threadDetailsItems"] {
   const { [item.id]: _previous, ...rest } = settings.threadDetailsItems;
+  if (!("defaultVisible" in item)) return visible ? { ...rest, [item.id]: true } : rest;
   const next = visible === defaultVisible(item, settings) ? rest : { ...rest, [item.id]: visible };
   // Changing the older item would otherwise change the split one's default with it.
   const split = Object.entries(SPLIT_FROM).find(([, from]) => from === item.id)?.[0];
@@ -85,7 +95,10 @@ export function setThreadDetailsItem(
 }
 
 export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibility) {
-  return THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === item.defaultVisible);
+  return (
+    !Object.keys(visibility).some(isExtraDetail) &&
+    THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === item.defaultVisible)
+  );
 }
 
 // The card's movable blocks. A block in a group shares one section with group neighbors next to it.
@@ -115,9 +128,9 @@ export const THREAD_DETAILS_BLOCKS = [
   },
 ] as const;
 
-export type ThreadDetailsBlockId = (typeof THREAD_DETAILS_BLOCKS)[number]["id"];
+export type ThreadDetailsBlockId = (typeof THREAD_DETAILS_BLOCKS)[number]["id"] | ExtraDetailId;
 
-const DEFAULT_BLOCK_ORDER = THREAD_DETAILS_BLOCKS.map((block) => block.id);
+const DEFAULT_BLOCK_ORDER: ThreadDetailsBlockId[] = THREAD_DETAILS_BLOCKS.map((block) => block.id);
 
 /** Saved order first; a block it never mentions, such as one added later, keeps its default neighbor. */
 export function resolveThreadDetailsOrder(
@@ -125,8 +138,9 @@ export function resolveThreadDetailsOrder(
 ): ReadonlyArray<ThreadDetailsBlockId> {
   const order = [
     ...new Set(
-      settings.threadDetailsOrder.filter((id): id is ThreadDetailsBlockId =>
-        DEFAULT_BLOCK_ORDER.includes(id as ThreadDetailsBlockId),
+      settings.threadDetailsOrder.filter(
+        (id): id is ThreadDetailsBlockId =>
+          isExtraDetail(id) || DEFAULT_BLOCK_ORDER.includes(id as ThreadDetailsBlockId),
       ),
     ),
   ];
@@ -144,6 +158,7 @@ export function moveThreadDetailsBlock(
   id: ThreadDetailsBlockId,
   target: ThreadDetailsBlockId,
 ): ClientSettings["threadDetailsOrder"] {
+  if (!order.includes(id) || !order.includes(target)) return [...order];
   const next = arrayMove([...order], order.indexOf(id), order.indexOf(target));
   return isDefaultThreadDetailsOrder(next) ? [] : next;
 }

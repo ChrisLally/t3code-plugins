@@ -152,6 +152,10 @@ export interface PluginView {
   readonly title: string;
   readonly icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   readonly Component: ComponentType<PluginViewProps>;
+  /** Optional, compact content for the thread details card. Users enable this separately. */
+  readonly ThreadDetails?: ComponentType<
+    Pick<PluginChat, "environmentId" | "threadId" | "workspaceRoot">
+  >;
   readonly places: readonly ViewPlace[];
   readonly needsChat: boolean;
   /** Opens the dialog at the larger size HTML plugins use. Needs "dialog" in `places`. */

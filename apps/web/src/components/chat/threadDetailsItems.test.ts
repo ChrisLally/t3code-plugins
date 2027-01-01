@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  isDefaultThreadDetailsVisibility,
+  RESET_THREAD_DETAILS_ITEMS,
   moveThreadDetailsBlock,
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
@@ -9,6 +11,38 @@ import {
 } from "./threadDetailsItems";
 
 describe("thread details items", () => {
+  it("keeps plugin choices independent of native items and resets both", () => {
+    const id = "plugin:live-file-activity/main";
+    const settings = { ...RESET_THREAD_DETAILS_ITEMS, threadDetailsItems: { scripts: false } };
+    const items = setThreadDetailsItem(settings, { id }, true);
+    const visible = resolveThreadDetailsVisibility({ ...settings, threadDetailsItems: items });
+    expect(visible[id]).toBe(true);
+    expect(visible.scripts).toBe(false);
+    expect(setThreadDetailsItem({ ...settings, threadDetailsItems: items }, { id }, false)).toEqual(
+      settings.threadDetailsItems,
+    );
+    expect(
+      isDefaultThreadDetailsVisibility(
+        resolveThreadDetailsVisibility({
+          ...RESET_THREAD_DETAILS_ITEMS,
+          threadDetailsItems: { [id]: true },
+        }),
+      ),
+    ).toBe(false);
+    expect(resolveThreadDetailsVisibility(RESET_THREAD_DETAILS_ITEMS)[id]).toBeUndefined();
+  });
+
+  it("preserves a plugin block's position when moving native blocks while the plugin is disabled", () => {
+    const id = "plugin:live-file-activity/main";
+    const initial = resolveThreadDetailsOrder(RESET_THREAD_DETAILS_ITEMS);
+    const moved = moveThreadDetailsBlock([...initial, id], id, "workspace");
+    const saved = resolveThreadDetailsOrder({ threadDetailsOrder: moved });
+    expect(saved.slice(0, 3)).toEqual(["environment", id, "workspace"]);
+    const next = moveThreadDetailsBlock(saved, "scripts", "openIn");
+    expect(next[1]).toBe(id);
+    expect(resolveThreadDetailsOrder(RESET_THREAD_DETAILS_ITEMS)).not.toContain(id);
+  });
+
   it.each([
     {
       legacy: true,
@@ -36,6 +70,38 @@ describe("thread details items", () => {
     expect(visibility.branch).toBe(true);
     expect(visibility.changes).toBe(true);
     expect(visibility.repositories).toBe(row.repositories);
+  });
+
+  it("keeps plugin choices independent of native items and resets both", () => {
+    const id = "plugin:live-file-activity/main";
+    const settings = { ...RESET_THREAD_DETAILS_ITEMS, threadDetailsItems: { scripts: false } };
+    const items = setThreadDetailsItem(settings, { id }, true);
+    const visible = resolveThreadDetailsVisibility({ ...settings, threadDetailsItems: items });
+    expect(visible[id]).toBe(true);
+    expect(visible.scripts).toBe(false);
+    expect(setThreadDetailsItem({ ...settings, threadDetailsItems: items }, { id }, false)).toEqual(
+      settings.threadDetailsItems,
+    );
+    expect(
+      isDefaultThreadDetailsVisibility(
+        resolveThreadDetailsVisibility({
+          ...RESET_THREAD_DETAILS_ITEMS,
+          threadDetailsItems: { [id]: true },
+        }),
+      ),
+    ).toBe(false);
+    expect(resolveThreadDetailsVisibility(RESET_THREAD_DETAILS_ITEMS)[id]).toBeUndefined();
+  });
+
+  it("preserves a plugin block's position when moving native blocks while the plugin is disabled", () => {
+    const id = "plugin:live-file-activity/main";
+    const initial = resolveThreadDetailsOrder(RESET_THREAD_DETAILS_ITEMS);
+    const moved = moveThreadDetailsBlock([...initial, id], id, "workspace");
+    const saved = resolveThreadDetailsOrder({ threadDetailsOrder: moved });
+    expect(saved.slice(0, 3)).toEqual(["environment", id, "workspace"]);
+    const next = moveThreadDetailsBlock(saved, "scripts", "openIn");
+    expect(next[1]).toBe(id);
+    expect(resolveThreadDetailsOrder(RESET_THREAD_DETAILS_ITEMS)).not.toContain(id);
   });
 
   it.each([{}, { gitActions: false }, { gitActions: true, repositories: false }])(

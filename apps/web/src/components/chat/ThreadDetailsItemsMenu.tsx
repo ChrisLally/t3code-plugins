@@ -1,3 +1,4 @@
+import { PluginThreadDetailsMenu } from "~/plugins/PluginThreadDetailsMenu";
 import { T, useMessages } from "gt-react";
 import {
   getClientSettings,
@@ -40,6 +41,7 @@ export function ThreadDetailsItemsMenuItems() {
           </MenuCheckboxItem>
         ))}
       </MenuGroup>
+      <PluginThreadDetailsMenu />
       <MenuSeparator />
       <MenuItem
         disabled={
