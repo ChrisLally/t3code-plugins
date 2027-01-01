@@ -7,10 +7,30 @@ Keep this custom frontend usable with stock T3 Desktop and server. Keep the diff
 ## Working in this branch
 
 - Keep plugin implementations, builds and service configuration in the author's repository. The host discovers production UI modules and shares all runtime exports of selected T3 modules. Keep other module paths and third-party export selections explicit in `apps/web/vite/pluginRuntime.ts`. The host must build with no plugins installed.
-- Keep ownership explicit in `apps/web/src/plugins/`: additive contributions (`contribute`: sidebar footer and views, project settings rows, project context menu, Tools wrappers and tabs) compose in registration order with namespaced IDs and per-contribution error isolation; exclusive replacements (`replace`: settings account controls, account dialog, Tools MCP panel) allow at most one owner and fall back to stock T3 on failure. Plugin runtimes mount beside the router with per-plugin error boundaries. Clean up subscriptions and clients on disable.
-- Reuse T3 components and conventions. Keep changes outside `apps/web/src/plugins/` to minimal host call sites or reusable upstream generalizations. Preserve existing behavior when plugins are unavailable or disabled.
+- Plugin runtimes mount beside the router with per-plugin error boundaries. Clean up subscriptions and clients on disable.
+- Reuse T3 components and conventions. For changes outside `apps/web/src/plugins/`, follow [Adding plugin UI to T3](#adding-plugin-ui-to-t3).
 - Keep upstream branding, docs and runtime behavior intact. Only fork-owned workflows belong in `.github/workflows/` on this branch. Discuss changes requiring desktop, server or protocol support before extending the experiment there.
 - Keep credentials out of logs and client storage. Use configured service origins. Consider remote access, workspace switches, sign-out and reconnects when handling cached data.
+
+## Adding plugin UI to T3
+
+**T3 gives us an empty spot, and we own everything inside it.**
+
+- Each spot SHOULD cost one optional prop and one line that renders it. With no plugins, T3 MUST look and behave as it does upstream.
+- Leave T3’s JSX where it is, without moving or re-wrapping it. Solve special behavior such as lifetime in our wrapper. `PluginComposerActions` keeps an open plugin dialog alive when T3 unmounts its footer.
+- Keep our state in our own storage and leave T3’s settings and ordering rules alone. `plugins/views.ts` holds the Thread details choices.
+- Use what T3 already exposes before adding to it. Composer file staging calls T3’s `attachFilesToThread`.
+- Add a hook, spot or replacement when a real plugin needs it.
+
+Judge cost by changed lines times how often upstream changes that file. One line in `ChatComposer.tsx`, which changes constantly, can cost more than many in a quiet file. Offer general improvements that help stock T3 [upstream](CONTRIBUTING.md).
+
+Give plugin authors the simplest level that fits:
+
+1. **Add to a spot** (`contribute`). Entries compose in registration order with namespaced IDs. The host handles placement, error isolation and cleanup.
+2. **Own a view** (`contribute.views`). The plugin controls a whole panel or dialog.
+3. **Replace a T3 area** (`replace`). Each area has at most one owner. T3’s version returns if the replacement fails to render. The account dialog returns once the plugin reports it isn’t ready.
+
+[Choose how to integrate](docs/user/plugins-javascript.md#choose-how-to-integrate) describes these for authors.
 
 ## Naming plugin wrappers
 

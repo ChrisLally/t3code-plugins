@@ -38,6 +38,18 @@ export default function activate({ React }) {
 
 [Install the folder](./plugins-install.md) and open **Settings → Tools → Hello**. For an interactive example, see [Project Notes](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/project-notes/com.christopherlally.t3code-plugins/index.js).
 
+## Choose how to integrate
+
+Start with the first option that fits. A plugin can combine them.
+
+1. **Add to a spot.** Use `contribute` to put a button, notice or menu item in a place T3 Code provides, such as the [composer](#composer), [messages](#message-and-selection-actions) or [chat header](#chat-header). A view can also add a [Thread details](#views) section. The frontend places your UI, contains rendering errors and removes it when the plugin is disabled.
+2. **Own a view.** Use [`contribute.views`](#views) for a whole panel or dialog with any layout. HTML plugins always use this option.
+3. **Replace a T3 Code area.** Use `replace` for the account controls in Settings (`settingsAccount`), the account dialog (`accountDialog`) or the MCP panel in Tools (`toolsMcpPanel`). Only one plugin can replace each area at a time.
+
+`settingsAccount` and `toolsMcpPanel` receive T3 Code’s version as `Original`, so you can render it inside yours. If your replacement fails to render, T3 Code’s version returns. `accountDialog` has no `Original`. T3 Code’s dialog opens until you call `onReadyChange(true)`. Call `onReadyChange(false)` when your component unmounts to hand it back.
+
+If nothing fits, [open an issue](https://github.com/ChrisLally/t3code-plugins/issues) describing what your plugin does and where it needs to appear. New spots and replacements are added when a plugin needs one.
+
 ## Shared modules
 
 Use the factory’s `React` argument if your plugin only needs React. For shared components, set `"hostModules": true` in the [T3 extension object](./plugins-api.md#package-files). See the [Plugin UI and theme reference](./plugins-ui.md) for the supported `~/components/ui/*` catalog and theme CSS variables. See the [Plugin SDK](./plugins-sdk.md) for Vite and TypeScript setup. Include plugin-specific styles in your package.
@@ -54,7 +66,7 @@ The host calls `run` with `environmentId`, `threadId`, `messageId`, `role` and `
 
 ## Composer
 
-Register compact buttons in `contribute.composerActions` and notices in `contribute.composerBanners`. Both lists take `{ id, value }` entries in registration order. Actions appear beside the attachment button in the expanded footer. An action’s dialog stays open when the mobile footer collapses. Banners appear above the editor in a native frame. Return `null` to hide a banner.
+Register compact buttons in `contribute.composerActions` and notices in `contribute.composerBanners`. Both lists take `{ id, value }` entries in registration order. Actions appear beside the attachment button in the expanded footer. An action’s dialog stays open when the mobile footer collapses. An iframe placed directly in the button area reloads when that happens, so put iframes in the dialog. Each banner has its own rounded frame above T3 Code’s banners. Return `null` to hide a banner.
 
 Try both placements in the [standalone SDK preview](./plugins-sdk.md#preview-and-build).
 
@@ -133,7 +145,7 @@ export default function activate({ React }) {
 }
 ```
 
-For an optional **Thread details** placement, add a `ThreadDetails` React component to a view alongside `Component`. It receives `{ environmentId, threadId, workspaceRoot }` for the saved thread shown on the card. Return an HTML element for visible content (wrap plain text in a span) or `null` to hide the entire section. The host supplies the view title and scrolls content taller than 10rem. This placement starts off and is independent of `places` and the sidebar shortcut. Users can turn it on in the view settings or the card’s right-click menu, drag it among built-in items, and reset it in **Settings → Appearance → Thread details**.
+For an optional **Thread details** placement, add a `ThreadDetails` React component to a view alongside `Component`. It receives `{ environmentId, threadId, workspaceRoot }` for the saved thread shown on the card. Return an HTML element for visible content (wrap plain text in a span) or `null` to hide the entire section. The host supplies the view title and scrolls content taller than 10rem. The section always sits below T3 Code’s items. It starts off and is independent of `places` and the sidebar shortcut. Users can turn it on or off in the plugin’s view settings or the Thread details menu. **Reset to default** in that menu leaves plugin sections unchanged.
 
 Use a stable lowercase ID with digits or hyphens. A view can supply an `icon` component or inherit the plugin logo. List each supported container once in `places`. Panel support puts a view in the add menu by default. Dialog-only views start in the sidebar. Set individual `defaults` to override these choices. A sidebar shortcut opens the panel when supported unless you specify `sidebarOpens`. It can open a tab even when the view is hidden from the add menu.
 
