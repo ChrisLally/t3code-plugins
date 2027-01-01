@@ -17,8 +17,13 @@ export function ThreadDetailsPanelWithPlugins(
       title,
       group: null,
       content: (
-        <ThreadDetailsSection headingId={`thread-details-${id}`} title={title} separated={false}>
-          <div className="min-w-0 px-2.5 text-xs">
+        <ThreadDetailsSection
+          data-thread-details-extra-section
+          headingId={`thread-details-${id}`}
+          title={title}
+          separated={false}
+        >
+          <div data-thread-details-block className="max-h-40 min-w-0 overflow-auto px-2.5 text-xs">
             <PluginBoundary
               pluginId={pluginId}
               part={title}

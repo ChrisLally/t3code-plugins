@@ -129,7 +129,7 @@ export default function activate({ React }) {
 }
 ```
 
-For an optional **Thread details** placement, add a `ThreadDetails` React component to a view alongside `Component`. It receives `{ environmentId, threadId, workspaceRoot }` for the saved thread shown on the card. Keep it compact. The host supplies the view title. This placement starts off and is independent of `places` and the sidebar shortcut. Users can turn it on in the view settings or the card’s right-click menu, drag it among built-in items, and reset it in **Settings → Appearance → Thread details**.
+For an optional **Thread details** placement, add a `ThreadDetails` React component to a view alongside `Component`. It receives `{ environmentId, threadId, workspaceRoot }` for the saved thread shown on the card. Return an HTML element for visible content (wrap plain text in a span) or `null` to hide the entire section. The host supplies the view title and scrolls content taller than 10rem. This placement starts off and is independent of `places` and the sidebar shortcut. Users can turn it on in the view settings or the card’s right-click menu, drag it among built-in items, and reset it in **Settings → Appearance → Thread details**.
 
 Use a stable lowercase ID with digits or hyphens. A view can supply an `icon` component or inherit the plugin logo. List each supported container once in `places`. Panel support puts a view in the add menu by default. Dialog-only views start in the sidebar. Set individual `defaults` to override these choices. A sidebar shortcut opens the panel when supported unless you specify `sidebarOpens`. It can open a tab even when the view is hidden from the add menu.
 

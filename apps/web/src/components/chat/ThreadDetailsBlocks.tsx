@@ -168,7 +168,10 @@ export function ThreadDetailsBlocks(props: {
                   inset={group === null ? "section" : "row"}
                   disabled={hiddenWhileDragging.has(block.id)}
                 />
-                <div data-thread-details-block>{props.blocks[block.id]}</div>
+                {/* Extra sections mark their body instead, so an empty body hides the heading and grip. */}
+                <div data-thread-details-block={"title" in block ? undefined : ""}>
+                  {props.blocks[block.id]}
+                </div>
               </div>
             ));
             return (
