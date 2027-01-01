@@ -5,6 +5,8 @@ import { clientStore, type ClientRecord } from "./clientStore";
 import { prepareSnapshot } from "./installSource";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
+  setIncludeInUpdates,
+  canIncludeUpdate,
   reportPluginFailure,
   getRegisteredPlugins,
   pluginManagement,
@@ -254,6 +256,62 @@ it("runs the reviewed client revision, preserves approvals and respects removal"
     // Installing over a disabled copy is an explicit request to enable it.
     await pluginManagement.install(edited);
     expect(pluginSnapshot().rows[1]?.enabled).toBe(true);
+    const origin = {
+      kind: "github" as const,
+      repositoryId: 10,
+      ownerId: 5,
+      ownerLogin: "team",
+      url: "https://github.com/team/catalog",
+      entry: "plugins/reviewed",
+    };
+    const remote = await prepareSnapshot({ ...edited.snapshot, source: origin.url, origin });
+    await pluginManagement.install(remote);
+    const next = await prepareSnapshot({ ...remote.snapshot, readme: "New revision" });
+    const current = () => pluginSnapshot().rows[1]!;
+    expect(canIncludeUpdate(current(), next)).toBe(false);
+    await setIncludeInUpdates(current(), true);
+    expect(canIncludeUpdate(current(), next)).toBe(true);
+    for (const change of [
+      { ownerId: 6 },
+      { repositoryId: 11 },
+      { entry: "other" },
+      { url: origin.url + "/tree/test" },
+    ]) {
+      expect(
+        canIncludeUpdate(current(), {
+          ...next,
+          snapshot: { ...next.snapshot, origin: { ...origin, ...change } },
+        }),
+      ).toBe(false);
+    }
+    for (const change of [
+      { uses: ["network" as const] },
+      { hostModules: true },
+      { format: "html" as const },
+      { connect: ["https://example.com"] },
+    ]) {
+      expect(canIncludeUpdate(current(), { ...next, item: { ...next.item, ...change } })).toBe(
+        false,
+      );
+    }
+    await setIncludeInUpdates(current(), false);
+    expect(canIncludeUpdate(current(), next)).toBe(false);
+    await setIncludeInUpdates(current(), true);
+    await togglePlugin(current());
+    await pluginManagement.install(next, current().revision);
+    expect(current()).toMatchObject({
+      enabled: false,
+      includeInUpdates: true,
+      revision: next.item.revision,
+    });
+    const transferred = await prepareSnapshot({
+      ...next.snapshot,
+      origin: { ...origin, ownerId: 6, ownerLogin: "another-team" },
+      readme: "Transferred",
+    });
+    await pluginManagement.install(transferred, current().revision);
+    expect(current().includeInUpdates).toBeUndefined();
+    expect(current().enabled).toBe(false);
   } finally {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();

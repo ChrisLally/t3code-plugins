@@ -35,6 +35,7 @@ export const pluginCompatibilityError = (item: Pick<Installed, "minFrontendVersi
 
 export type Row = Installed & {
   development?: string;
+  includeInUpdates?: true;
   clientInstalled?: boolean;
   enabled: boolean;
   running?: string;
@@ -179,6 +180,7 @@ export async function refreshPlugins() {
       throw Error("Installation changed. Reload the frontend.");
     const local = new Map<string, Prepared>();
     const development = new Map<string, string>();
+    const included = new Set<string>();
     const rejected = new Map<string, ClientRecord>();
     for (const record of records) {
       try {
@@ -190,6 +192,7 @@ export async function refreshPlugins() {
           throw Error("ID reserved by the checkout. Remove the conflicting installation.");
         if (record.development && record.development === developmentScope(prepared))
           development.set(record.id, record.development);
+        if (record.includeInUpdates === true) included.add(record.id);
         local.set(record.id, prepared);
       } catch (e) {
         if (record.id !== managerId) rejected.set(record.id, record);
@@ -211,6 +214,7 @@ export async function refreshPlugins() {
         ...row,
         enabled: choice === approval(row),
         ...(scope ? { development: scope } : {}),
+        ...(client && included.has(item.id) ? { includeInUpdates: true } : {}),
       };
     });
     for (const old of runtime.state.rows)
@@ -279,7 +283,50 @@ function savedRecord(row: Row): ClientRecord {
     revision: row.revision,
     snapshot,
     ...(row.development ? { development: row.development } : {}),
+    ...(row.includeInUpdates ? { includeInUpdates: true } : {}),
   };
+}
+
+// A bundled update may only carry trust forward for the same source and declared access.
+export function updateScope({ item, snapshot }: Prepared) {
+  const origin = snapshot.origin;
+  if (!origin || origin.kind === "folder" || snapshot.source === clientEditSource) return;
+  const source =
+    origin.kind === "github"
+      ? [origin.kind, origin.repositoryId, origin.ownerId, origin.url, origin.entry]
+      : [origin.kind, origin.environmentId, origin.path, origin.entry];
+  return JSON.stringify([
+    item.id,
+    source,
+    item.format,
+    !!item.hostModules,
+    item.uses?.toSorted(),
+    item.connect?.toSorted(),
+  ]);
+}
+
+export function canIncludeUpdate(row: Row, next: Prepared) {
+  const snapshot = runtime.clientSnapshots.get(row.id);
+  if (!row.includeInUpdates || row.development || !snapshot || pluginCompatibilityError(next.item))
+    return false;
+  const scope = updateScope({ item: row, snapshot });
+  return !!scope && scope === updateScope(next);
+}
+
+export async function setIncludeInUpdates(row: Row, enabled: boolean) {
+  assertOrdinary(row.id);
+  const { catalog, busy, rows } = runtime.state;
+  if (!catalog || busy || !rows.includes(row)) throw Error("Refresh plugins and try again.");
+  const before = savedRecord(row);
+  if (enabled && (row.development || !updateScope({ item: row, snapshot: before.snapshot })))
+    throw Error("Choose an installed plugin with a saved update source.");
+  const { includeInUpdates: _, ...rest } = before;
+  await clientStore.save(
+    catalog.installation,
+    enabled ? { ...rest, includeInUpdates: true } : rest,
+    before,
+  );
+  await refreshPlugins();
 }
 
 async function setDevelopment(row: Row, enabled: boolean) {
@@ -329,7 +376,13 @@ async function installOnClient(
     throw Error("Development mode or plugin approval changed. Check for updates again.");
   await clientStore.save(
     catalog.installation,
-    { id: item.id, revision: item.revision, snapshot, ...(development ? { development } : {}) },
+    {
+      id: item.id,
+      revision: item.revision,
+      snapshot,
+      ...(development ? { development } : {}),
+      ...(prior && canIncludeUpdate(prior, prepared) ? { includeInUpdates: true } : {}),
+    },
     prior ? savedRecord(prior) : runtime.rejectedRecords.get(item.id),
   );
   // Updates and edits keep the switch as it is. Read it after the save so an opt-out made

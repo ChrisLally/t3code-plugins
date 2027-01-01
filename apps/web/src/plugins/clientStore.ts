@@ -5,6 +5,7 @@ export interface ClientRecord {
   revision: string;
   snapshot: Snapshot;
   development?: string;
+  includeInUpdates?: true;
   failed?: string;
 }
 async function transact<T>(
@@ -32,6 +33,7 @@ async function transact<T>(
               !current ||
               current.revision !== expected.revision ||
               current.failed !== expected.failed ||
+              current.includeInUpdates !== expected.includeInUpdates ||
               current.snapshot?.source !== expected.snapshot?.source ||
               current.development !== expected.development ||
               JSON.stringify(current.snapshot?.origin) !== JSON.stringify(expected.snapshot?.origin)
