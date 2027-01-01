@@ -1,6 +1,7 @@
 import { checkImports } from "./hostImports";
 import {
   githubSource,
+  type GithubBatch,
   inspectSource,
   prepareSnapshot,
   type Prepared,
@@ -57,8 +58,8 @@ export function managerReleases(
       if (record.failed) throw Error(record.failed);
       return verify(record.snapshot);
     },
-    async check(active: Prepared, signal: AbortSignal) {
-      const source = await githubSource(managerSource, signal);
+    async check(active: Prepared, signal: AbortSignal, batch?: GithubBatch) {
+      const source = await githubSource(managerSource, signal, batch);
       const result = await inspectSource(source, signal);
       if (Array.isArray(result)) throw Error("Expected a single Plugin Manager release.");
       const next = await verify(result.snapshot);

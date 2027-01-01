@@ -560,18 +560,27 @@ export function ownerChange(previous?: InstallOrigin, next?: InstallOrigin) {
   return `Repository ownership changed from @${previous.ownerLogin} (ID ${previous.ownerId}) to @${next.ownerLogin} (ID ${next.ownerId}).`;
 }
 
-export async function githubSource(input: string | GithubOrigin, signal: AbortSignal) {
-  return (await resolveGithub(input, signal)).open();
+// Shared only within one update pass. Keep each package's origin and path independent.
+type Repository = {
+  id: number;
+  full_name: string;
+  owner: { id: number; login: string };
+  default_branch?: string;
+};
+export function githubBatch() {
+  return {
+    repositories: new Map<string, Promise<Repository>>(),
+    commits: new Map<string, Promise<string>>(),
+  };
 }
+export type GithubBatch = ReturnType<typeof githubBatch>;
+const byId = "https://api.github.com/repositories/";
 
-export async function resolveGithub(input: string | GithubOrigin, signal: AbortSignal) {
-  const saved = typeof input === "string" ? undefined : input;
-  const normalized = typeof input === "string" ? input.trim().replace(/\/$/, "") : input.url;
-  const match = githubUrlPattern.exec(normalized);
-  if (!match || (match[3] && !validPath.test(match[3])))
-    throw Error("Use a public GitHub repository or folder URL.");
-  const [, name, ref = "HEAD", folder] = match;
-  const byId = "https://api.github.com/repositories/";
+async function readRepository(
+  name: string,
+  signal: AbortSignal,
+  saved?: GithubOrigin,
+): Promise<Repository> {
   const response = await fetch(
     saved ? byId + saved.repositoryId : "https://api.github.com/repos/" + name,
     {
@@ -593,6 +602,44 @@ export async function resolveGithub(input: string | GithubOrigin, signal: AbortS
     (response.redirected && (saved || response.url !== byId + data.id))
   )
     throw Error("Unexpected GitHub repository identity.");
+  return data;
+}
+
+async function readCommit(repositoryId: number, ref: string, signal: AbortSignal) {
+  const sha = (
+    await download(byId + repositoryId + "/commits/" + ref, signal, "application/vnd.github.sha")
+  )?.trim();
+  if (typeof sha !== "string" || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(sha))
+    throw Error("Cannot resolve the public GitHub repository or revision.");
+  return sha;
+}
+
+export async function githubSource(
+  input: string | GithubOrigin,
+  signal: AbortSignal,
+  batch?: GithubBatch,
+) {
+  return (await resolveGithub(input, signal, batch)).open();
+}
+
+export async function resolveGithub(
+  input: string | GithubOrigin,
+  signal: AbortSignal,
+  batch?: GithubBatch,
+) {
+  const saved = typeof input === "string" ? undefined : input;
+  const normalized = typeof input === "string" ? input.trim().replace(/\/$/, "") : input.url;
+  const match = githubUrlPattern.exec(normalized);
+  if (!match?.[1] || (match[3] && !validPath.test(match[3])))
+    throw Error("Use a public GitHub repository or folder URL.");
+  const [, name, ref = "HEAD", folder] = match;
+  const key = saved ? String(saved.repositoryId) : name.toLowerCase();
+  const request = batch?.repositories.get(key) ?? readRepository(name, signal, saved);
+  batch?.repositories.set(key, request);
+  const data = await request;
+  const repo = data.full_name;
+  batch?.repositories.set(String(data.id), request);
+  batch?.repositories.set(repo.toLowerCase(), request);
   const origin = verifyOrigin({
     kind: "github",
     url: normalized,
@@ -604,15 +651,12 @@ export async function resolveGithub(input: string | GithubOrigin, signal: AbortS
   return {
     origin,
     async open(): Promise<Source & { origin: GithubOrigin }> {
-      const sha = (
-        await download(
-          byId + origin.repositoryId + "/commits/" + ref,
-          signal,
-          "application/vnd.github.sha",
-        )
-      )?.trim();
-      if (typeof sha !== "string" || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(sha))
-        throw Error("Cannot resolve the public GitHub repository or revision.");
+      const commitKey =
+        origin.repositoryId + "/" + (ref === "HEAD" ? (data.default_branch ?? ref) : ref);
+      const pending = batch?.commits.get(commitKey) ?? readCommit(origin.repositoryId, ref, signal);
+      batch?.commits.set(commitKey, pending);
+      const sha = await pending;
+      signal.throwIfAborted();
       const path = repo + "/" + sha + (folder ? "/" + folder : "");
       return {
         label: "https://github.com/" + repo + "/tree/" + sha + (folder ? "/" + folder : ""),
@@ -686,6 +730,7 @@ export async function checkPluginUpdate(
   current: Snapshot,
   signal: AbortSignal,
   files?: File[],
+  batch?: GithubBatch,
 ): Promise<PluginUpdateCheck> {
   const origin = verifyOrigin(current.origin);
   if (!origin)
@@ -700,8 +745,11 @@ export async function checkPluginUpdate(
     const { environmentSource } = await import("./environmentSource");
     source = environmentSource(origin, signal);
   } else {
-    const root = await githubSource(origin, signal);
+    const root = await githubSource(origin, signal, batch);
     source = origin.entry ? childSource(root, origin.entry) : root;
+    // A saved GitHub label pins the package path and commit. Still check ownership above.
+    if (batch && source.label === current.source && !ownerChange(origin, root.origin))
+      return { status: "up-to-date" };
   }
   let result = await inspectSource(source, signal);
   if (origin.kind === "folder" && Array.isArray(result)) {

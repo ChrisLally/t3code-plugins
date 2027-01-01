@@ -13,6 +13,7 @@ import {
   pluginCatalogUrl,
   folderSource,
   githubSource,
+  githubBatch,
   inspectSource,
   readCatalogLogo,
   prepareSnapshot,
@@ -853,4 +854,51 @@ it("rejects a different repository before resolving any files and restricts name
   await expect(githubSource(saved.url, signal)).rejects.toThrow(/identity/);
   expect((await githubSource(saved.url, signal)).origin).toEqual(saved);
   expect(fetch).toHaveBeenCalledTimes(4);
+});
+
+it("pins one commit per repository and ref for the manager and installed catalog plugins", async () => {
+  const sha = "a".repeat(40);
+  const fetch = vi.fn(async (url: string) => {
+    if (url.endsWith("/repos/team/catalog"))
+      return Response.json({
+        id: 42,
+        full_name: "team/catalog",
+        owner: { login: "team", id: 7 },
+        default_branch: "main",
+      });
+    if (url.endsWith("/commits/main")) return new Response(sha);
+    if (url.endsWith("/commits/other")) return new Response("b".repeat(40));
+    throw Error("Unexpected request " + url);
+  });
+  vi.stubGlobal("fetch", fetch);
+  const batch = githubBatch();
+  const signal = new AbortController().signal;
+  const url = "https://github.com/team/catalog";
+  const manager = await githubSource(url + "/tree/main/plugins/plugin-manager", signal, batch);
+  for (const id of ["one", "two"]) {
+    const entry = "plugins/" + id;
+    const result = await checkPluginUpdate(
+      { id, revision: "installed" },
+      {
+        source: url + "/tree/" + sha + "/" + entry,
+        origin: { ...manager.origin, url, entry },
+        manifest: "",
+        code: "",
+      },
+      signal,
+      undefined,
+      batch,
+    );
+    expect(result.status).toBe("up-to-date");
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
+  const other = await githubSource(
+    { ...manager.origin, url: url + "/tree/other/plugins/one" },
+    signal,
+    batch,
+  );
+  expect(other.label).toContain("b".repeat(40));
+  expect(fetch).toHaveBeenCalledTimes(3);
+  await githubSource(url + "/tree/main/plugins/one", signal, githubBatch());
+  expect(fetch).toHaveBeenCalledTimes(5);
 });
