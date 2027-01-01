@@ -167,6 +167,25 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
         throw Error(`Invalid chatHeader contribution in "${plugin.id}".`);
       claimContribution("chatHeader", plugin.id, item.id);
     }
+    const actions = plugin.contribute?.sidebarActions ?? [];
+    if (!Array.isArray(actions)) throw Error(`Invalid sidebarActions in "${plugin.id}".`);
+    for (const action of actions) {
+      claimContribution("sidebarActions", plugin.id, action?.id);
+      const { label, icon, opens } = action;
+      // React also accepts memo and forwardRef objects, which Lucide icons use.
+      const validIcon =
+        typeof icon === "function" ||
+        (typeof icon === "object" && icon !== null && "$$typeof" in icon);
+      if (typeof label !== "string" || !label.trim() || !validIcon)
+        throw Error(`Sidebar action "${action.id}" in "${plugin.id}" needs a label and an icon.`);
+      const target = opens?.surface;
+      const known =
+        target === true ? surface : surfaces.some((option: { id: string }) => option.id === target);
+      if (target === undefined ? typeof opens?.Dialog !== "function" : !known || "Dialog" in opens)
+        throw Error(
+          `Sidebar action "${action.id}" in "${plugin.id}" must open a Dialog component or one of the plugin's own surfaces.`,
+        );
+    }
     for (const item of plugin.contribute?.sidebarFooter ?? []) {
       claimContribution("sidebarFooter", plugin.id, item.id);
     }

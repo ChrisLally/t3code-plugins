@@ -53,6 +53,8 @@ import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUp
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { PluginSidebarFooter } from "~/plugins/host";
+import { PluginSidebarActions } from "~/plugins/PluginSidebarActions";
+import { SidebarEntriesMenu } from "~/plugins/SidebarEntriesMenu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
@@ -221,17 +223,19 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
 }
 
 function SidebarUtilityItem({
+  entry,
   icon,
   label,
   onClick,
 }: {
+  entry: string;
   icon: ReactNode;
   label: string;
   onClick: () => void;
 }) {
   return (
     // Shrinks only when the footer row runs out of room.
-    <SidebarMenuItem className="min-w-0 *:max-w-full">
+    <SidebarMenuItem className="min-w-0 *:max-w-full" data-sidebar-entry={entry}>
       <SharedTooltipTrigger
         render={
           <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
@@ -310,6 +314,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       ) : (
         <>
           <SidebarUtilityItem
+            entry="settings"
             icon={
               <>
                 <SettingsIcon />
@@ -326,6 +331,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           />
           {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
             <SidebarUtilityItem
+              entry="pullRequests"
               icon={<PullRequestGlyph.pullRequest />}
               label={gt`Pull requests`}
               onClick={handlePullRequestsClick}
@@ -333,6 +339,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           ) : null}
           {issuesSupported && !hiddenEntries.includes("issues") ? (
             <SidebarUtilityItem
+              entry="issues"
               icon={<IssueGlyph.issue />}
               label={gt({ context: "sidebar link to the list of issues" })`Issues`}
               onClick={handleIssuesClick}
@@ -340,12 +347,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           ) : null}
           {!hiddenEntries.includes("usage") ? (
             <SidebarUtilityItem
+              entry="usage"
               icon={<ChartNoAxesColumnIcon />}
               label={gt`Usage`}
               onClick={handleUsageClick}
             />
           ) : null}
           <SidebarUtilityItem
+            entry="wrapped"
             icon={
               <>
                 <GiftIcon />
@@ -360,6 +369,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt`Wrapped 2026`}
             onClick={handleWrappedClick}
           />
+          <PluginSidebarActions />
         </>
       )}
       <SidebarThreadUndoNotice />
@@ -382,9 +392,13 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
         <SidebarUpdateArchitectureWarning />
       </div>
       <PluginSidebarFooter />
-      <div className={cn(isElectron && "drag-region")}>
-        <SidebarUtilityMenu />
-      </div>
+      <SidebarEntriesMenu>
+        {(onContextMenu) => (
+          <div className={cn(isElectron && "drag-region")} onContextMenu={onContextMenu}>
+            <SidebarUtilityMenu />
+          </div>
+        )}
+      </SidebarEntriesMenu>
     </SidebarFooter>
   );
 });

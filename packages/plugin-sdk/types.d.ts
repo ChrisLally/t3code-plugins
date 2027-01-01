@@ -152,6 +152,30 @@ export interface PluginSurfaceOption {
   readonly Component: ComponentType<PluginSurfaceProps>;
 }
 
+export interface PluginSidebarDialogProps {
+  readonly activeThread: PluginRuntimeProps["activeThread"];
+  readonly close: () => void;
+}
+
+/** An icon in the sidebar's bottom row. The host draws the button, tooltip and dialog frame. */
+export interface PluginSidebarAction {
+  /** Unique identifier within its plugin (qualified as `${plugin.id}.${id}`). */
+  readonly id: string;
+  /** Names the button, its tooltip and the dialog. */
+  readonly label: string;
+  readonly icon: ComponentType<{
+    readonly className?: string;
+    readonly "aria-hidden"?: boolean;
+  }>;
+  /**
+   * `surface` opens one of this plugin's tabs in the current chat: an ID from `surfaces`, or
+   * `true` for the single `surface`. `Dialog` renders inside a host dialog while it is open.
+   */
+  readonly opens:
+    | { readonly surface: string | true }
+    | { readonly Dialog: ComponentType<PluginSidebarDialogProps> };
+}
+
 export interface FrontendPlugin<Host extends HostTypes = HostTypes> {
   readonly id: string;
   /** Optional controls for the running plugin's settings dialog. */
@@ -171,6 +195,7 @@ export interface FrontendPlugin<Host extends HostTypes = HostTypes> {
     readonly messageActions?: readonly PluginMessageAction[];
     readonly selectionMenu?: readonly PluginMessageAction[];
     readonly chatHeader?: readonly PluginContribution<ComponentType<PluginChatHeaderProps>>[];
+    readonly sidebarActions?: readonly PluginSidebarAction[];
     readonly sidebarFooter?: readonly PluginContribution<ComponentType>[];
     readonly projectSettings?: readonly PluginContribution<
       ComponentType<{ readonly group: Host["project"] }>

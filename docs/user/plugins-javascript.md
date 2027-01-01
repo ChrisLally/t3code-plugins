@@ -68,6 +68,22 @@ export default function activate({ React }) {
 
 `PluginChatHeaderProps` supplies `environmentId`, `threadId`, `contextTokens`, `contextLimit` and `promptCacheExpiresAt`. Each usage value can be `null`. Zero is a valid token count. The cache timestamp is an estimate on the environment’s clock. Hide expired values and pause timers while the document is hidden. Keep controls keyboard accessible and short enough to share the scrollable header with other plugins.
 
+## Sidebar icons
+
+Add icons to the row at the bottom of the main sidebar with `contribute.sidebarActions`. Each entry has an `id`, a `label`, an `icon` component and what it `opens`.
+
+```js
+sidebarActions: [
+  { id: "log", label: "Decisions", icon: LogIcon, opens: { surface: "log" } },
+  { id: "note", label: "Quick note", icon: NoteIcon, opens: { Dialog: QuickNote } },
+];
+```
+
+- **`surface`** opens one of your own right-panel tabs in the current chat. Use an ID from `contribute.surfaces`, or `true` for a single `contribute.surface`. The icon is unavailable until a chat is open and disappears if the user turns that tab off.
+- **`Dialog`** renders your component inside a host dialog titled with the label. It receives `activeThread`, which can be `null`, and `close`.
+
+The host draws the button and tooltip. It shows up to three plugin icons and moves the rest into a menu. Users can hide any of them by right-clicking the row or under **Settings → General → Sidebar → Navigation entries**. Keep another way to reach important features. Older frontends ignore `sidebarActions`. HTML plugins cannot add sidebar icons.
+
 ## Appearance toggles
 
 A JavaScript plugin can contribute `appearanceToggles` with an `id`, `title`, `description`, optional `searchTerms`, a `layout` key and a `css` string. The host shows the same switch in Appearance and plugin settings. It applies the stylesheet only while the plugin and switch are enabled. The saved preference belongs to the installation, plugin ID and toggle ID.

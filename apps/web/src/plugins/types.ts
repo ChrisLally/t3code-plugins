@@ -12,6 +12,8 @@ export type {
   PluginMessageAction,
   PluginContribution,
   PluginRuntimeProps,
+  PluginSidebarAction,
+  PluginSidebarDialogProps,
   PluginSurfaceOption,
   PluginSurfaceProps,
   PluginToolsMcpReplacement,
