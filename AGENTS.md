@@ -14,7 +14,7 @@ Keep this custom frontend usable with stock T3 Desktop and server. Keep the diff
 
 ## Naming plugin wrappers
 
-When a plugin integration wraps a specific upstream React component, keep the upstream name intact and append `WithPlugins`. Use the same name for the exported component and its file under `apps/web/src/plugins/`. For example, `SidebarUpdatePillWithPlugins.tsx` exports `SidebarUpdatePillWithPlugins` and renders T3’s `SidebarUpdatePill`. Import the wrapper at the integration point.
+When a plugin integration wraps a specific upstream React component, keep the upstream name intact and append `WithPlugins`. Use the same name for the exported component and its file under `apps/web/src/plugins/upstream/`. Keep UI specific to these wrappers and its tests alongside them. For example, `SidebarUpdatePillWithPlugins.tsx` exports `SidebarUpdatePillWithPlugins` and renders T3’s `SidebarUpdatePill`. Import the wrapper at the integration point.
 
 Keep the original component in its upstream file so it continues to receive upstream fixes. Reserve `WithPlugins` for wrappers that render the original component. Hooks, plugin hosts, standalone controls and upstream components with inline integration points keep their existing naming conventions.
 
