@@ -12,6 +12,12 @@ Keep this custom frontend usable with stock T3 Desktop and server. Keep the diff
 - Keep upstream branding, docs and runtime behavior intact. Only fork-owned workflows belong in `.github/workflows/` on this branch. Discuss changes requiring desktop, server or protocol support before extending the experiment there.
 - Keep credentials out of logs and client storage. Use configured service origins. Consider remote access, workspace switches, sign-out and reconnects when handling cached data.
 
+## Naming plugin wrappers
+
+When a plugin integration wraps a specific upstream React component, keep the upstream name intact and append `WithPlugins`. Use the same name for the exported component and its file under `apps/web/src/plugins/`. For example, `SidebarUpdatePillWithPlugins.tsx` exports `SidebarUpdatePillWithPlugins` and renders T3’s `SidebarUpdatePill`. Import the wrapper at the integration point.
+
+Keep the original component in its upstream file so it continues to receive upstream fixes. Reserve `WithPlugins` for wrappers that render the original component. Hooks, plugin hosts, standalone controls and upstream components with inline integration points keep their existing naming conventions.
+
 ## UI copy
 
 Write new plugin UI copy in plain English using JSX text, strings and template literals. Do not add GT translation wrappers or message keys for plugin UI. Keep upstream translations intact when reusing T3 controls and messages.
