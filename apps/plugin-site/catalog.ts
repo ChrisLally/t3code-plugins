@@ -19,15 +19,28 @@ async function read(url: string, optional = false) {
     response = await request();
   }
   if (optional && response.status === 404) return response;
-  if (!response.ok) throw Error(`Catalog request failed (${response.status}): ${url}`);
+  if (!response.ok) {
+    const reason = (await response.text()).slice(0, 300);
+    throw Error(`Catalog request failed (${response.status}): ${url} ${reason}`);
+  }
   return response;
 }
 
 type Entry = { source: string; manifest: { name: string } };
+
+// Ask the Git endpoint because api.github.com limits anonymous requests by IP address,
+// and Workers share theirs. Each line has a four-digit length before the commit.
+async function latestCommit() {
+  const refs = await read(`https://github.com/${repo}/info/refs?service=git-upload-pack`);
+  const match = /^[a-f0-9]{4}([a-f0-9]{40}(?:[a-f0-9]{24})?) refs\/heads\/main$/m.exec(
+    await refs.text(),
+  );
+  if (!match) throw Error("GitHub did not list the catalog’s main branch.");
+  return match[1];
+}
+
 export async function loadCatalog() {
-  const commit = await read(`https://api.github.com/repos/${repo}/commits/main`);
-  const { sha } = (await commit.json()) as { sha: string };
-  if (!/^[a-f0-9]{40}([a-f0-9]{24})?$/.test(sha)) throw Error("Invalid catalog commit");
+  const sha = await latestCommit();
   const raw = `https://raw.githubusercontent.com/${repo}/${sha}`;
   // One generated file holds every manifest, so a refresh costs two requests at any catalog size.
   const { plugins, packs } = (await (await read(`${raw}/index.json`)).json()) as {

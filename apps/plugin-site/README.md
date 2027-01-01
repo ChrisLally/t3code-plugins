@@ -38,7 +38,7 @@ response for up to a day. A cold cache needs a successful GitHub request.
 Publish changes to the catalog’s `main` branch. No website build is needed.
 Reload an open page to see changes after the refresh completes.
 
-Each refresh makes two GitHub requests, one for the latest commit and one for the catalog’s generated `index.json`. The site shows plugins in catalog order and fails if that file is missing or invalid. Icons and screenshots load from `/catalog/images/<name>/<file>` as they come into view. The Worker fetches only images the manifest declares, checks their format and caches them by commit.
+Each refresh makes two GitHub requests, one for the latest commit and one for the catalog’s generated `index.json`. Neither uses GitHub’s rate-limited API. Workers Logs in Cloudflare keep catalog errors, including GitHub’s response. The site shows plugins in catalog order and fails if that file is missing or invalid. Icons and screenshots load from `/catalog/images/<name>/<file>` as they come into view. The Worker fetches only images the manifest declares, checks their format and caches them by commit.
 
 The demo and Browse use `/api/catalog`, which returns `plugins` and `packs` from one revision. Pack pages at `/catalog/packs/<id>` link to individual plugin pages in catalog-defined order. Each `/catalog/<name>` page loads its
 README from the same commit as the listing. The source link
