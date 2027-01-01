@@ -1,3 +1,4 @@
+import { cacheGtTransforms } from "./vite/gtReleaseCache";
 import { devPlugins } from "./vite/devPlugins";
 import { pluginRuntime, pluginTestConfig } from "./vite/pluginRuntime";
 import * as NodeZlib from "node:zlib";
@@ -476,7 +477,17 @@ export default defineConfig(({ command, mode }) => {
       tanstackRouter({ autoCodeSplitting: true }),
       // Precompute before React Compiler, without loading GT's compiler in dev or tests (generaltranslation/gt#3093).
       command === "build"
-        ? import("@generaltranslation/compiler").then(({ vite }) => vite())
+        ? import("@generaltranslation/compiler").then(({ vite }) => {
+            const plugin: Plugin = vite();
+            return process.env.T3CODE_GT_CACHE === "1" &&
+              !buildSourcemap &&
+              mode === "production" &&
+              process.env.NODE_ENV === "production" &&
+              !builtDev &&
+              !bundledDev
+              ? cacheGtTransforms(plugin, import.meta.dirname)
+              : plugin;
+          })
         : undefined,
       react({ compiler: true }),
       tailwindPlugins(bundledDev),

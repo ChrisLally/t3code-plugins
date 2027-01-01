@@ -254,3 +254,41 @@ NodeTest.test(
     }
   },
 );
+
+NodeTest.test(
+  "release GT cache reuses only intact rewrites for the same source and path",
+  async (t) => {
+    const { cacheGtTransforms } = await import("../vite/gtReleaseCache.ts");
+    const { vite } = await import("@generaltranslation/compiler");
+    const web = NodePath.resolve(import.meta.dirname, "..");
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "gt-cache-"));
+    t.after(() => NodeFS.rmSync(dir, { recursive: true, force: true }));
+    const id = NodePath.join(web, "src/message.tsx").replaceAll("\\", "/");
+    const input = 'import { T } from "gt-react"; export const view = <T>Hello</T>;';
+    const config = { command: "build", build: { sourcemap: false } };
+    function compiler() {
+      const plugin = vite({
+        gtConfig: JSON.parse(NodeFS.readFileSync(NodePath.join(web, "gt.config.json"), "utf8")),
+      });
+      plugin.configResolved(config);
+      const calls = t.mock.method(plugin.transform, "handler");
+      const cached = cacheGtTransforms(plugin, web, dir);
+      return {
+        calls: calls.mock,
+        run: (code, path = id) => cached.transform.handler.call({}, code, path),
+      };
+    }
+    const cold = compiler();
+    const original = await cold.run(input);
+    NodeAssert.match(original.code, /_hash/);
+    const warm = compiler();
+    NodeAssert.deepEqual(await warm.run(input), original);
+    NodeAssert.equal(warm.calls.callCount(), 0);
+    const [entry] = NodeFS.readdirSync(dir);
+    NodeFS.truncateSync(NodePath.join(dir, entry), 80);
+    NodeAssert.deepEqual(await warm.run(input), original);
+    NodeAssert.notDeepEqual(await warm.run(input.replace("Hello", "Goodbye")), original);
+    await warm.run(input, id.replace("message.tsx", "other.tsx"));
+    NodeAssert.equal(warm.calls.callCount(), 3);
+  },
+);
