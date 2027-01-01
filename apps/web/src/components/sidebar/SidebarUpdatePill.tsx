@@ -1,3 +1,6 @@
+import { useNavigate } from "@tanstack/react-router";
+import { checkPluginUpdates } from "../../plugins/automaticUpdates";
+import { useSidebarPluginUpdates } from "../../plugins/sidebarPluginUpdates";
 import { FrontendReleaseNotes } from "../../plugins/FrontendReleaseNotes";
 import { checkFrontendUpdate, useFrontendUpdate } from "../../plugins/frontendUpdates";
 import { startInstaller, useInstall, combinedFrontend } from "../../plugins/frontendInstall";
@@ -294,6 +297,8 @@ export function SidebarUpdatePill() {
 
 function SidebarUpdateControl() {
   const state = useDesktopUpdateState();
+  const navigate = useNavigate();
+  const plugins = useSidebarPluginUpdates();
   const gt = useGT();
   const messages = useMessages();
   // The desktop updates this machine, whose policy the primary environment reports.
@@ -347,8 +352,18 @@ function SidebarUpdateControl() {
   const providerCheckFailed = useAtomValue(providerUpdateCheckFailedAtom);
   // With nothing else to update, the button still opens the dialog that says why a server is behind.
   const showsRefusalOnly =
-    everything.hasRefusedServer && !everything.hasUpdates && action === "none";
-  const runsEverything = (everything.hasUpdates || showsRefusalOnly) && !isDownloading;
+    everything.hasRefusedServer &&
+    !everything.hasUpdates &&
+    action === "none" &&
+    !plugins.available;
+  const runsEverything =
+    (everything.hasUpdates ||
+      showsRefusalOnly ||
+      plugins.included ||
+      ((plugins.available || plugins.hasOptIns) && localUpdateVersion !== null)) &&
+    !isDownloading;
+  const reviewOnly =
+    plugins.available && !runsEverything && !frontend && !isDownloading && action === "none";
   // Use the combined confirmation when Desktop will leave another update pending.
   const confirmsEverything =
     runsEverything ||
@@ -367,7 +382,7 @@ function SidebarUpdateControl() {
   });
   const { iconStatus, showUpdateDetails, showUpdateIconState } = resolveSidebarUpdatePresentation({
     action: frontendOnly || progress ? "download" : action,
-    showsEverything: runsEverything,
+    showsEverything: runsEverything || reviewOnly,
     run,
     isDownloading: isDownloading || !!progress,
     showCheckIcon,
@@ -380,20 +395,24 @@ function SidebarUpdateControl() {
     progress ??
     (frontendOnly && !showCheckIcon
       ? `Update plugins frontend to ${frontend}`
-      : runsEverything
-        ? showsRefusalOnly
-          ? gt`Update available`
-          : everything.summary
-        : showUpdateDetails
-          ? state
-            ? getDesktopUpdateButtonTooltip(state, messages)
-            : gt`Update available`
-          : showCheckIcon
-            ? gt`Checking for updates…`
-            : (idleTooltip?.title ?? gt`Check for updates`));
+      : reviewOnly
+        ? plugins.reviewLabel
+        : runsEverything
+          ? plugins.available
+            ? plugins.summary
+            : showsRefusalOnly
+              ? gt`Update available`
+              : everything.summary
+          : showUpdateDetails
+            ? state
+              ? getDesktopUpdateButtonTooltip(state, messages)
+              : gt`Update available`
+            : showCheckIcon
+              ? gt`Checking for updates…`
+              : (idleTooltip?.title ?? gt`Check for updates`));
   const disabled = showCheckIcon
     ? true
-    : runsEverything || frontendOnly
+    : runsEverything || frontendOnly || reviewOnly
       ? false
       : showUpdateDetails
         ? isDesktopUpdateButtonDisabled(state)
@@ -419,6 +438,11 @@ function SidebarUpdateControl() {
     const bridge = window.desktopBridge;
     if (isInteractionDisabled) return;
 
+    if (reviewOnly) {
+      setReleaseNotesOpen(false);
+      await navigate({ to: "/settings/plugins" });
+      return;
+    }
     if (frontendOnly) {
       setReleaseNotesOpen(false);
       void startInstaller();
@@ -436,9 +460,11 @@ function SidebarUpdateControl() {
         bridge && action === "none" && canCheckForUpdate(state)
           ? bridge.checkForUpdate()
           : undefined;
-      void Promise.allSettled([appCheck, checkProviderUpdates({ quiet: true })]).then(() =>
-        setProviderCheck(null),
-      );
+      void Promise.allSettled([
+        appCheck,
+        checkProviderUpdates({ quiet: true }),
+        !plugins.available && !updatesDenial ? checkPluginUpdates() : undefined,
+      ]).then(() => setProviderCheck(null));
       return;
     }
 
@@ -488,15 +514,26 @@ function SidebarUpdateControl() {
         );
       });
     setProviderCheck("button");
-    const providersChecked = checkProviderUpdates().finally(() => setProviderCheck(null));
+    const providersChecked = Promise.allSettled([
+      checkProviderUpdates(),
+      !updatesDenial ? checkPluginUpdates() : undefined,
+    ]).finally(() => setProviderCheck(null));
     void Promise.allSettled([appCheck, providersChecked]).then(() => setIsActionPending(false));
   };
 
   const runEverything = async () => {
-    if (!everything.hasUpdates && localUpdateVersion === null) return;
+    if (plugins.included && (plugins.checking || updatesDenial)) return;
+    if (!everything.hasUpdates && localUpdateVersion === null && !plugins.included) return;
     const bridge = window.desktopBridge;
     setIsConfirmingEverything(false);
     setIsActionPending(true);
+    if (plugins.included) {
+      await plugins.apply();
+      if (!everything.hasUpdates && localUpdateVersion === null && !combined) {
+        setIsActionPending(false);
+        return;
+      }
+    }
     const result = await settlePromise(() =>
       everything.run({
         ...(combined ? { frontend: combined } : {}),
@@ -546,7 +583,9 @@ function SidebarUpdateControl() {
       serversOnly={localUpdateVersion === null}
       providerCount={everything.providerCount}
       rows={everything.rows}
+      {...plugins.confirmation}
       notes={[
+        ...plugins.notes,
         ...(frontend
           ? [
               combined
@@ -560,9 +599,22 @@ function SidebarUpdateControl() {
         ...(everything.uncheckedProvidersNote === null ? [] : [everything.uncheckedProvidersNote]),
       ]}
       releaseNotes={
+        plugins.review ||
         (localUpdateVersion !== null && state && state.releaseNotes.length > 0) ||
         (frontend && combined) ? (
           <div className="space-y-4">
+            {plugins.review && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setIsConfirmingEverything(false);
+                  void navigate({ to: "/settings/plugins" });
+                }}
+              >
+                {plugins.reviewLabel}
+              </Button>
+            )}
             {localUpdateVersion !== null && state && state.releaseNotes.length > 0 ? (
               <SidebarUpdateReleaseNotes embedded shell={window.desktopBridge} state={state} />
             ) : null}
@@ -581,7 +633,7 @@ function SidebarUpdateControl() {
   const canRetryUpdateCheck =
     isElectron &&
     state?.enabled === true &&
-    (state.status === "error" || providerCheckFailed) &&
+    (state.status === "error" || providerCheckFailed || plugins.failed) &&
     getDesktopUpdateDisabledReason(state, updatesDenial, messages) === null;
 
   let control: ReactNode = null;

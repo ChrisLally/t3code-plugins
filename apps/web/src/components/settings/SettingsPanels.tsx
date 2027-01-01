@@ -3,6 +3,7 @@ import {
   FrontendUpdateRow,
   appSectionTitle,
 } from "../../plugins/FrontendUpdateRow";
+import { checkPluginUpdates } from "../../plugins/automaticUpdates";
 import { checkFrontendUpdate } from "../../plugins/frontendUpdates";
 import { scopedIdleCompaction } from "@t3tools/client-runtime/provider-advanced";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -260,6 +261,7 @@ function AboutVersionSection() {
 
     if (typeof bridge.checkForUpdate !== "function") return;
     void checkFrontendUpdate();
+    void checkPluginUpdates();
     void checkProviderUpdates();
     void bridge
       .checkForUpdate()
