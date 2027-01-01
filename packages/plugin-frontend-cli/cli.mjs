@@ -54,14 +54,17 @@ function progress(bytes) {
 const args = process.argv.slice(2);
 const background = args.length === 2 && args[0] === "--yes" && args[1] === "--json";
 
+// Only clients that explicitly approve a minimum may advance to a newer release.
+const { T3_PLUGINS_FROM: from, T3_PLUGINS_TO: exact, T3_PLUGINS_MINIMUM: minimum } = process.env;
+let target = minimum ?? exact;
 async function updateSelected() {
-  const { T3_PLUGINS_FROM: from, T3_PLUGINS_TO: to } = process.env;
   const emit = (phase, percent) =>
-    console.log(JSON.stringify({ frontendUpdate: phase, version: to, percent }));
+    console.log(JSON.stringify({ frontendUpdate: phase, version: target, percent }));
   if (
     !from ||
-    !to ||
-    versionKey(to) <= versionKey(from) ||
+    !target ||
+    (minimum && exact) ||
+    versionKey(target) <= versionKey(from) ||
     !(await selectedFrontend(frontendPath(root)))
   ) {
     throw Error("Cannot verify the active managed frontend.");
@@ -71,9 +74,12 @@ async function updateSelected() {
   let previous = -1;
   const result = await install(root, {
     confirm: async ({ current, version, size, live }) => {
-      if (current !== from || version !== to || !(await selectedFrontend(live))) {
-        throw Error("The selected build or release changed. Check for updates again.");
-      }
+      if (current !== from || !(await selectedFrontend(live)))
+        throw Error("Desktop’s active frontend changed. Check for updates again.");
+      if (minimum ? versionKey(version) < versionKey(minimum) : version !== exact)
+        throw Error("The approved release is no longer available. Check for updates again.");
+      target = version;
+      if (minimum) emit("selected");
       total = size;
       return true;
     },
@@ -88,7 +94,8 @@ async function updateSelected() {
         throw Error("Desktop’s active frontend changed during the download.");
     },
   });
-  if (result.version !== to) throw Error("The installed version changed. Reload the frontend.");
+  if (result.status !== "updated" || result.version !== target)
+    throw Error("The installed version changed. Reload the frontend.");
   emit("ready");
 }
 
@@ -146,7 +153,7 @@ try {
     console.error(
       JSON.stringify({
         frontendUpdate: "failed",
-        version: process.env.T3_PLUGINS_TO,
+        version: target,
         message: error.message,
       }),
     );

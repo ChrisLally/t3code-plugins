@@ -317,83 +317,104 @@ NodeTest.test("clipboard tools receive the literal path on stdin and report fail
   );
 });
 
-NodeTest.test(
-  "background mode only replaces the selected managed build with the offered release",
-  async (t) => {
-    const { path, update } = await setup(t);
-    await update(first);
-    const home = path("home");
-    const managed = NodePath.join(home, ".t3", "frontends", "t3code-plugins");
-    const current = NodePath.join(managed, "current");
-    await NodeFSP.mkdir(managed, { recursive: true });
-    await NodeFSP.rename(path("current"), current);
-    await update(second);
-    const zip = new JSZip();
-    for (const file of [
-      "index.html",
-      "assets/entry.js",
-      "third-party-licenses.json",
-      "VERSION.txt",
-      "plugins/registry.json",
-    ]) {
-      zip.file("t3code-plugins/" + file, await NodeFSP.readFile(path("current/" + file)));
-    }
-    const bytes = await zip.generateAsync({ type: "nodebuffer" });
-    const digest = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
-    await NodeFSP.writeFile(
-      path("mock.mjs"),
-      `
+for (const allowNewer of [false, true])
+  NodeTest.test(
+    allowNewer
+      ? "background mode pins the newest frontend above the approved minimum"
+      : "exact approvals still require the selected release",
+    async (t) => {
+      const { path, update } = await setup(t);
+      const installed = "0.0.0-20261228.8";
+      await update(installed);
+      const home = path("home");
+      const managed = NodePath.join(home, ".t3", "frontends", "t3code-plugins");
+      const current = NodePath.join(managed, "current");
+      await NodeFSP.mkdir(managed, { recursive: true });
+      await NodeFSP.rename(path("current"), current);
+      await update(second);
+      const zip = new JSZip();
+      for (const file of [
+        "index.html",
+        "assets/entry.js",
+        "third-party-licenses.json",
+        "VERSION.txt",
+        "plugins/registry.json",
+      ]) {
+        zip.file("t3code-plugins/" + file, await NodeFSP.readFile(path("current/" + file)));
+      }
+      const bytes = await zip.generateAsync({ type: "nodebuffer" });
+      const digest = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
+      await NodeFSP.writeFile(
+        path("mock.mjs"),
+        `
     const bytes=Buffer.from("${bytes.toString("base64")}","base64");
     globalThis.fetch=async url=>url.endsWith("/latest")?
       Response.json({tag_name:"v${second}",assets:[{name:"t3code-plugins.zip",size:bytes.length}]}):
       url.endsWith(".sha256")?new Response("${digest}  t3code-plugins.zip"):new Response(bytes);
   `,
-    );
-    const run = (to) =>
-      NodeChildProcess.spawnSync(
-        process.execPath,
-        [
-          "--import",
-          path("mock.mjs"),
-          NodePath.join(import.meta.dirname, "cli.mjs"),
-          "--yes",
-          "--json",
-        ],
-        {
-          encoding: "utf8",
-          env: {
-            ...process.env,
-            HOME: home,
-            USERPROFILE: home,
-            T3CODE_HOME: "",
-            VITE_DEV_SERVER_URL: "",
-            T3_PLUGINS_FROM: first,
-            T3_PLUGINS_TO: to,
-          },
-        },
       );
-    NodeAssert.equal(run(second).status, 1);
-    const state = NodePath.join(home, ".t3", "userdata");
-    await NodeFSP.mkdir(state);
-    await NodeFSP.writeFile(
-      NodePath.join(state, "desktop-settings.json"),
-      JSON.stringify({ customFrontend: { directory: await NodeFSP.realpath(current) } }),
-    );
-    NodeAssert.equal(run("0.0.0-20261228.11").status, 1);
-    NodeAssert.equal(await NodeFSP.readFile(NodePath.join(current, "VERSION.txt"), "utf8"), first);
-    const result = run(second);
-    NodeAssert.equal(result.status, 0, result.stderr);
-    NodeAssert.deepEqual(
-      result.stdout
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line).frontendUpdate),
-      ["checking", "downloading", "verifying", "installing", "ready"],
-    );
-    NodeAssert.equal(await NodeFSP.readFile(NodePath.join(current, "VERSION.txt"), "utf8"), second);
-    NodeAssert.equal(
-      await NodeFSP.readFile(NodePath.join(managed, "previous", "VERSION.txt"), "utf8"),
-      first,
-    );
-  },
-);
+      const run = (to) =>
+        NodeChildProcess.spawnSync(
+          process.execPath,
+          [
+            "--import",
+            path("mock.mjs"),
+            NodePath.join(import.meta.dirname, "cli.mjs"),
+            "--yes",
+            "--json",
+          ],
+          {
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              HOME: home,
+              USERPROFILE: home,
+              T3CODE_HOME: "",
+              VITE_DEV_SERVER_URL: "",
+              T3_PLUGINS_FROM: installed,
+              T3_PLUGINS_TO: allowNewer ? undefined : to,
+              T3_PLUGINS_MINIMUM: allowNewer ? to : undefined,
+            },
+          },
+        );
+      NodeAssert.equal(run(second).status, 1);
+      const state = NodePath.join(home, ".t3", "userdata");
+      await NodeFSP.mkdir(state);
+      await NodeFSP.writeFile(
+        NodePath.join(state, "desktop-settings.json"),
+        JSON.stringify({ customFrontend: { directory: await NodeFSP.realpath(current) } }),
+      );
+      NodeAssert.equal(run("0.0.0-20261228.11").status, 1);
+      if (!allowNewer) NodeAssert.equal(run(first).status, 1);
+      NodeAssert.equal(
+        await NodeFSP.readFile(NodePath.join(current, "VERSION.txt"), "utf8"),
+        installed,
+      );
+      const result = run(allowNewer ? first : second);
+      NodeAssert.equal(result.status, 0, result.stderr);
+      NodeAssert.deepEqual(
+        result.stdout
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line).frontendUpdate),
+        [
+          "checking",
+          ...(allowNewer ? ["selected"] : []),
+          "downloading",
+          "verifying",
+          "installing",
+          "ready",
+        ],
+      );
+      for (const line of result.stdout.trim().split("\n").slice(1))
+        NodeAssert.equal(JSON.parse(line).version, second);
+      NodeAssert.equal(
+        await NodeFSP.readFile(NodePath.join(current, "VERSION.txt"), "utf8"),
+        second,
+      );
+      NodeAssert.equal(
+        await NodeFSP.readFile(NodePath.join(managed, "previous", "VERSION.txt"), "utf8"),
+        installed,
+      );
+    },
+  );
