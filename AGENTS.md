@@ -23,41 +23,14 @@ Leave all upstream locale catalogs untouched, including `apps/web/src/i18n/trans
 - Follow [upstream’s testing guidelines](docs/internals/15_testing.md#what-to-test). Keep a regression test only when existing checks miss a realistic failure that warrants a hotfix or threatens a high-consequence boundary. Extend the closest test at one layer. Use temporary verification for cosmetic changes and routine wiring.
 
 - Use pnpm. Run targeted unit tests and type-aware checks for changed files. From the checkout root use `pnpm exec vp test run <test files>` and `pnpm exec effect-tsgo vp lint --type-aware --type-check <paths>`. Run one test command at a time. Avoid repo-wide checks and headless browser tests. Report what you verified.
-- Keep unrelated work intact. Do not commit, push, restart services or modify live app data unless requested.
+- Keep unrelated work intact. Do not commit, push, publish releases or npm packages, restart services or modify live app data unless requested.
 - [T3's agent guide](T3-CODE-AGENTS.md) is a verbatim upstream reference, refreshed by sync. This file governs the experiment. Use the reference for relevant T3 engineering details only.
-
-## Release tags
-
-Only `frontend-v<version>` creates a GitHub Release. After npm accepts a publication, the separate tagging job creates `cli-v<version>` or `sdk-v<version>` on the exact workflow commit. If tagging alone fails, retry only the failed job. Keep prefixes out of package versions and `VERSION.txt`.
-
-Before the first `frontend-v` release, publish the updated CLI and verify npm’s `latest` tag. The previous frontend needs a one-time manual update with `npx t3code-plugins@latest` after the release.
-
-## Publishing the frontend
-
-Use `pnpm install --frozen-lockfile` and `pnpm release:frontend` to test, build and verify a release candidate without publishing. Run from the repository root with the project's Node and pnpm versions, Bash, curl, Python 3 and sha256sum. The command prints the temporary output path. The version uses the UTC date and the next number after the latest published GitHub release. Cancelled builds do not consume numbers.
-
-Before packaging, the release checks the built `plugin-host.json` against a shallow snapshot of `ChrisLally/t3code-plugin-catalog` main. It reads committed bundles without running them, including unlisted plugins under `plugins/` and the React starter under `templates/react-surface/`. Missing static imports or missing SDK metadata for plugins requesting host modules block publication. Lazy imports, component props and behavior still need separate verification. To reproduce with a local catalog, run `node apps/web/scripts/check-catalog.mjs <path-to-plugin-host.json> <catalog-checkout>` against its committed HEAD.
-
-Publish only with explicit approval. Start a manual Cloudflare Workers Build for `t3code-plugins-release` on `main`. With the Cloudflare CLI authenticated to the owning account, use the Worker's script tag as the argument to `cf builds create <script-tag> --branch main`. This runs `pnpm release:frontend --publish` and updates GitHub Releases immediately. The deploy step only confirms completion. Keep automatic builds and previews off.
-
-The build uses the root `.node-version` and the pnpm version in `package.json`. Leave `NODE_VERSION` unset. The Cloudflare build command installs a checksum-pinned GitHub CLI and fetches release history. Store `GH_TOKEN` only in **Settings → Build → Build variables and secrets** as a secret scoped to this repository with Contents read and write access.
-
-Run one publisher at a time. Before retrying a failed build, check GitHub for a draft, tag or published release. For a local release, use `pnpm release:frontend --publish` with an authenticated GitHub CLI, tags and full history from a clean checkout of current `main`. After publishing, check the target commit, latest tag, [ZIP and checksum](docs/user/plugins.md#verify-the-zip) and extracted `VERSION.txt`. Keep the installation ID stable across releases so existing Settings installs remain visible.
-
-## Publishing npm releases
-
-With explicit approval, run **Publish SDK on npm** or **Publish CLI on npm** from GitHub Actions on `main`. Both are manual. The build sets the UTC date and increments that package’s latest published counter in the runner only. After tests pass, a separate job publishes the tested archive directly as `latest` with provenance. Check the workflow result and npm registry before retrying. Registry processing can take several minutes.
-
-Keep the GitHub `npm` environment restricted to the `main` branch. In npm Trusted Publisher, allow `npm publish` from `ChrisLally/t3code-plugins` with environment `npm` and the corresponding workflow filename (`publish-sdk.yml` for `t3code-plugins-sdk`, `publish-cli.yml` for `t3code-plugins`). Separate dist-tag management and a stored npm token are unnecessary.
 
 ## Updating an installed frontend
 
 Identify how the selected frontend was installed before updating it. Follow [Update the frontend](docs/user/plugins.md#update-the-frontend) for installer-managed builds and manual ZIPs.
 
 - For a managed install, run `npx t3code-plugins@latest` only for an approved update in an interactive terminal on the computer running Desktop. Leave npm and installer confirmations to the user. If the environment is remote or uncertain, give the user the command instead. A version check alone should compare the installed `VERSION.txt` with the latest GitHub release without running the installer.
-- The installer (`t3code-plugins`), developer SDK (`t3code-plugins-sdk`) and GitHub frontend release ship independently. Publish only the changed package with explicit approval.
-- Packing the SDK regenerates the UI declarations from the web checkout. Run `pnpm --dir packages/plugin-sdk run generate:host` for a local SDK link. The supported export list comes from the tables in `docs/user/plugins-ui.md`.
-- Before publishing the SDK, run `pnpm --dir packages/plugin-sdk run check:release` from the root. For another catalog checkout, append `--catalog "/path/to/plugin catalog"`. This checks standalone module resolution and packaging, without testing browser interactions or publishing.
 
 The steps below apply to source checkouts.
 
