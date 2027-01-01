@@ -12,7 +12,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { BoringSidebarRow } from "./BoringSidebarSettings";
 import { NotificationSettings } from "./NotificationSettings";
 import { TelemetrySettings } from "./TelemetrySettings";
-import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
+import { SidebarNavigationSettingsWithPlugins } from "~/plugins/SidebarNavigationSettingsWithPlugins";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import {
   DEFAULT_RESIZE_IMAGE_ATTACHMENTS,
@@ -966,7 +966,7 @@ export function GeneralSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection {...subsection("sidebar")}>
-        <SidebarNavigationSettings />
+        <SidebarNavigationSettingsWithPlugins />
         <SettingsRow
           {...setting("project-grouping")}
           description={<T>Combine matching repositories across environments.</T>}

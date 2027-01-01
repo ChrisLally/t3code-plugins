@@ -1,28 +1,40 @@
+import type { ReactNode } from "react";
 import {
   NAVIGATION_ENTRY_LABELS,
   OPTIONAL_NAVIGATION_ENTRIES,
 } from "@t3tools/client-runtime/navigation-entries";
 import { T, useGT, useLocale, useMessages } from "gt-react";
-import { ChevronDownIcon } from "lucide-react";
+import { ChartNoAxesColumnIcon, ChevronDownIcon } from "lucide-react";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
-import { NavigationEntryItems } from "~/plugins/SidebarEntriesMenu";
+import { IssueGlyph } from "../issue/issuePresentation";
+import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
-import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Menu, MenuCheckboxItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { useSidebarActions } from "~/plugins/views";
 
-export function SidebarNavigationSettings() {
+const NAVIGATION_ENTRY_ICONS = {
+  pullRequests: PullRequestGlyph.pullRequest,
+  issues: IssueGlyph.issue,
+  usage: ChartNoAxesColumnIcon,
+} as const;
+
+export function SidebarNavigationSettings(props: {
+  additionalLabels?: readonly string[];
+  resetLabel?: string;
+  resetAvailable?: boolean;
+  onReset?: () => void;
+  children?: ReactNode;
+}) {
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
   const setting = useSearchableSetting();
   const [hidden, setHidden] = useHiddenNavigationEntries();
   const visible = OPTIONAL_NAVIGATION_ENTRIES.filter((entry) => !hidden.includes(entry));
-  const pluginActions = useSidebarActions();
   const labels = [
     ...visible.map((entry) => m(NAVIGATION_ENTRY_LABELS[entry])),
-    ...pluginActions.visible.map(({ view }) => view.title),
+    ...(props.additionalLabels ?? []),
   ];
   const summary =
     labels.length > 0
@@ -39,12 +51,12 @@ export function SidebarNavigationSettings() {
         </T>
       }
       resetAction={
-        hidden.length > 0 || pluginActions.changed ? (
+        hidden.length > 0 || props.resetAvailable ? (
           <SettingResetButton
-            ariaLabel={pluginActions.resetLabel}
+            ariaLabel={props.resetLabel ?? gt`Show all navigation entries`}
             onClick={() => {
               setHidden([]);
-              pluginActions.reset();
+              props.onReset?.();
             }}
           />
         ) : null
@@ -66,9 +78,40 @@ export function SidebarNavigationSettings() {
           </MenuTrigger>
           <MenuPopup align="end">
             <NavigationEntryItems />
+            {props.children}
           </MenuPopup>
         </Menu>
       }
     />
+  );
+}
+
+export function NavigationEntryItems() {
+  const m = useMessages();
+  const [hidden, setHidden] = useHiddenNavigationEntries();
+  return (
+    <>
+      {OPTIONAL_NAVIGATION_ENTRIES.map((entry) => {
+        const Icon = NAVIGATION_ENTRY_ICONS[entry];
+        const label = m(NAVIGATION_ENTRY_LABELS[entry]);
+        return (
+          <MenuCheckboxItem
+            key={entry}
+            indicatorPlacement="end"
+            checked={!hidden.includes(entry)}
+            onCheckedChange={(checked) =>
+              setHidden((current) =>
+                checked ? current.filter((value) => value !== entry) : [...current, entry],
+              )
+            }
+          >
+            <span className="flex items-center gap-2">
+              <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+              <span>{label}</span>
+            </span>
+          </MenuCheckboxItem>
+        );
+      })}
+    </>
   );
 }
