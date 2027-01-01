@@ -23,7 +23,6 @@ function git(...args) {
 }
 const sha = git("rev-parse", "HEAD").trim();
 const read = (path) => git("show", sha + ":" + path);
-console.log(`Checking static imports for frontend ${version} against catalog ${sha}`);
 const { plugins, packs } = JSON.parse(read("marketplace.json"));
 if (!Array.isArray(plugins) || !plugins.length) throw Error("Empty plugin catalog");
 parsePacks(packs, new Set(plugins.map((p) => p.name)));
@@ -49,13 +48,9 @@ for (const [root, name] of roots) {
     if (root === "plugins/" + managerId) {
       if (name) throw Error("Plugin Manager must stay out of the marketplace.");
       managerVersion({ item: plugin });
-      console.log("SKIP plugin-manager (private imports checked by Vite)");
       continue;
     }
-    if (plugin.format === "html") {
-      console.log(`SKIP ${plugin.id} (HTML)`);
-      continue;
-    }
+    if (plugin.format === "html") continue;
     const checked = checkImports(
       plugin,
       read(root + "/" + jsEntry),
@@ -63,9 +58,9 @@ for (const [root, name] of roots) {
     );
     if (!checked && plugin.hostModules)
       throw Error("Missing static import metadata. Rebuild with the SDK.");
-    console.log(checked ? `PASS ${plugin.id}` : `SKIP ${plugin.id} (no host modules)`);
   } catch (error) {
     console.error(`FAIL ${root}: ${error.message}`);
     process.exitCode = 1;
   }
 }
+if (!process.exitCode) console.log(`✓ ${roots.size} plugins compatible with frontend ${version}`);
