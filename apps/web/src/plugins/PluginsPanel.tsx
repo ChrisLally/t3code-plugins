@@ -63,10 +63,11 @@ import {
   PluginSourceFiles,
   PluginSourceText,
 } from "./PluginPackagePreview";
-import { pluginDisplayName as displayName } from "./catalog";
+import { listUses, pluginDisplayName as displayName } from "./catalog";
 import { preparedToPackage, type InspectablePackage } from "./inspectablePackage";
 import { DevelopmentSetting, useDevelopmentReview } from "./PluginDevelopment";
 import { PluginLogo } from "./PluginLogo";
+import { PluginUses } from "./PluginUses";
 import { InstallPluginDialog } from "./InstallPlugin";
 import {
   clientEditSource,
@@ -199,7 +200,11 @@ function PluginUpdateButton({
 
 export function PluginsPanel() {
   const { rows, busy, catalog, error, rejected } = usePluginState();
-  const [removal, setRemoval] = useState<{ id: string; name: string } | null>(null);
+  const [removal, setRemoval] = useState<{
+    id: string;
+    name: string;
+    savesData?: boolean;
+  } | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const selected =
     panel && typeof panel === "object" ? rows.find((row) => row.id === panel.id) : undefined;
@@ -266,9 +271,9 @@ export function PluginsPanel() {
     }
   };
   const disabled = busy || saving || checkingUpdate !== null;
-  const requestRemoval = (id: string, name: string) => {
+  const requestRemoval = (id: string, name: string, savesData = false) => {
     setFailure("");
-    setRemoval({ id, name });
+    setRemoval({ id, name, savesData });
   };
   const confirmRemoval = async () => {
     if (!removal || disabled) return;
@@ -816,6 +821,7 @@ export function PluginsPanel() {
                         </p>
                       )}
 
+                      <PluginUses item={pendingUpdate.item} previous={selected} />
                       <p className="rounded-lg border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
                         {!selected.enabled
                           ? "This plugin is off and stays off after the update. You can review it again when you turn it on."
@@ -919,6 +925,7 @@ export function PluginsPanel() {
                         <dt>Revision</dt>
                         <dd className="break-all font-mono">{selected.revision.slice(0, 12)}</dd>
                       </dl>
+                      <PluginUses item={selected} />
                       <p className="rounded-lg border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
                         {selected.format === "html"
                           ? "Only enable HTML from an author you trust. This surface can run scripts in a sandbox. WebRTC may allow network connections beyond the listed APIs."
@@ -974,7 +981,9 @@ export function PluginsPanel() {
                   />
                 ) : activeDetailTab === "Overview" ? (
                   <div className="mx-auto w-full max-w-3xl space-y-6">
-                    <PluginOverview item={selected} pkg={inspectable.pkg} origin={origin} />
+                    <PluginOverview item={selected} pkg={inspectable.pkg} origin={origin}>
+                      <PluginUses item={selected} />
+                    </PluginOverview>
                     {inspectable.loading && (
                       <p role="status" className="text-sm text-muted-foreground">
                         Loading plugin details…
@@ -1148,7 +1157,13 @@ export function PluginsPanel() {
                           size="sm"
                           variant="destructive-outline"
                           disabled={disabled}
-                          onClick={() => requestRemoval(selected.id, displayName(selected))}
+                          onClick={() =>
+                            requestRemoval(
+                              selected.id,
+                              displayName(selected),
+                              listUses(selected)?.includes("saves-on-device"),
+                            )
+                          }
                         >
                           Uninstall plugin
                         </Button>
@@ -1227,6 +1242,8 @@ export function PluginsPanel() {
             <AlertDialogDescription>
               This deletes the stored copy of {removal?.name} from this client and clears its
               approval. The original source files stay intact.
+              {removal?.savesData &&
+                " Data it saved on this device also stays. Check its README first if you want to remove that data."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {failure && (

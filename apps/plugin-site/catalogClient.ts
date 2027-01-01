@@ -1,9 +1,23 @@
 // oxlint-disable effecttsgo/global-fetch -- The standalone site uses native web APIs without an Effect runtime.
-import { catalogSearchText } from "../web/src/plugins/catalog";
+import { catalogSearchText, describeUses } from "../web/src/plugins/catalog";
 import type { Plugin, Listing } from "./catalog";
 
 export function imageUrl({ id, sha }: Plugin, file: string) {
   return `/catalog/images/${id}/${file}?v=${sha}`;
+}
+
+export function showUses(root: ParentNode, item: Parameters<typeof describeUses>[0]) {
+  const { rows, note } = describeUses(item);
+  const list = root.querySelector<HTMLElement>(".uses")!;
+  list.hidden = !rows.length;
+  list.replaceChildren(
+    ...rows.map(({ label }) => {
+      const row = document.createElement("li");
+      row.textContent = label;
+      return row;
+    }),
+  );
+  root.querySelector(".uses-note")!.textContent = note;
 }
 
 // Hidden theme variants and offscreen images stay unloaded until they are shown.

@@ -13,6 +13,8 @@ A JavaScript plugin can run code as soon as it loads. Only install code you trus
 
 JavaScript plugins can also save data on your device, such as in `localStorage` or IndexedDB. T3 Code doesn’t separate this data by plugin, so other JavaScript plugins can read it. It stays after you disable or uninstall the plugin, and T3 Code can’t list or delete it for you. Check the plugin’s README for what it saves and how to remove it.
 
+**What this plugin uses** lists what the author says the plugin touches, such as conversations, files or device storage. T3 Code doesn’t enforce or verify it for JavaScript plugins. Treat it as a guide for your review, not a limit.
+
 ## HTML sandbox
 
 HTML pages run in a sandboxed frame without direct access to the parent document, desktop bridge or host modules. They can’t use `localStorage` or IndexedDB. Review the requested API origins. The policy restricts common requests such as fetch, but WebRTC may still connect beyond the listed APIs. Keep credentials and sensitive data out of HTML plugins. Only enable [development mode](./plugins-development.md#development-mode) for an HTML folder if you trust everyone and every agent that can write to it. They can replace the page without another prompt while the requested access stays the same.

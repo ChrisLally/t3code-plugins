@@ -21,6 +21,7 @@ export interface Installed {
   files: string[];
   source?: string;
   hostModules?: boolean;
+  uses?: PluginUse[];
 }
 export interface Catalog {
   root: string;
@@ -226,6 +227,7 @@ export function parseCatalog(value: unknown): Catalog {
       !Array.isArray(item.files) ||
       (item.format === "html"
         ? item.hostModules !== undefined ||
+          item.uses !== undefined ||
           typeof item.title !== "string" ||
           !item.title.trim() ||
           !Array.isArray(item.connect) ||
@@ -243,6 +245,7 @@ export function parseCatalog(value: unknown): Catalog {
     )
       throw new Error("Invalid or duplicate plugin entry. Check the generated registry.");
     parseIcon(item.icon);
+    parseUses(item.uses);
     parseRepositoryUrl(item.repository);
     if (item.screenshots !== undefined) parseScreenshots(item.screenshots);
     if (item.format === "html") checkOrigins(item.connect);
@@ -253,6 +256,57 @@ export function parseCatalog(value: unknown): Catalog {
     installation: value.installation,
     entries: value.entries,
   };
+}
+
+// The website and frontend share this wording. Authors declare the IDs in plugin.json.
+const useLabels = {
+  "reads-chats": "Reads your conversations",
+  "edits-files": "Changes files in connected environments",
+  "changes-settings": "Changes T3 Code settings",
+  "runs-commands": "Runs commands in connected environments",
+  network: "Connects to outside services",
+  "saves-on-device": "Saves data on this device, which stays after uninstalling",
+};
+export type PluginUse = keyof typeof useLabels;
+const useIds = Object.keys(useLabels) as PluginUse[];
+
+export function parseUses(value: unknown): PluginUse[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || new Set(value).size !== value.length)
+    throw Error("Expected uses in plugin.json to be an array without duplicates.");
+  const unknown = value.find((id) => !useIds.includes(id));
+  if (unknown !== undefined)
+    throw Error(
+      `Unknown uses value ${JSON.stringify(unknown)} in plugin.json. Update the plugins frontend or choose from: ${useIds.join(", ")}.`,
+    );
+  return value;
+}
+
+type UsesSource = Pick<Installed, "format" | "connect" | "uses">;
+
+// The HTML sandbox already limits access, so its API origins are the only source.
+export function listUses({ format, connect, uses }: UsesSource): PluginUse[] | undefined {
+  if (format === "html") return connect?.length ? ["network"] : [];
+  return uses;
+}
+
+export function describeUses(item: UsesSource) {
+  const uses = listUses(item);
+  const rows = useIds
+    .filter((id) => uses?.includes(id))
+    .map((id) => ({ id, label: useLabels[id] }));
+  const note =
+    item.format === "html"
+      ? rows.length
+        ? "Limited to the listed API origins. The sandbox blocks access to chats, files, settings and device storage."
+        : "The sandbox blocks access to chats, files, settings and device storage."
+      : !uses
+        ? "The author hasn’t listed what this plugin uses."
+        : (rows.length
+            ? ""
+            : "The author lists no use of chats, files, settings, commands, outside services or device storage. ") +
+          "This list comes from the author. T3 Code doesn’t enforce it.";
+  return { rows, note };
 }
 
 export function pluginDisplayName(row: Pick<Installed, "id" | "title">) {

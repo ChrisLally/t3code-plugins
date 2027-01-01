@@ -26,6 +26,11 @@ import data from "blume:data";
       <textarea hidden readonly aria-label="Copy manually" rows="4"></textarea>
       <p class="hint">Paste the URL in <strong>Settings → Plugins → Install plugin → GitHub</strong>. The URL tracks the latest build on GitHub. Review the files in Desktop before installing. <a href="/#install">Get the frontend →</a></p>
       <section>
+        <h2>What this plugin uses</h2>
+        <ul class="uses" hidden></ul>
+        <p class="uses-note"></p>
+      </section>
+      <section>
         <h2>Permissions</h2>
         <p class="permissions"></p>
         <a href="/plugins-security">Security and permissions →</a>
@@ -37,7 +42,7 @@ import data from "blume:data";
 </SitePage>
 <script>
   import { pluginReadmeUrl } from "../../web/src/plugins/catalog";
-  import { mark, screenshot } from "../catalogClient";
+  import { mark, screenshot, showUses } from "../catalogClient";
   import type { loadDetail } from "../catalog";
   async function showDetail() {
     const root = document.querySelector<HTMLElement>(".site-page.detail");
@@ -66,6 +71,7 @@ import data from "blume:data";
     root.querySelector("small")!.textContent = [plugin.author, plugin.kind, plugin.version, plugin.license && plugin.license + ' license'].filter(Boolean).join(" · ");
     root.querySelector(".description")!.textContent = plugin.description ?? "";
     root.querySelector(".permissions")!.textContent = plugin.access;
+    showUses(root, plugin);
     root.querySelector<HTMLAnchorElement>(".actions a")!.href = plugin.sourceUrl;
     const [install, agent] = root.querySelectorAll("button");
     install.dataset.copy = plugin.installUrl;
@@ -141,9 +147,9 @@ import data from "blume:data";
   .screens :global(img) { max-width: 100%; margin-inline: auto; border-radius: 0.65rem; }
   :global([data-theme=dark]) .screens :global(.light), :global([data-theme=light]) .screens :global(.dark) { display: none; }
   h2, .readme :global(:is(h1,h2,h3)) { font-weight: 600; font-size: 1.125rem; }
-  p, .readme :global(:is(p,ul)) { margin-block: 0.65rem; line-height: 1.65; }
-  .readme :global(ul) { padding-left: 1.25rem; list-style: disc; }
-  .readme :global(li) { margin-block: 0.4rem; }
+  p, .uses, .readme :global(:is(p,ul)) { margin-block: 0.65rem; line-height: 1.65; }
+  .uses, .readme :global(ul) { padding-left: 1.25rem; list-style: disc; }
+  .uses :global(li), .readme :global(li) { margin-block: 0.4rem; }
   @media (max-width: 36rem) {
     .detail { margin-block: 1rem; }
     .actions { display: grid; grid-template-columns: 1fr; }

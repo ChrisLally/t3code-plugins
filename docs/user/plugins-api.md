@@ -20,6 +20,25 @@ Set `apiVersion: 1` inside `extensions["com.christopherlally.t3code-plugins"]`. 
 
 Artwork paths start at the package root and include the namespace directory. In the extension object, declare up to six `screenshots` using objects with `src` or paired `light` and `dark` paths and optional `alt` text. The same file types and size limits apply as for icons.
 
+## What the plugin uses
+
+In a JavaScript plugin’s extension object, set `uses` to list what it touches. People see this list on the website and when they install, enable, update or open the plugin. Set `"uses": []` if none apply. Without the field, they’re told you haven’t listed anything.
+
+```json
+"uses": ["reads-chats", "saves-on-device"]
+```
+
+| Value              | Include it when your plugin                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| `reads-chats`      | Reads messages, activity or other conversation content                                      |
+| `edits-files`      | Creates, changes or deletes files in an environment                                         |
+| `changes-settings` | Changes T3 Code settings, or shows controls that do                                         |
+| `runs-commands`    | Runs commands or starts agent work                                                          |
+| `network`          | Sends requests to a service other than T3 Code                                              |
+| `saves-on-device`  | Stores its own data on the device, such as in `localStorage`. Explain removal in the README |
+
+T3 Code doesn’t enforce this list. Omit it for HTML plugins. Their network access comes from [`connect`](./plugins-html.md), which the sandbox applies. Older frontends reject packages that contain `uses`, so people may need to update the frontend first.
+
 ## Plugin icons
 
 Set `icon` in the extension object so the logo appears before installation and while the plugin is disabled. Use relative PNG, JPEG or WebP paths, up to 2 MiB per file. Choose one form.

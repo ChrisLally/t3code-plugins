@@ -644,7 +644,10 @@ it("reads only the T3 namespace and reports unsupported top-level fields", async
       license: "MIT",
       repository: "https://github.com/ChrisLally/sample-plugin",
       hostModules: true,
-      extensions: { ...pkg.extensions, "org.example.other": { hostModules: true } },
+      extensions: {
+        [pluginNamespace]: { ...pkg.extensions[pluginNamespace], uses: ["saves-on-device"] },
+        "org.example.other": { hostModules: true },
+      },
     }),
     code: "export default function activate() {}",
   });
@@ -654,6 +657,7 @@ it("reads only the T3 namespace and reports unsupported top-level fields", async
     author: "Author",
     license: "MIT",
     repository: "https://github.com/ChrisLally/sample-plugin",
+    uses: ["saves-on-device"],
   });
   expect(result.item.hostModules).toBeUndefined();
   expect(warn).toHaveBeenCalledWith("Ignoring unknown plugin.json field", "hostModules");
@@ -667,6 +671,11 @@ it.each([
   { extensions: { "org.example.other": { apiVersion: 1 } } },
   { extensions: { [pluginNamespace]: { apiVersion: 2 } } },
   { extensions: { [pluginNamespace]: { apiVersion: 1, icon: "outside.png" } } },
+  { extensions: { [pluginNamespace]: { apiVersion: 1, uses: ["unknown"] } } },
+  {
+    displayName: "Page",
+    extensions: { [pluginNamespace]: { apiVersion: 1, format: "html", uses: ["network"] } },
+  },
 ])("rejects unsupported packages before fetching code %j", async (invalid) => {
   const read = vi.fn(async () =>
     JSON.stringify({ ...fixtureManifest({ id: "demo", apiVersion: 1 }), ...invalid }),

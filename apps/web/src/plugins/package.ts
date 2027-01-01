@@ -8,6 +8,7 @@ import {
   parseKeywords,
   parseRepositoryUrl,
   parseScreenshots,
+  parseUses,
   presentationImages,
   type Installed,
 } from "./catalog.ts";
@@ -121,7 +122,9 @@ export function pluginMetadata(text: string) {
     ui.apiVersion !== 1 ||
     Object.keys(ui).some(
       (key) =>
-        !["apiVersion", "format", "hostModules", "connect", "icon", "screenshots"].includes(key),
+        !["apiVersion", "format", "hostModules", "connect", "icon", "screenshots", "uses"].includes(
+          key,
+        ),
     )
   )
     throw Error("Expected a supported T3 Code plugin extension with apiVersion 1.");
@@ -147,6 +150,8 @@ export function pluginMetadata(text: string) {
     throw Error("Plugin artwork must be inside " + pluginNamespace + "/.");
   if (ui.format === "html") {
     const { connect = [] } = ui;
+    if (ui.uses !== undefined)
+      throw Error("HTML plugins declare connect instead of uses in plugin.json.");
     if (ui.hostModules !== undefined || !meta.title?.trim() || !Array.isArray(connect))
       throw Error("Expected an HTML manifest with a displayName and no JavaScript contributions.");
     checkOrigins(connect);
@@ -158,7 +163,12 @@ export function pluginMetadata(text: string) {
     ui.connect !== undefined
   )
     throw Error("Expected a JavaScript or HTML plugin with a valid manifest.");
-  return { ...meta, ...(ui.hostModules ? { hostModules: true } : {}) };
+  const uses = parseUses(ui.uses);
+  return {
+    ...meta,
+    ...(ui.hostModules ? { hostModules: true } : {}),
+    ...(uses ? { uses } : {}),
+  };
 }
 
 // Preserve published paths and ordering. HTML is served as inert text.

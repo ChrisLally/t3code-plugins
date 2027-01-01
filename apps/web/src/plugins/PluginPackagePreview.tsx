@@ -115,7 +115,9 @@ export function PluginOverview({
   item,
   pkg,
   origin,
+  children,
 }: {
+  readonly children?: ReactNode;
   readonly item: Installed;
   readonly pkg: InspectablePackage | null;
   readonly origin?: InstallOrigin | undefined;
@@ -151,6 +153,7 @@ export function PluginOverview({
           <PluginSourceJump item={item} origin={origin} className="pt-1" />
         </div>
       </div>
+      {children}
       {pkg?.screenshots?.length ? <ScreenshotGallery screenshots={pkg.screenshots} /> : null}
       {pkg?.readme?.trim() && (
         <div className="border-t pt-5">

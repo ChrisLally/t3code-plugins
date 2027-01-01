@@ -51,6 +51,7 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Spinner } from "~/components/ui/spinner";
 import { toastManager } from "~/components/ui/toast";
 import { PluginLogo } from "./PluginLogo";
+import { PluginUses } from "./PluginUses";
 import { PluginPackagePreview, PluginReviewLayout, PluginSourceText } from "./PluginPackagePreview";
 import { catalogSearchText, pluginDisplayName } from "./catalog";
 import { preparedToPackage } from "./inspectablePackage";
@@ -633,6 +634,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                             Replaces the stored copy from {existing.source} on this device.
                           </p>
                         )}
+                        <PluginUses item={item} />
                         <p className="rounded-lg border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
                           {item.format === "html"
                             ? "Scripts run inside a nested sandboxed frame. WebRTC may allow network connections beyond the listed API origins. Only install from an author you trust."

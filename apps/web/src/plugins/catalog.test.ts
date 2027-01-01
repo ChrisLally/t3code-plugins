@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   formatSourceUrlLabel,
   jsEntry,
+  listUses,
   parseCatalog,
   parsePacks,
   parseIcon,
@@ -37,9 +38,18 @@ describe("on-disk catalog", () => {
     { repository: "javascript:alert(1)" },
     { repository: "http://example.com/repo" },
     { repository: "file:///etc/passwd" },
+    { uses: ["network", "network"] },
+    { uses: ["unknown"] },
   ])("rejects %j", (bad) =>
     expect(() => parseCatalog({ ...registry, entries: [{ ...sample, ...bad }] })).toThrow(),
   );
+});
+
+it("keeps undeclared uses distinct from none and derives HTML access from API origins", () => {
+  expect(listUses({})).toBeUndefined();
+  expect(listUses({ uses: [] })).toEqual([]);
+  expect(listUses({ format: "html", connect: [] })).toEqual([]);
+  expect(listUses({ format: "html", connect: ["https://api.github.com"] })).toEqual(["network"]);
 });
 
 describe("repository links", () => {

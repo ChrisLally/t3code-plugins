@@ -15,6 +15,9 @@ import GithubForm from "../GithubForm.astro";
       <div class="plugin" hidden>
         <small></small>
         <p class="description"></p>
+        <h3>What this plugin uses</h3>
+        <ul class="uses" hidden></ul>
+        <p class="uses-note"></p>
         <h3>Permissions</h3>
         <p class="access"></p>
         <div class="screens"></div>
@@ -27,6 +30,7 @@ import GithubForm from "../GithubForm.astro";
 </SitePage>
 <script>
   import { previewSource } from "../previewSource";
+  import { showUses } from "../catalogClient";
   let active: AbortController | undefined;
   async function preview() {
     const root = document.querySelector<HTMLElement>(".preview.site-page");
@@ -80,6 +84,7 @@ import GithubForm from "../GithubForm.astro";
         plugin.querySelector(".access")!.textContent = "format" in meta
           ? "Sandboxed HTML. " + (meta.connect.length ? "Allowed API origins: " + meta.connect.join(", ") : "No API origins requested.")
           : "JavaScript can read conversations, access connected environments and run commands.";
+        showUses(plugin, meta);
         const screens = plugin.querySelector(".screens")!;
         screens.replaceChildren();
         for (const shot of meta.screenshots ?? []) {
@@ -123,6 +128,7 @@ import GithubForm from "../GithubForm.astro";
   .choices :global(a) { display: block; padding-block: 0.8rem; }
   p, small { color: var(--blume-muted-foreground); }
   p { margin-block: 1rem; }
+  .uses { padding-left: 1.25rem; list-style: disc; font-size: 0.9rem; line-height: 1.65; }
   h2 { font-size: 1.5rem; margin-top: 0.6rem; }
   h2, h3 { font-weight: 600; }
   .screens :global(img) { max-width: 100%; margin-bottom: 1rem; border-radius: 0.65rem; }
