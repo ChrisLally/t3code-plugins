@@ -69,18 +69,27 @@ export function viewOptions(plugin: FrontendPlugin, choices: Choices) {
       saved?.sidebarOpens && view.places.includes(saved.sidebarOpens)
         ? saved.sidebarOpens
         : (view.defaults?.sidebarOpens ?? (supportsPanel ? "panel" : "dialog"));
-    return { id, pluginId: plugin.id, view, panel, sidebar, sidebarOpens, defaultSidebar };
+    return {
+      id,
+      pluginId: plugin.id,
+      view,
+      panel,
+      sidebar,
+      sidebarOpens,
+      defaultSidebar,
+      sidebarConfigured: saved?.sidebar !== undefined,
+    };
   });
 }
 export type SidebarAction = ReturnType<typeof viewOptions>[number];
 export function sidebarEntries(plugins: readonly FrontendPlugin[], choices: Choices) {
-  const actions = plugins
-    .flatMap((plugin) => viewOptions(plugin, choices))
-    .filter((item) => item.sidebar || item.defaultSidebar);
+  const actions = plugins.flatMap((plugin) => viewOptions(plugin, choices));
   return {
     actions,
     visible: actions.filter((item) => item.sidebar),
-    changed: actions.some((item) => item.sidebar !== item.defaultSidebar),
+    changed: actions.some(
+      (item) => item.sidebarConfigured && (!item.defaultSidebar || !item.sidebar),
+    ),
   };
 }
 
@@ -99,13 +108,6 @@ export function useSidebarActions() {
       set((current) => ({ ...current, [id]: { ...current[id], sidebar } })),
     reset: () => set(resetSidebar),
   };
-}
-
-const inlineLimit = 3;
-/** The overflow button takes one of the slots, so it never replaces a single action. */
-export function splitSidebarActions<T>(actions: readonly T[]) {
-  const inline = actions.length > inlineLimit ? inlineLimit - 1 : inlineLimit;
-  return { inline: actions.slice(0, inline), overflow: actions.slice(inline) };
 }
 
 export const surfacePluginId = (id: PluginSurfaceId) => id.slice("plugin:".length).split("/")[0]!;
@@ -133,14 +135,9 @@ export function pluginSurfaceActions(
   return plugins.flatMap((plugin) =>
     viewOptions(plugin, choices)
       .filter((item) => item.panel)
-      .map(({ id, view: surface }) => ({
-        // T3 uses label as the action key and to identify its Browser submenu.
-        label: id,
-        pluginTitle: surface.title,
-        viewId: id,
-        shortcut: "",
-        available: true as const,
-        disabledReason: "",
+      .map(({ id, view }) => ({
+        id,
+        title: view.title,
         onClick: () => open(id),
       })),
   );

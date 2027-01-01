@@ -1,4 +1,4 @@
-import { PluginViewIcon } from "~/plugins/PluginViewIcon";
+import { ManagerPart } from "~/plugins/ManagerPart";
 import { pluginSurface, usePluginSurfaceActions, type PluginSurfaceId } from "~/plugins/views";
 import { useAtomValue } from "@effect/atom-react";
 import { mSource, msg, T, useGT, useMessages } from "gt-react";
@@ -393,7 +393,7 @@ function RightPanelEmptyState(props: {
   const gt = useGT();
   const messages = useMessages();
   const [highlight, setHighlight] = useState<string | null>(null);
-  const rows = useRef(new Map<string, HTMLElement>());
+  const pluginActions = usePluginSurfaceActions(props.onAddPlugin);
 
   const actions = [
     {
@@ -468,7 +468,6 @@ function RightPanelEmptyState(props: {
           },
         ]
       : []),
-    ...usePluginSurfaceActions(props.onAddPlugin),
     ...(props.onAddSideChat
       ? [
           {
@@ -488,13 +487,6 @@ function RightPanelEmptyState(props: {
   type SurfaceAction = (typeof actions)[number];
 
   const availableActions = actions.filter((action) => action.available);
-  const rowIndex = (target: EventTarget | null) =>
-    actions.findIndex((action) => rows.current.get(action.shortcut) === target);
-  const setRow = (shortcut: string, row: HTMLElement | null) => {
-    if (row) rows.current.set(shortcut, row);
-    else rows.current.delete(shortcut);
-  };
-
   // The panel's own window: a thread pop-out's panel must not take the main window's keys.
   const view = useOwnerWindow();
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
@@ -517,21 +509,24 @@ function RightPanelEmptyState(props: {
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (availableActions.length === 0) return;
+
     const forward = event.key === "ArrowDown" || event.key === "ArrowRight";
     if (forward || event.key === "ArrowUp" || event.key === "ArrowLeft") {
       const onLauncher = event.target === event.currentTarget;
-      const current = onLauncher
-        ? actions.findIndex((action) => action.shortcut === highlight)
-        : rowIndex(event.target);
-      // Leave the profile trigger and its portaled menu in charge of their own keys.
+      // Use the displayed order, including suggestions arranged by the manager.
+      const rows = Array.from(
+        event.currentTarget.querySelectorAll<HTMLElement>("[data-surface-row]"),
+      );
+      const current = rows.findIndex((row) =>
+        onLauncher ? row.dataset.surfaceRow === highlight : row === event.target,
+      );
       if (current === -1 && !onLauncher) return;
       event.preventDefault();
+      const enabled = (row: HTMLElement) => row.getAttribute("aria-disabled") !== "true";
       const next = forward
-        ? (actions.slice(current + 1).find((action) => action.available) ?? availableActions[0])
-        : (actions.slice(0, Math.max(current, 0)).findLast((action) => action.available) ??
-          availableActions.at(-1));
-      if (next) rows.current.get(next.shortcut)?.focus();
+        ? (rows.slice(current + 1).find(enabled) ?? rows.find(enabled))
+        : (rows.slice(0, Math.max(current, 0)).findLast(enabled) ?? rows.findLast(enabled));
+      next?.focus();
       return;
     }
     if (event.key === "Enter") {
@@ -546,11 +541,7 @@ function RightPanelEmptyState(props: {
   const actionIcon = (action: SurfaceAction, iconClassName = "size-4") => {
     return (
       <span className="relative inline-flex shrink-0">
-        {"viewId" in action ? (
-          <PluginViewIcon id={action.viewId} className={iconClassName} />
-        ) : (
-          <action.icon className={iconClassName} />
-        )}
+        <action.icon className={iconClassName} />
       </span>
     );
   };
@@ -582,14 +573,16 @@ function RightPanelEmptyState(props: {
                 key={action.label}
                 className="group relative"
                 onMouseEnter={() => {
-                  if (rowIndex(view.document.activeElement) === -1) setHighlight(action.shortcut);
+                  if (!view.document.activeElement?.hasAttribute("data-surface-row"))
+                    setHighlight(action.shortcut);
                 }}
                 onMouseLeave={() => {
-                  if (rowIndex(view.document.activeElement) === -1) setHighlight(null);
+                  if (!view.document.activeElement?.hasAttribute("data-surface-row"))
+                    setHighlight(null);
                 }}
               >
                 <button
-                  ref={(row) => setRow(action.shortcut, row)}
+                  data-surface-row={action.shortcut}
                   type="button"
                   onPointerEnter={"onPreload" in action ? action.onPreload : undefined}
                   onFocus={() => {
@@ -610,7 +603,7 @@ function RightPanelEmptyState(props: {
                       action.label === "Browser" && props.browserProfiles.length > 1 && "pr-7",
                     )}
                   >
-                    {"pluginTitle" in action ? action.pluginTitle : messages(action.label)}
+                    {messages(action.label)}
                   </span>
                   {action.shortcut && <Kbd>{action.shortcut}</Kbd>}
                 </button>
@@ -649,7 +642,7 @@ function RightPanelEmptyState(props: {
                 reason={action.disabledReason}
                 trigger={
                   <div
-                    ref={(row) => setRow(action.shortcut, row)}
+                    data-surface-row={action.shortcut}
                     role="button"
                     tabIndex={0}
                     aria-disabled="true"
@@ -662,6 +655,11 @@ function RightPanelEmptyState(props: {
                 }
               />
             ),
+          )}
+          {pluginActions.length > 0 && (
+            <ManagerPart>
+              {(ui) => <ui.PanelItems place="launcher" items={pluginActions} />}
+            </ManagerPart>
           )}
         </div>
       </div>
@@ -773,7 +771,11 @@ function SurfaceIcon({
 }) {
   switch (surface.kind) {
     case "plugin":
-      return <PluginViewIcon id={surface.id} className="size-3 shrink-0" />;
+      return (
+        <ManagerPart>
+          {(ui) => <ui.ViewIcon id={surface.id} className="size-3 shrink-0" />}
+        </ManagerPart>
+      );
     case "preview":
       return <PreviewFavicon capturedUrl={previewCapturedUrl} url={previewUrl} />;
     case "diff":
@@ -1396,6 +1398,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     });
   };
 
+  const pluginActions = usePluginSurfaceActions(props.onAddPlugin);
   const addSurfaceActions = [
     {
       label: msg("Browser"),
@@ -1467,7 +1470,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           },
         ]
       : []),
-    ...usePluginSurfaceActions(props.onAddPlugin),
     ...(props.onAddSideChat
       ? [
           {
@@ -1482,7 +1484,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         ]
       : []),
   ] as const;
-  const canAddSurface = addSurfaceActions.some((action) => action.available);
+  const canAddSurface =
+    pluginActions.length > 0 || addSurfaceActions.some((action) => action.available);
 
   if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
 
@@ -1950,15 +1953,16 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                           {...("onPreload" in action ? { onPreload: action.onPreload } : {})}
                           onClick={action.onClick}
                         >
-                          {"viewId" in action ? (
-                            <PluginViewIcon id={action.viewId} className="size-3.5" />
-                          ) : (
-                            <action.icon />
-                          )}
-                          {"pluginTitle" in action ? action.pluginTitle : messages(action.label)}
+                          <action.icon />
+                          {messages(action.label)}
                         </SurfaceMenuItem>
                       );
                     })}
+                    {pluginActions.length > 0 && (
+                      <ManagerPart>
+                        {(ui) => <ui.PanelItems place="menu" items={pluginActions} />}
+                      </ManagerPart>
+                    )}
                   </MenuPopup>
                 </Menu>
               ) : null}

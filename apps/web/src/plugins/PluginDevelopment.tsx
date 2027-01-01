@@ -3,16 +3,10 @@ import { create } from "zustand";
 import type { AppRouter } from "~/router";
 import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { useEnvironmentConnectedWithConfig } from "~/state/environments";
-import { toastManager } from "~/components/ui/toast";
-import { Switch } from "~/components/ui/switch";
-import { Button } from "~/components/ui/button";
+import { ManagerPart } from "./ManagerPart";
+import type { DevelopmentNotice } from "./managerSession";
 import { pluginDisplayName } from "./catalog";
-import {
-  checkPluginUpdate,
-  environmentDirectory,
-  type EnvironmentOrigin,
-  type Prepared,
-} from "./installSource";
+import { checkPluginUpdate, type EnvironmentOrigin, type Prepared } from "./installSource";
 import { pluginManagement, pluginSnapshot, usePluginState, type Row } from "./registry";
 import {
   developmentAction,
@@ -21,18 +15,20 @@ import {
   saveDevelopmentUpdate,
 } from "./development";
 
+type DevelopmentStatus = "checking" | "current" | "available" | { error: string };
 type Review = { row: Row; next: Prepared };
 const useDevelopment = create<{
   review: Review | null;
   paused: string | null;
   /** Mounted plugin pages: in Settings, in a tab, or briefly both while Settings closes. */
   pages: number;
-  status: Record<string, string>;
+  status: Record<string, DevelopmentStatus>;
 }>(() => ({ review: null, paused: null, pages: 0, status: {} }));
 
 export function useDevelopmentReview(
   paused: string | null,
   open: (row: Row, next: Prepared) => void,
+  blocked: () => void,
 ) {
   const request = useDevelopment((s) => s.review);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lets an update review open in the page already on screen
@@ -50,14 +46,11 @@ export function useDevelopmentReview(
     if (!request || useDevelopment.getState().review !== request) return;
     useDevelopment.setState({ review: null });
     if (paused || !isCurrent(request.row)) {
-      toastManager.add({
-        type: "error",
-        title: "Finish your current changes and check for updates again.",
-      });
+      blocked();
       return;
     }
     open(request.row, request.next);
-  }, [request, paused, open]);
+  }, [request, paused, open, blocked]);
 }
 
 function isCurrent(row: Row) {
@@ -100,6 +93,7 @@ function Watch({
   // The key pins this component to one approved revision. Unrelated registry refreshes
   // create new row objects but must not start additional package downloads.
   const [row] = useState(initialRow);
+  const [notice, setNotice] = useState<DevelopmentNotice>();
   const connected = useEnvironmentConnectedWithConfig(origin.environmentId);
   const projects = useProjects();
   const threads = useQuietThreadShells();
@@ -124,25 +118,20 @@ function Watch({
     if (paused) return;
     const controller = new AbortController();
     const { signal } = controller;
-    let notice: string | undefined;
+
     let offered: string | undefined;
-    const status = (text: string) =>
+    const status = (text: DevelopmentStatus) =>
       useDevelopment.setState((s) => ({ status: { ...s.status, [id]: text } }));
     const clearNotice = () => {
-      if (notice) toastManager.close(notice);
-      notice = undefined;
+      setNotice(undefined);
       offered = undefined;
     };
     const fail = (error: unknown) => {
       if (signal.aborted) return;
       clearNotice();
       const text = error instanceof Error ? error.message : String(error);
-      status(text);
-      notice = toastManager.add({
-        type: "error",
-        title: pluginDisplayName(row) + " update failed",
-        description: text,
-      });
+      status({ error: text });
+      setNotice({ name: pluginDisplayName(row), error: text });
     };
     async function check() {
       if (!isCurrent(row)) return;
@@ -150,12 +139,12 @@ function Watch({
       try {
         const snapshot = pluginManagement.installedCopy(id);
         if (!snapshot) return;
-        status("Checking…");
+        status("checking");
         const result = await checkPluginUpdate(row, snapshot, signal);
         if (signal.aborted || !isCurrent(row) || useDevelopment.getState().paused === id) return;
         if (result.status === "up-to-date") {
           clearNotice();
-          status("Up to date");
+          status("current");
           return;
         }
         const next = result.prepared;
@@ -165,7 +154,7 @@ function Watch({
           await saveDevelopmentUpdate(row, next, signal);
           return;
         }
-        status("Update available");
+        status("available");
         if (offered === next.item.revision) return;
         clearNotice();
         offered = next.item.revision;
@@ -189,25 +178,10 @@ function Watch({
             fail(error);
           }
         };
-        notice = toastManager.add({
-          title: pluginDisplayName(row) + " has changed",
-          description:
-            action === "reload"
-              ? "JavaScript runs with full frontend access. Save your work before reloading."
-              : "Review changes to the plugin format or access before applying.",
-          actionProps:
-            action === "reload"
-              ? { children: "Update and reload", onClick: () => void update() }
-              : { children: "View changes", onClick: view },
-          ...(action === "reload"
-            ? {
-                data: {
-                  actionLayout: "stacked-end" as const,
-                  secondaryActionProps: { children: "View changes", onClick: view },
-                },
-              }
-            : {}),
-          timeout: 0,
+        setNotice({
+          name: pluginDisplayName(row),
+          review: view,
+          reload: action === "reload" ? () => void update() : undefined,
         });
       } catch (error) {
         fail(error);
@@ -229,82 +203,9 @@ function Watch({
       schedule.current = () => {};
     };
   }, [connected, paused, id, row, router]);
-  return null;
+  return notice ? <ManagerPart>{(ui) => <ui.Notification notice={notice} />}</ManagerPart> : null;
 }
 
-export function DevelopmentSetting({
-  row,
-  origin,
-  connected,
-  disabled,
-  onChange,
-}: {
-  row: Row;
-  origin: EnvironmentOrigin;
-  connected: boolean;
-  disabled: boolean;
-  onChange: (enabled: boolean) => void;
-}) {
-  const [confirm, setConfirm] = useState(false);
-  const status = useDevelopment((s) => s.status[row.id]);
-  const html = row.format === "html";
-  return (
-    <section className="space-y-2 rounded-lg border p-4">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="font-medium">Development mode</h3>
-        <Switch
-          aria-label="Development mode"
-          checked={!!row.development}
-          disabled={disabled}
-          onCheckedChange={(value) => {
-            if (value && html) setConfirm(true);
-            else onChange(value);
-          }}
-        />
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Check for changes after agent runs, on reconnect and when you return to this window.{" "}
-        {html
-          ? "HTML updates apply automatically and reset the page. Changes to access or format require review."
-          : "JavaScript updates wait for your approval before reloading."}
-      </p>
-      <p className="break-all text-xs">
-        {origin.label} · {environmentDirectory(origin)}
-      </p>
-      {confirm && (
-        <div className="space-y-2 text-sm">
-          <p>
-            Trust this folder? Anyone who can write here, including agents, can change the HTML
-            running on this device.
-          </p>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              disabled={disabled}
-              onClick={() => {
-                setConfirm(false);
-                onChange(true);
-              }}
-            >
-              Trust and enable
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      )}
-      {row.development && (
-        <p className="text-xs">
-          {!row.enabled || row.error
-            ? "Paused"
-            : row.pending
-              ? "Reload required"
-              : !connected
-                ? "Waiting for connection"
-                : (status ?? "Checks enabled")}
-        </p>
-      )}
-    </section>
-  );
+export function useDevelopmentStatus(id: string) {
+  return useDevelopment((s) => s.status[id]);
 }

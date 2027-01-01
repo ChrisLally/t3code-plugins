@@ -6,11 +6,11 @@ import { useMessages } from "gt-react";
 import { ChartNoAxesColumnIcon } from "lucide-react";
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { useHiddenNavigationEntries } from "~/hooks/useHiddenNavigationEntries";
-import { PluginSidebarActionItems } from "./PluginSidebarActions";
+import { ManagerPart } from "./ManagerPart";
 import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { useNavigate } from "@tanstack/react-router";
-import { MenuItem, Menu, MenuCheckboxItem, MenuPopup } from "~/components/ui/menu";
+import { Menu, MenuCheckboxItem, MenuPopup } from "~/components/ui/menu";
 
 const NAVIGATION_ENTRY_ICONS = {
   pullRequests: PullRequestGlyph.pullRequest,
@@ -45,10 +45,9 @@ export function NavigationEntryItems() {
           </MenuCheckboxItem>
         );
       })}
-      <PluginSidebarActionItems />
-      <MenuItem onClick={() => void navigate({ to: "/settings/plugins" })}>
-        Manage plugin views…
-      </MenuItem>
+      <ManagerPart>
+        {(ui) => <ui.SidebarItems manage={() => void navigate({ to: "/settings/plugins" })} />}
+      </ManagerPart>
     </>
   );
 }

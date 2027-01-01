@@ -98,18 +98,7 @@ it("keeps panel shortcuts independent of the add menu and place order", () => {
   ).toBeUndefined();
   expect(pluginSurfaces.pluginSurface(id, [], choices)).toBeUndefined();
 });
-it("moves actions to the overflow menu only when more than three are visible", () => {
-  expect(pluginSurfaces.splitSidebarActions([1, 2, 3])).toEqual({
-    inline: [1, 2, 3],
-    overflow: [],
-  });
-  expect(pluginSurfaces.splitSidebarActions([1, 2, 3, 4])).toEqual({
-    inline: [1, 2],
-    overflow: [3, 4],
-  });
-});
-
-it("limits quick changes to pinned and default shortcuts and resets visibility alone", () => {
+it("retains explicit sidebar choices until reset and preserves other view settings", () => {
   const shared = {
     title: "Demo",
     places: ["panel", "dialog"] as const,
@@ -133,7 +122,12 @@ it("limits quick changes to pinned and default shortcuts and resets visibility a
     "plugin:demo/default": { sidebar: false },
   };
   const before = pluginSurfaces.sidebarEntries(plugins, choices);
-  expect(before.actions.map((item) => item.view.id)).toEqual(["pinned", "default"]);
+  expect(before.actions.map((item) => item.sidebarConfigured)).toEqual([true, false, true]);
+  const unchecked = pluginSurfaces.sidebarEntries(plugins, {
+    "plugin:demo/pinned": { sidebar: false },
+  });
+  expect(unchecked.actions[0]).toMatchObject({ sidebarConfigured: true, sidebar: false });
+  expect(unchecked.changed).toBe(true);
   expect(before.visible.map((item) => item.view.id)).toEqual(["pinned"]);
   expect(before.changed).toBe(true);
   const reset = pluginSurfaces.resetSidebar(choices);
