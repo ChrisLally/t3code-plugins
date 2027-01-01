@@ -1,10 +1,10 @@
 import { expect, it } from "vite-plus/test";
-import { confirmDialogsFor, resetConfirmDialogForTests } from "../confirmDialog";
+import { confirmDialogsFor, resetConfirmDialogForTests } from "../../confirmDialog";
 import { confirmFrontendUpdate } from "./FrontendReleaseNotes";
 import {
   getDesktopUpdateReleaseUrl,
   getDesktopUpdateReleaseHistoryUrl,
-} from "../components/desktopUpdate.logic";
+} from "../../components/desktopUpdate.logic";
 import {
   repo,
   releases,

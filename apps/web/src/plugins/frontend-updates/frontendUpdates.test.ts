@@ -1,4 +1,4 @@
-import { compatibilityError } from "./releaseVersion";
+import { compatibilityError } from "../releaseVersion";
 import { expect, it, vi } from "vite-plus/test";
 import {
   availableRelease,

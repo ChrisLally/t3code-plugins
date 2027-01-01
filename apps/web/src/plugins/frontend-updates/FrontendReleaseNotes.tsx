@@ -1,5 +1,5 @@
-import { ReleaseNotesCard } from "../components/sidebar/SidebarUpdateReleaseNotes";
-import { requestConfirmDialog } from "../confirmDialog";
+import { ReleaseNotesCard } from "../../components/sidebar/SidebarUpdateReleaseNotes";
+import { requestConfirmDialog } from "../../confirmDialog";
 import { frontendReleaseUrl, repo, type FrontendNotes } from "./frontendUpdates";
 
 export function FrontendReleaseNotes({

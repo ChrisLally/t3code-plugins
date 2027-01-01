@@ -1,4 +1,4 @@
-import { resumeFrontendRestart, restartFailures } from "~/plugins/frontendRestart";
+import { resumeFrontendRestart, restartFailures } from "~/plugins/frontend-updates/frontendRestart";
 import { type CombinedResult, withPluginResult } from "~/plugins/pluginUpdateResult";
 import { useAtomValue } from "@effect/atom-react";
 import { AVAILABLE_CONNECTION_STATE } from "@t3tools/client-runtime/connection";

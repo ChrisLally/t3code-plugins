@@ -10,9 +10,9 @@ import { SidebarMenuItem } from "../components/ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
 import { requestConfirmDialog } from "../confirmDialog";
 import { checkPluginUpdates } from "./automaticUpdates";
-import { FrontendReleaseNotes } from "./FrontendReleaseNotes";
-import { startInstaller, useInstall, combinedFrontend } from "./frontendInstall";
-import { checkFrontendUpdate, useFrontendUpdate } from "./frontendUpdates";
+import { FrontendReleaseNotes } from "./frontend-updates/FrontendReleaseNotes";
+import { startInstaller, useInstall, combinedFrontend } from "./frontend-updates/frontendInstall";
+import { checkFrontendUpdate, useFrontendUpdate } from "./frontend-updates/frontendUpdates";
 import { useSidebarPluginUpdates } from "./sidebarPluginUpdates";
 
 type UpdateContext = {

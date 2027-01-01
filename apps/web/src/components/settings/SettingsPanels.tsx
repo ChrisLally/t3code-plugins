@@ -2,9 +2,9 @@ import {
   FrontendSectionTitle,
   FrontendUpdateRow,
   appSectionTitle,
-} from "../../plugins/FrontendUpdateRow";
+} from "../../plugins/frontend-updates/FrontendUpdateRow";
 import { checkPluginUpdates } from "../../plugins/automaticUpdates";
-import { checkFrontendUpdate } from "../../plugins/frontendUpdates";
+import { checkFrontendUpdate } from "../../plugins/frontend-updates/frontendUpdates";
 import { scopedIdleCompaction } from "@t3tools/client-runtime/provider-advanced";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 

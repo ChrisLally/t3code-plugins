@@ -1,5 +1,5 @@
-import { scheduleUpdateChecks } from "./updateSchedule";
-import { versionKey, versionPattern } from "./releaseVersion";
+import { scheduleUpdateChecks } from "../updateSchedule";
+import { versionKey, versionPattern } from "../releaseVersion";
 import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { create } from "zustand";
 

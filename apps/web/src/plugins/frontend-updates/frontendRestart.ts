@@ -4,7 +4,7 @@ import {
   getDesktopUpdateActionError,
   installDesktopUpdate,
   resolveDesktopUpdateButtonAction,
-} from "../components/desktopUpdate.logic";
+} from "../../components/desktopUpdate.logic";
 import { installation, runningVersion } from "./frontendUpdates";
 
 const key = "t3code-plugins:restart";

@@ -1,4 +1,4 @@
-import type { combinedFrontend } from "./frontendInstall";
+import type { combinedFrontend } from "./frontend-updates/frontendInstall";
 
 import type {
   getUpdateEverythingToastView,

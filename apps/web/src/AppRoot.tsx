@@ -1,6 +1,6 @@
-import { FrontendInstallerPrompt } from "./plugins/FrontendInstallerPrompt";
+import { FrontendInstallerPrompt } from "./plugins/frontend-updates/FrontendInstallerPrompt";
 import { usePrimaryManagedPolicy } from "./state/managedPolicy";
-import { startFrontendChecks } from "./plugins/frontendUpdates";
+import { startFrontendChecks } from "./plugins/frontend-updates/frontendUpdates";
 import { RouterProvider } from "@tanstack/react-router";
 import { isElectron } from "./env";
 import { startDesktopUpdateLaunchNotice } from "./components/sidebar/updateEverythingRun";

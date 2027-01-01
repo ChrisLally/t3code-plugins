@@ -1,4 +1,4 @@
-import { frontendVersionSearchTitle, repo } from "../../plugins/frontendUpdates";
+import { frontendVersionSearchTitle, repo } from "../../plugins/frontend-updates/frontendUpdates";
 import { HOSTED_APP_CHANNEL } from "~/branding";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
