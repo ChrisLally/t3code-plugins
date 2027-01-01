@@ -17,10 +17,11 @@ import {
   togglePlugin,
 } from "./registry";
 import type { Installed } from "./catalog";
+vi.stubEnv("VITE_PLUGINS_RELEASE", "0.0.0-20270101.25");
 const sample = {
   id: "sample",
   version: "1",
-  apiVersion: 1,
+  minFrontendVersion: "0.0.0-20270101.25",
   revision: "a".repeat(64),
   files: [jsEntry],
   enabled: true,
@@ -30,6 +31,18 @@ const unexpected = async () => {
   throw Error("Unexpected evaluation");
 };
 describe("plugin lifecycle", () => {
+  it("keeps compatible plugins running without evaluating newer ones", async () => {
+    const activateOne = vi.fn(activate);
+    const result = await reconcilePlugins(
+      [{ ...sample, id: "future", minFrontendVersion: "0.0.0-20270101.26" }, { ...sample }],
+      [],
+      new Map(),
+      activateOne,
+    );
+    expect(activateOne).toHaveBeenCalledTimes(1);
+    expect(result.next.map((plugin) => plugin.id)).toEqual(["sample"]);
+    expect(result.rows[0]?.error).toContain("20270101.26");
+  });
   it("shows declared logos without activating disabled plugins or loading unlisted files", () => {
     const row = { ...sample, enabled: false, icon: "images/logo.png" };
     expect(pluginIconUrl(row, "light")).toBeUndefined();
@@ -118,7 +131,9 @@ it("runs the reviewed client revision, preserves approvals and respects removal"
   const installation = "a".repeat(32);
   const prepared = await prepareSnapshot({
     source: "Local folder",
-    manifest: JSON.stringify(fixtureManifest({ id: "reviewed", apiVersion: 1 })),
+    manifest: JSON.stringify(
+      fixtureManifest({ id: "reviewed", minFrontendVersion: "0.0.0-20270101.25" }),
+    ),
     code: "export default function activate() {}",
   });
   const records = new Map<string, ClientRecord>();

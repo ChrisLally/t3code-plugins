@@ -12,7 +12,7 @@ import {
 const sample = {
   id: "sample",
   version: "1",
-  apiVersion: 1,
+  minFrontendVersion: "0.0.0-20270101.25",
   revision: "a".repeat(64),
   files: [jsEntry, "assets/style.css"],
 };

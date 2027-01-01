@@ -1,3 +1,4 @@
+import { versionKey, versionPattern } from "./releaseVersion";
 import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { create } from "zustand";
 
@@ -14,13 +15,6 @@ export function frontendArchiveUrl(version: string) {
 export const updateCommand = "npx t3code-plugins@latest";
 export const frontendVersionSearchTitle = "Frontend version";
 export const runningVersion: string | undefined = import.meta.env.VITE_PLUGINS_RELEASE;
-
-const versionPattern = /^0\.0\.0-(\d{8})\.(\d{1,15})$/;
-function versionKey(version: string) {
-  const parts = versionPattern.exec(version);
-  if (!parts?.[1] || !parts[2]) throw Error("Unrecognized frontend version.");
-  return parts[1] + parts[2].padStart(15, "0");
-}
 
 type Release = {
   tag_name?: string;

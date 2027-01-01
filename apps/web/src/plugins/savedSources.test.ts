@@ -67,7 +67,12 @@ function folder(files: Record<string, string>, reads: string[] = []): Source {
   };
 }
 const manifest = JSON.stringify(
-  fixtureManifest({ id: "demo", format: "html", apiVersion: 1, title: "Demo" }),
+  fixtureManifest({
+    id: "demo",
+    format: "html",
+    minFrontendVersion: "0.0.0-20270101.25",
+    title: "Demo",
+  }),
 );
 it("scans one level, skips invalid paths and only downloads code on selection", async () => {
   const reads: string[] = [];

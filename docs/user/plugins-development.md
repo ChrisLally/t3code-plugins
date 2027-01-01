@@ -20,7 +20,7 @@ After editing the source, rebuild if needed. In **Settings → Plugins**, use th
 
 ## Preview a React surface in T3 Browser
 
-For a JavaScript plugin that contributes `contribute.surface`, run Vite in the plugin project. You can edit the surface without installing it or reloading Desktop. The preview uses your own code and dependencies. It has a separate React state and no T3 session.
+For a JavaScript plugin that contributes `contribute.views`, run Vite in the plugin project. You can edit the surface without installing it or reloading Desktop. The preview uses your own code and dependencies. It has a separate React state and no T3 session.
 
 [Set up the Plugin SDK](./plugins-sdk.md) first. Run `pnpm exec vite`, or `pnpm dev` if your dev script runs Vite. Open the reported port in T3 Browser on the environment running Vite. Ask your agent to inspect the preview, try interactions and recheck after edits. Keep the surface component in its own file for Fast Refresh. Some edits reload the preview page.
 
@@ -42,7 +42,7 @@ t3Plugin({
 });
 ```
 
-Both entries must default-export a [plugin factory](./plugins-javascript.md#react-thread-surface). Only the surface mounts. The preview supplies no T3 UI modules, custom client theme, runtime or workspace services. Keep credentials and private data out of fixtures. Plugin code can still make real network requests.
+Both entries must default-export a [plugin factory](./plugins-javascript.md#views). Select a view and container from the preview menu when there are several choices. Set `preview.context` to `null` to try a dialog without a chat. The preview supplies no T3 UI modules, custom client theme, runtime or workspace services. Keep credentials and private data out of fixtures. Plugin code can still make real network requests.
 
 Use `pnpm exec vite build` to package the production entry. Install that build to verify T3 styling, permissions and real workspace behavior.
 
@@ -67,13 +67,13 @@ Save the PNG or WebP files under `com.christopherlally.t3code-plugins/` and decl
 
 #### Toasts, settings and other UI
 
-The preview mounts only `contribute.surface`. For a plugin that adds a toast, dialog, Settings control or header item, point `preview.entry` at a separate sample file:
+The preview renders React views. For a plugin that adds a toast, Settings control or header item, point `preview.entry` at a separate sample file:
 
 ```ts
 t3Plugin({ entry: "src/entry.tsx", preview: { entry: "src/preview.tsx" } });
 ```
 
-Export a factory from that file whose `contribute.surface.Component` draws the UI where it appears in T3 Code. Reuse your plugin’s own components where they don’t need T3 modules. Leave out `frame` unless the UI belongs in the right panel. The sample file stays out of your production build.
+Export a factory from that file whose `contribute.views[0].Component` draws the UI where it appears in T3 Code. Reuse your plugin’s own components where they don’t need T3 modules. Leave out `frame` unless the UI belongs in the right panel. The sample file stays out of your production build.
 
 - Keep labels and wording identical to the real plugin.
 - Use made-up names, files and `example.com` addresses. Start the alt text with “Sample” so people know it isn’t live data.
@@ -93,6 +93,8 @@ Keep editing the original folder. Rebuild compiled plugins there. The client che
 Checks pause while the plugin is disabled or disconnected. If the package fails inspection, fix the files and check again. Turning off development mode keeps the installed copy. Changing the source, accepting new permissions, or applying a client-only edit clears development mode. Use a manual update to return an edited copy to the source version before enabling it again.
 
 ## Checkout installations
+
+Set `VITE_PLUGINS_RELEASE` to the frontend release you are testing in the shell used to install and run local builds. The installer rejects an unknown version.
 
 For a checkout-wide install, use `plugins install` with local directories or GitHub URLs. The commands below run from the repository root. Relative paths resolve from `apps/web`. Neither sample needs a build.
 

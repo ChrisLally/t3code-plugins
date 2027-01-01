@@ -1,6 +1,20 @@
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import type { PluginToolsTab, FrontendPlugin } from "./types";
 
+const contributions = new Set(
+  Object.keys({
+    views: true,
+    appearanceToggles: true,
+    messageActions: true,
+    selectionMenu: true,
+    chatHeader: true,
+    sidebarFooter: true,
+    projectSettings: true,
+    projectMenu: true,
+    toolsWrapper: true,
+    toolsTabs: true,
+  } satisfies Record<keyof NonNullable<FrontendPlugin["contribute"]>, true>),
+);
 const PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 const HASH_SEGMENT_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 const MENU_ACTION_PREFIX = "plugin:";
@@ -92,29 +106,41 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
     if (plugin.SettingsPanel !== undefined && typeof plugin.SettingsPanel !== "function")
       throw Error(`Invalid SettingsPanel component in "${plugin.id}".`);
 
-    const surface = plugin.contribute?.surface;
-    if (
-      surface !== undefined &&
-      (plugin.htmlSurface ||
-        typeof surface?.title !== "string" ||
-        !surface.title.trim() ||
-        typeof surface.Component !== "function")
-    ) {
-      throw Error(`Invalid or conflicting surface in "${plugin.id}".`);
+    for (const key of Object.keys(plugin.contribute ?? {})) {
+      if (!contributions.has(key))
+        throw Error(`Unknown contribution "${key}" in "${plugin.id}". Update the plugin.`);
     }
-
-    const surfaces = plugin.contribute?.surfaces ?? [];
-    if (!Array.isArray(surfaces) || (surfaces.length && plugin.htmlSurface))
-      throw Error(`Invalid or conflicting surfaces in "${plugin.id}".`);
-    for (const option of surfaces) {
-      claimContribution("surfaces", plugin.id, option?.id);
+    const views = plugin.contribute?.views;
+    if (views !== undefined && (!Array.isArray(views) || plugin.htmlSurface))
+      throw Error(`Invalid views in "${plugin.id}".`);
+    for (const view of views ?? []) {
+      claimContribution("views", plugin.id, view?.id);
+      const { places, defaults, icon } = view;
       if (
-        typeof option.title !== "string" ||
-        !option.title.trim() ||
-        typeof option.Component !== "function" ||
-        (option.defaultOn !== undefined && typeof option.defaultOn !== "boolean")
+        typeof view.title !== "string" ||
+        !view.title.trim() ||
+        typeof view.Component !== "function" ||
+        typeof view.needsChat !== "boolean" ||
+        (icon !== undefined &&
+          typeof icon !== "function" &&
+          !(icon && typeof icon === "object" && "$$typeof" in icon)) ||
+        !Array.isArray(places) ||
+        !places.length ||
+        new Set(places).size !== places.length ||
+        places.some((place: string) => place !== "panel" && place !== "dialog") ||
+        (defaults !== undefined &&
+          (!defaults ||
+            typeof defaults !== "object" ||
+            Array.isArray(defaults) ||
+            Object.keys(defaults).some(
+              (key) => !["panel", "sidebar", "sidebarOpens"].includes(key),
+            ) ||
+            (defaults.panel !== undefined && typeof defaults.panel !== "boolean") ||
+            (defaults.sidebar !== undefined && typeof defaults.sidebar !== "boolean") ||
+            (defaults.panel && !places.includes("panel")) ||
+            (defaults.sidebarOpens !== undefined && !places.includes(defaults.sidebarOpens))))
       )
-        throw Error(`Invalid surface "${option.id}" in "${plugin.id}".`);
+        throw Error(`Invalid view "${view.id}" in "${plugin.id}". Check places and defaults.`);
     }
 
     const toggles = plugin.contribute?.appearanceToggles ?? [];
@@ -166,25 +192,6 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
       if (typeof item?.id !== "string" || typeof item.value !== "function")
         throw Error(`Invalid chatHeader contribution in "${plugin.id}".`);
       claimContribution("chatHeader", plugin.id, item.id);
-    }
-    const actions = plugin.contribute?.sidebarActions ?? [];
-    if (!Array.isArray(actions)) throw Error(`Invalid sidebarActions in "${plugin.id}".`);
-    for (const action of actions) {
-      claimContribution("sidebarActions", plugin.id, action?.id);
-      const { label, icon, opens } = action;
-      // React also accepts memo and forwardRef objects, which Lucide icons use.
-      const validIcon =
-        typeof icon === "function" ||
-        (typeof icon === "object" && icon !== null && "$$typeof" in icon);
-      if (typeof label !== "string" || !label.trim() || !validIcon)
-        throw Error(`Sidebar action "${action.id}" in "${plugin.id}" needs a label and an icon.`);
-      const target = opens?.surface;
-      const known =
-        target === true ? surface : surfaces.some((option: { id: string }) => option.id === target);
-      if (target === undefined ? typeof opens?.Dialog !== "function" : !known || "Dialog" in opens)
-        throw Error(
-          `Sidebar action "${action.id}" in "${plugin.id}" must open a Dialog component or one of the plugin's own surfaces.`,
-        );
     }
     for (const item of plugin.contribute?.sidebarFooter ?? []) {
       claimContribution("sidebarFooter", plugin.id, item.id);

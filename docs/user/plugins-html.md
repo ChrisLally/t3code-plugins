@@ -5,7 +5,7 @@ seo:
 
 # HTML plugins
 
-An HTML plugin contributes one thread surface. Start with [the two-file tutorial](./plugins-first.md). The host reads `format: "html"` and the required `displayName` from the manifest. Each open tab owns its page state. Disabling the plugin or replacing the page closes its tabs.
+An HTML plugin provides a single view called `main`. It starts in the right panel menu. Under **Settings → Plugins → your plugin → Settings → Views**, add a sidebar shortcut and choose whether it opens a panel tab or a dialog. The page receives no chat details. Start with [the two-file tutorial](./plugins-first.md). The host reads `format: "html"` and the required `displayName` from the manifest. Each open tab owns its page state. Disabling the plugin or replacing the page closes its tabs.
 
 ## Theme and scripts
 

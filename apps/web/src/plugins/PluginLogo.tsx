@@ -9,7 +9,7 @@ import { pluginIconUrl } from "./registry";
 
 type Props =
   | { card: CatalogLogo | undefined }
-  | { row: Parameters<typeof pluginIconUrl>[0] }
+  | { row: Parameters<typeof pluginIconUrl>[0]; className?: string }
   | { item: Installed; pkg: InspectablePackage | null };
 
 function maskColor(background?: string) {
@@ -51,8 +51,15 @@ export function PluginLogo(props: Props) {
       className={cn(
         "inline-flex shrink-0 items-center justify-center overflow-hidden",
         large ? "size-14 rounded-xl" : "size-5 rounded",
+        "row" in props && props.className,
         !visible && large && "border bg-muted/40",
-        visible && background && (large ? "p-2" : "p-0.5"),
+        visible &&
+          background &&
+          (large
+            ? "p-2"
+            : "row" in props && props.className?.includes("size-3")
+              ? "p-px"
+              : "p-0.5"),
       )}
       style={{ backgroundColor: visible ? background : undefined }}
     >
@@ -76,7 +83,12 @@ export function PluginLogo(props: Props) {
           />
         </span>
       ) : (
-        <BlocksIcon className={cn("text-muted-foreground", large ? "size-6" : "size-4")} />
+        <BlocksIcon
+          className={cn(
+            "text-muted-foreground",
+            large ? "size-6" : "row" in props && props.className ? "size-full" : "size-4",
+          )}
+        />
       )}
     </span>
   );

@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { BlocksIcon, EllipsisIcon } from "lucide-react";
+import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 import {
   Dialog,
@@ -12,21 +12,40 @@ import { Menu, MenuCheckboxItem, MenuItem, MenuPopup, MenuTrigger } from "~/comp
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { SidebarMenuButton, SidebarMenuItem, useSidebarMobile } from "~/components/ui/sidebar";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { PluginBoundary } from "./PluginBoundary";
-import { splitSidebarActions, useSidebarActions, type SidebarAction } from "./sidebarActions";
+import { PluginViewIcon } from "./PluginViewIcon";
+import { ViewContent } from "./PluginSurface";
+import { useQuietThreadShell, useProject } from "~/state/entities";
+import { splitSidebarActions, useSidebarActions, type SidebarAction } from "./views";
 import { useActiveThread } from "./useActiveThread";
 
 function ActionIcon({ item }: { item: SidebarAction }) {
-  const Icon = item.action.icon;
+  return <PluginViewIcon id={item.id} />;
+}
+
+function ViewDialog({ item, close }: { item: SidebarAction; close: () => void }) {
+  const ref = useActiveThread(useRouter());
+  const shell = useQuietThreadShell(ref);
+  const project = useProject(
+    ref && shell ? { environmentId: ref.environmentId, projectId: shell.projectId } : null,
+  );
+  const chat = ref && {
+    ...ref,
+    projectId: project?.id,
+    projectName: project?.title ?? null,
+    workspaceRoot: shell?.worktreePath ?? project?.workspaceRoot,
+  };
+  const html = "html" in item.view;
   return (
-    <PluginBoundary
-      pluginId={item.pluginId}
-      part="Sidebar icon"
-      fallback={<BlocksIcon aria-hidden className="size-4" />}
-      resetKeys={[Icon]}
-    >
-      <Icon aria-hidden className="size-4" />
-    </PluginBoundary>
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogPopup className={html ? "w-[90vw] sm:max-w-4xl" : undefined}>
+        <DialogHeader>
+          <DialogTitle>{item.view.title}</DialogTitle>
+        </DialogHeader>
+        <DialogPanel className={html ? "flex h-[70dvh] min-h-0 flex-col" : "flex min-h-0 flex-col"}>
+          <ViewContent id={item.id} surface={item.view} active chat={chat} close={close} />
+        </DialogPanel>
+      </DialogPopup>
+    </Dialog>
   );
 }
 
@@ -34,24 +53,29 @@ export function PluginSidebarActions() {
   const { visible } = useSidebarActions();
   const activeThread = useActiveThread(useRouter());
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const [openId, setOpenId] = useState<string>();
+  const [opened, setOpened] = useState<{ id: string; thread: string } | null>(null);
+  const thread = JSON.stringify([activeThread?.environmentId, activeThread?.threadId]);
+  const dialog = visible.find(
+    (item) =>
+      item.id === opened?.id &&
+      item.sidebarOpens === "dialog" &&
+      (!item.view.needsChat || (activeThread && opened.thread === thread)),
+  );
+  if (opened && !dialog) setOpened(null);
   if (!visible.length) return null;
-
   const { inline, overflow } = splitSidebarActions(visible);
-  const dialog = visible.find(({ id }) => id === openId);
-  const Content = dialog && "Dialog" in dialog.action.opens ? dialog.action.opens.Dialog : null;
-  const close = () => setOpenId(undefined);
-  const needsChat = (item: SidebarAction) => !!item.surfaceId && !activeThread;
+  const needsChat = (item: SidebarAction) =>
+    !activeThread && (item.view.needsChat || item.sidebarOpens === "panel");
   const labelOf = (item: SidebarAction) =>
-    needsChat(item) ? `${item.action.label} (open a chat first)` : item.action.label;
+    needsChat(item) ? `${item.view.title} (open a chat first)` : item.view.title;
   const run = (item: SidebarAction) => {
     if (needsChat(item)) return;
-    if (!item.surfaceId) {
+    if (item.sidebarOpens === "dialog") {
       // The dialog lives in the sidebar, so closing the mobile sidebar would unmount it.
-      setOpenId(item.id);
+      setOpened({ id: item.id, thread });
     } else if (activeThread) {
       if (isMobile) setOpenMobile(false);
-      useRightPanelStore.getState().openPlugin(activeThread, item.surfaceId);
+      useRightPanelStore.getState().openPlugin(activeThread, item.id);
     }
   };
 
@@ -61,7 +85,7 @@ export function PluginSidebarActions() {
         <SidebarMenuItem
           key={item.id}
           className="min-w-0 *:max-w-full"
-          data-sidebar-entry={`plugin:${item.id}`}
+          data-sidebar-entry={item.id}
         >
           <SharedTooltipTrigger
             render={
@@ -101,29 +125,7 @@ export function PluginSidebarActions() {
           </Menu>
         </SidebarMenuItem>
       )}
-      {dialog && Content && (
-        <Dialog open onOpenChange={(open) => !open && close()}>
-          <DialogPopup>
-            <DialogHeader>
-              <DialogTitle>{dialog.action.label}</DialogTitle>
-            </DialogHeader>
-            <DialogPanel>
-              <PluginBoundary
-                pluginId={dialog.pluginId}
-                part="Sidebar dialog"
-                fallback={
-                  <p className="text-sm text-muted-foreground">
-                    This plugin couldn’t open. Check its status in Settings → Plugins.
-                  </p>
-                }
-                resetKeys={[Content]}
-              >
-                <Content activeThread={activeThread} close={close} />
-              </PluginBoundary>
-            </DialogPanel>
-          </DialogPopup>
-        </Dialog>
-      )}
+      {dialog && <ViewDialog item={dialog} close={() => setOpened(null)} />}
     </>
   );
 }
@@ -140,7 +142,7 @@ export function PluginSidebarActionItems() {
     >
       <span className="flex items-center gap-2 text-muted-foreground [&_svg]:size-3.5">
         <ActionIcon item={item} />
-        <span className="text-foreground">{item.action.label}</span>
+        <span className="text-foreground">{item.view.title}</span>
       </span>
     </MenuCheckboxItem>
   ));

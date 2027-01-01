@@ -1,4 +1,4 @@
-import { pluginSurface } from "./plugins/surfaces";
+import { pluginSurface } from "./plugins/views";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 
 import type { OpenPreviewMutation } from "./browser/openFileInPreview";

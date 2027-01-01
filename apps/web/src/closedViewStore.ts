@@ -1,4 +1,4 @@
-import { pluginSurface } from "./plugins/surfaces";
+import { pluginSurface } from "./plugins/views";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { INCOGNITO_BROWSER_PROFILE_ID } from "@t3tools/contracts/browserProfile";
 import { ChatFileAttachment } from "@t3tools/contracts/chatAttachment";

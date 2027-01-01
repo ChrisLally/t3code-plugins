@@ -1,3 +1,4 @@
+import { versionPattern } from "./releaseVersion.ts";
 export interface PluginScreenshot {
   src?: string;
   light?: string;
@@ -17,7 +18,7 @@ export interface Installed {
   icon?: PluginIcon;
   screenshots?: PluginScreenshot[];
   revision: string;
-  apiVersion: number;
+  minFrontendVersion: string;
   files: string[];
   source?: string;
   hostModules?: boolean;
@@ -222,7 +223,8 @@ export function parseCatalog(value: unknown): Catalog {
       !/^[a-f0-9]{64}$/.test(item.revision) ||
       "optional" in item ||
       (item.hostModules !== undefined && typeof item.hostModules !== "boolean") ||
-      !Number.isInteger(item.apiVersion) ||
+      typeof item.minFrontendVersion !== "string" ||
+      !versionPattern.test(item.minFrontendVersion) ||
       (item.source !== undefined && typeof item.source !== "string") ||
       !Array.isArray(item.files) ||
       (item.format === "html"

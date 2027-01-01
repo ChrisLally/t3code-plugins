@@ -1,3 +1,4 @@
+import { compatibilityError } from "./releaseVersion";
 import { expect, it, vi } from "vite-plus/test";
 import {
   availableRelease,
@@ -190,4 +191,12 @@ it("keeps a release link without treating the old installation paragraph as chan
     frontendNotes(current, next, { body: "Install the frontend", published_at: "bad" }, [])
       .releaseNotes,
   ).toEqual([{ version: next, items: [], totalItems: 0 }]);
+});
+
+it("checks plugin minimums in date and numeric build order", () => {
+  const min = "0.0.0-20270101.10";
+  expect(compatibilityError(min, "0.0.0-20270101.9")).toContain(min);
+  expect(compatibilityError(min, min)).toBeUndefined();
+  expect(compatibilityError(min, "0.0.0-20270102.1")).toBeUndefined();
+  expect(compatibilityError(min, undefined)).toContain("VITE_PLUGINS_RELEASE");
 });

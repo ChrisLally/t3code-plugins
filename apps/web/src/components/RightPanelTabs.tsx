@@ -1,4 +1,5 @@
-import { pluginSurface, usePluginSurfaceActions, type PluginSurfaceId } from "~/plugins/surfaces";
+import { PluginViewIcon } from "~/plugins/PluginViewIcon";
+import { pluginSurface, usePluginSurfaceActions, type PluginSurfaceId } from "~/plugins/views";
 import { useAtomValue } from "@effect/atom-react";
 import { mSource, msg, T, useGT, useMessages } from "gt-react";
 import { contextMenuSourceOf } from "../contextMenuSource";
@@ -43,7 +44,6 @@ import {
   FileDiff,
   Files,
   Globe2,
-  BlocksIcon,
   MessagesSquare,
   Plus,
   TerminalSquare,
@@ -544,10 +544,13 @@ function RightPanelEmptyState(props: {
   };
 
   const actionIcon = (action: SurfaceAction, iconClassName = "size-4") => {
-    const Icon = action.icon;
     return (
       <span className="relative inline-flex shrink-0">
-        <Icon className={iconClassName} />
+        {"viewId" in action ? (
+          <PluginViewIcon id={action.viewId} className={iconClassName} />
+        ) : (
+          <action.icon className={iconClassName} />
+        )}
       </span>
     );
   };
@@ -770,7 +773,7 @@ function SurfaceIcon({
 }) {
   switch (surface.kind) {
     case "plugin":
-      return <BlocksIcon className="size-3 shrink-0" />;
+      return <PluginViewIcon id={surface.id} className="size-3 shrink-0" />;
     case "preview":
       return <PreviewFavicon capturedUrl={previewCapturedUrl} url={previewUrl} />;
     case "diff":
@@ -1898,7 +1901,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                     onKeyDownCapture={handleAddSurfaceMenuKeyDown}
                   >
                     {addSurfaceActions.map((action) => {
-                      const Icon = action.icon;
                       if (action.label === "Browser" && action.available) {
                         return (
                           <MenuSub key={action.label}>
@@ -1917,7 +1919,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                                 action.onClick();
                               }}
                             >
-                              <Icon />
+                              <action.icon />
                               {messages(action.label)}
                               <MenuShortcut>{action.shortcut}</MenuShortcut>
                             </MenuSubTrigger>
@@ -1948,7 +1950,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                           {...("onPreload" in action ? { onPreload: action.onPreload } : {})}
                           onClick={action.onClick}
                         >
-                          <Icon />
+                          {"viewId" in action ? (
+                            <PluginViewIcon id={action.viewId} className="size-3.5" />
+                          ) : (
+                            <action.icon />
+                          )}
                           {"pluginTitle" in action ? action.pluginTitle : messages(action.label)}
                         </SurfaceMenuItem>
                       );

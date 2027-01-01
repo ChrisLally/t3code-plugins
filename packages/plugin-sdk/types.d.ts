@@ -131,10 +131,9 @@ export interface PluginChatHeaderProps {
   readonly promptCacheExpiresAt: string | null;
 }
 
-export interface PluginSurfaceProps {
+export interface PluginChat {
   /** Present in an active workspace. Open a slash-separated relative path in this thread’s Files panel. */
   readonly openWorkspaceFile?: (relativePath: string) => void;
-  readonly active: boolean;
   readonly environmentId: string;
   readonly threadId: string;
   readonly projectId: string | undefined;
@@ -142,38 +141,24 @@ export interface PluginSurfaceProps {
   readonly workspaceRoot: string | undefined;
 }
 
-/** A tab the user can turn on or off in the plugin's settings. The host saves the choice. */
-export interface PluginSurfaceOption {
-  /** Unique identifier within its plugin. The tab ID is `plugin:${plugin.id}/${id}`. */
+export type ViewPlace = "panel" | "dialog";
+export type PluginViewProps = {
+  readonly active: boolean;
+  readonly chat: PluginChat | null;
+} & ({ readonly place: "dialog"; readonly close: () => void } | { readonly place: "panel" });
+
+export interface PluginView {
   readonly id: string;
   readonly title: string;
-  /** Applies until the user makes a choice. Defaults to off. */
-  readonly defaultOn?: boolean;
-  readonly Component: ComponentType<PluginSurfaceProps>;
-}
-
-export interface PluginSidebarDialogProps {
-  readonly activeThread: PluginRuntimeProps["activeThread"];
-  readonly close: () => void;
-}
-
-/** An icon in the sidebar's bottom row. The host draws the button, tooltip and dialog frame. */
-export interface PluginSidebarAction {
-  /** Unique identifier within its plugin (qualified as `${plugin.id}.${id}`). */
-  readonly id: string;
-  /** Names the button, its tooltip and the dialog. */
-  readonly label: string;
-  readonly icon: ComponentType<{
-    readonly className?: string;
-    readonly "aria-hidden"?: boolean;
-  }>;
-  /**
-   * `surface` opens one of this plugin's tabs in the current chat: an ID from `surfaces`, or
-   * `true` for the single `surface`. `Dialog` renders inside a host dialog while it is open.
-   */
-  readonly opens:
-    | { readonly surface: string | true }
-    | { readonly Dialog: ComponentType<PluginSidebarDialogProps> };
+  readonly icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  readonly Component: ComponentType<PluginViewProps>;
+  readonly places: readonly ViewPlace[];
+  readonly needsChat: boolean;
+  readonly defaults?: {
+    readonly panel?: boolean;
+    readonly sidebar?: boolean;
+    readonly sidebarOpens?: ViewPlace;
+  };
 }
 
 export interface FrontendPlugin<Host extends HostTypes = HostTypes> {
@@ -183,19 +168,12 @@ export interface FrontendPlugin<Host extends HostTypes = HostTypes> {
   /** Mounted beside the router while enabled. Release subscriptions on unmount. */
   readonly Runtime?: ComponentType<PluginRuntimeProps>;
   readonly contribute?: {
-    /** One workspace-aware tab per plugin and thread. */
-    readonly surface?: {
-      readonly title: string;
-      readonly Component: ComponentType<PluginSurfaceProps>;
-    };
-    /** Several tabs, each with a checkbox in the plugin's settings. */
-    readonly surfaces?: readonly PluginSurfaceOption[];
+    readonly views?: readonly PluginView[];
     readonly appearanceToggles?: readonly AppearanceToggle[];
     /** Compact controls for server chats, in registration order. */
     readonly messageActions?: readonly PluginMessageAction[];
     readonly selectionMenu?: readonly PluginMessageAction[];
     readonly chatHeader?: readonly PluginContribution<ComponentType<PluginChatHeaderProps>>[];
-    readonly sidebarActions?: readonly PluginSidebarAction[];
     readonly sidebarFooter?: readonly PluginContribution<ComponentType>[];
     readonly projectSettings?: readonly PluginContribution<
       ComponentType<{ readonly group: Host["project"] }>

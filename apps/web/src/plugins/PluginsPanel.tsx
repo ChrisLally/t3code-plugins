@@ -55,6 +55,7 @@ import { DialogSidebar, DialogNavItem } from "./DialogSidebar";
 import { ToolDetailPopup } from "./ToolDetailDialog";
 import { checkoutProject } from "./checkout";
 import { PluginAppearanceRows } from "./PluginAppearanceRows";
+import { pluginViews } from "./views";
 import { PluginSurfaceRows } from "./PluginSurfaceRows";
 import {
   PluginOverview,
@@ -76,7 +77,13 @@ import {
   type Prepared,
   type Snapshot,
 } from "./installSource";
-import { pluginManagement, runningPlugin, usePlugins, usePluginState } from "./registry";
+import {
+  pluginCompatibilityError,
+  pluginManagement,
+  runningPlugin,
+  usePlugins,
+  usePluginState,
+} from "./registry";
 
 const PluginDiffView = lazy(() => import("./PluginDiffView"));
 
@@ -86,7 +93,7 @@ type DetailTab = "Overview" | "Source" | "Settings";
 type UpdateViewTab = "Changes" | "Preview";
 
 function canToggle(row: PluginRow) {
-  return row.enabled || row.apiVersion === 1;
+  return row.enabled || !pluginCompatibilityError(row);
 }
 
 function status(row: PluginRow) {
@@ -222,6 +229,7 @@ export function PluginsPanel() {
     null,
   );
   const [updateTab, setUpdateTab] = useState<UpdateViewTab>("Changes");
+  const incompatibleUpdate = pendingUpdate && pluginCompatibilityError(pendingUpdate.item);
   const [updateTrusted, setUpdateTrusted] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState<string | null>(null);
   const updateController = useRef<AbortController | null>(null);
@@ -428,6 +436,12 @@ export function PluginsPanel() {
         {(error || (!panel && !removal && failure)) && (
           <p className="px-4 py-2 text-sm text-destructive" role="alert">
             {error || failure}
+          </p>
+        )}
+        {!!rejected?.length && (
+          <p className="px-4 py-2 text-sm">
+            Use Install plugin to review a new copy with the same ID. You can replace a stored copy
+            without uninstalling it first.
           </p>
         )}
         {rejected?.map((id) => (
@@ -768,7 +782,7 @@ export function PluginsPanel() {
                             </Badge>
                           )}
                           <Badge size="sm" variant="outline">
-                            {pendingUpdate.item.format === "html" ? "HTML surface" : "JavaScript"}
+                            {pendingUpdate.item.format === "html" ? "HTML view" : "JavaScript"}
                           </Badge>
                         </div>
                       </div>
@@ -822,18 +836,23 @@ export function PluginsPanel() {
                       )}
 
                       <PluginUses item={pendingUpdate.item} previous={selected} />
+                      {incompatibleUpdate && (
+                        <p role="alert" className="text-sm text-destructive">
+                          {incompatibleUpdate}
+                        </p>
+                      )}
                       <p className="rounded-lg border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
                         {!selected.enabled
                           ? "This plugin is off and stays off after the update. You can review it again when you turn it on."
                           : pendingUpdate.item.format === "html"
-                            ? "HTML surfaces replace immediately on update. Review the diff before applying."
+                            ? "HTML views reload immediately on update. Review the diff before applying."
                             : "JavaScript updates run with full frontend privileges. Review every changed line before applying."}
                       </p>
 
                       <label className="flex cursor-pointer items-start gap-2.5 text-xs">
                         <Checkbox
                           checked={updateTrusted}
-                          disabled={saving}
+                          disabled={saving || !!incompatibleUpdate}
                           onCheckedChange={(checked) => setUpdateTrusted(checked === true)}
                         />
                         <span className="leading-snug">
@@ -844,7 +863,7 @@ export function PluginsPanel() {
                       <div className="flex flex-wrap gap-2">
                         <Button
                           size="sm"
-                          disabled={disabled || !updateTrusted}
+                          disabled={disabled || !!incompatibleUpdate || !updateTrusted}
                           onClick={() => void applyPendingUpdate()}
                         >
                           {saving ? "Updating…" : "Apply update"}
@@ -891,7 +910,7 @@ export function PluginsPanel() {
                             </Badge>
                           )}
                           <Badge size="sm" variant="outline">
-                            {selected.format === "html" ? "HTML surface" : "JavaScript"}
+                            {selected.format === "html" ? "HTML view" : "JavaScript"}
                           </Badge>
                         </div>
                       </div>
@@ -928,7 +947,7 @@ export function PluginsPanel() {
                       <PluginUses item={selected} />
                       <p className="rounded-lg border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
                         {selected.format === "html"
-                          ? "Only enable HTML from an author you trust. This surface can run scripts in a sandbox. WebRTC may allow network connections beyond the listed APIs."
+                          ? "Only enable HTML from an author you trust. This view can run scripts in a sandbox. WebRTC may allow network connections beyond the listed APIs."
                           : "Only enable code you trust. Plugins can read conversations, access environments and run commands."}
                       </p>
                       {selected.error && (
@@ -1026,9 +1045,10 @@ export function PluginsPanel() {
 
                     {selected.format === "html" && (
                       <div className="space-y-1.5 rounded-lg border bg-muted/20 p-4 text-sm">
-                        <p className="font-medium">Thread surface</p>
+                        <p className="font-medium">HTML view</p>
                         <p className="text-xs text-muted-foreground">
-                          Open this surface from a thread’s right panel once enabled.
+                          Open it from the right panel menu or add a sidebar shortcut in this
+                          plugin’s settings.
                         </p>
                         <p className="break-all text-xs text-muted-foreground">
                           Requested API origins: {selected.connect?.join(", ") || "None (offline)"}
@@ -1059,8 +1079,10 @@ export function PluginsPanel() {
                               <dd>{selected.version}</dd>
                             </>
                           )}
+                          <dt>Minimum frontend</dt>
+                          <dd>{selected.minFrontendVersion}</dd>
                           <dt>Format</dt>
-                          <dd>{selected.format === "html" ? "HTML surface" : "JavaScript"}</dd>
+                          <dd>{selected.format === "html" ? "HTML view" : "JavaScript"}</dd>
                           <dt>Source</dt>
                           <dd className="break-all">
                             {selected.source ? (
@@ -1113,12 +1135,12 @@ export function PluginsPanel() {
                               <SettingsPanel />
                             </section>
                           )}
-                          {Boolean(active.contribute?.surfaces?.length) && (
+                          {Boolean(pluginViews(active).length) && (
                             <section className="space-y-3 rounded-lg border p-4">
-                              <h3 className="text-sm font-medium">Surfaces</h3>
+                              <h3 className="text-sm font-medium">Views</h3>
                               <p className="text-xs text-muted-foreground">
-                                Checked surfaces appear in the right panel’s add menu. Unchecking
-                                one closes it.
+                                Choose where to open each view. Removing the last way to open a
+                                panel tab closes it in every chat.
                               </p>
                               <PluginSurfaceRows plugin={active} />
                             </section>

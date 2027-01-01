@@ -1,12 +1,12 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useRightPanelStore } from "~/rightPanelStore";
-import type { PluginSurfaceProps } from "./types";
+import type { PluginViewProps } from "./types";
 import * as registry from "./registry";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";
 import { HtmlPluginFrame } from "./HtmlPluginFrame";
-import PluginSurface from "./PluginSurface";
-import { type PluginSurfaceId } from "./surfaces";
+import PluginSurface, { ViewContent } from "./PluginSurface";
+import { pluginViews, type PluginSurfaceId } from "./views";
 import { htmlPluginPolicy } from "./htmlPluginDocument";
 
 import { validatePlugins } from "./validate";
@@ -20,23 +20,32 @@ const workspace = {
 };
 
 it("opens a React surface with the thread checkout only when visited", () => {
-  const Component = vi.fn((_props: PluginSurfaceProps) => <section>Workspace</section>);
-  const plugin = { id: "editor", contribute: { surface: { title: "Editor", Component } } };
+  const Component = vi.fn((_props: PluginViewProps) => <section>Workspace</section>);
+  const plugin = {
+    id: "editor",
+    contribute: {
+      views: [
+        { id: "main", needsChat: true, places: ["panel"] as const, title: "Editor", Component },
+      ],
+    },
+  };
   validatePlugins([plugin]);
   expect(() =>
     validatePlugins([
       { ...plugin, htmlSurface: { title: "Other", html: "", revision: "1", connect: [] } },
     ]),
-  ).toThrow(/conflicting/);
+  ).toThrow(/Invalid views/);
   const mock = vi.spyOn(registry, "usePlugins").mockReturnValue([plugin]);
   try {
     const render = (active: boolean) =>
-      renderToStaticMarkup(<PluginSurface {...workspace} id="plugin:editor" active={active} />);
+      renderToStaticMarkup(
+        <PluginSurface {...workspace} id="plugin:editor/main" active={active} />,
+      );
     expect(render(false)).toBe("");
     expect(Component).not.toHaveBeenCalled();
     render(true);
     const props = Component.mock.calls[0]![0];
-    expect(props).toMatchObject({ ...workspace, active: true });
+    expect(props).toMatchObject({ chat: workspace, active: true, place: "panel" });
     const open = vi.spyOn(useRightPanelStore.getState(), "openFile").mockImplementation(() => {});
     try {
       for (const path of [
@@ -48,18 +57,18 @@ it("opens a React surface with the thread checkout only when visited", () => {
         "./file",
         "",
       ]) {
-        expect(() => props.openWorkspaceFile!(path)).toThrow(/workspace-relative/);
+        expect(() => props.chat!.openWorkspaceFile!(path)).toThrow(/workspace-relative/);
       }
       expect(open).not.toHaveBeenCalled();
-      props.openWorkspaceFile!("src/app.ts");
+      props.chat!.openWorkspaceFile!("src/app.ts");
       expect(open).toHaveBeenCalledWith(
         { environmentId: workspace.environmentId, threadId: workspace.threadId },
         "src/app.ts",
       );
       renderToStaticMarkup(
-        <PluginSurface {...workspace} workspaceRoot={undefined} id="plugin:editor" active />,
+        <PluginSurface {...workspace} workspaceRoot={undefined} id="plugin:editor/main" active />,
       );
-      expect(Component.mock.calls.at(-1)?.[0].openWorkspaceFile).toBeUndefined();
+      expect(Component.mock.calls.at(-1)?.[0].chat?.openWorkspaceFile).toBeUndefined();
     } finally {
       open.mockRestore();
     }
@@ -120,12 +129,22 @@ it("isolates page contents and network grants across HTML surfaces", () => {
   const mock = vi.spyOn(registry, "usePlugins").mockReturnValue(plugins);
   const render = (id: PluginSurfaceId, active = true) =>
     renderToStaticMarkup(<PluginSurface {...workspace} id={id} active={active} />);
-  expect(render("plugin:github-dashboard", false)).toBe("");
-  const active = render("plugin:counter");
+  expect(render("plugin:github-dashboard/main", false)).toBe("");
+  const active = render("plugin:counter/main");
 
+  const dialog = renderToStaticMarkup(
+    <ViewContent
+      surface={pluginViews(plugins[0]!)[0]!}
+      active
+      chat={null}
+      close={vi.fn()}
+      id="plugin:counter/main"
+    />,
+  );
+  expect(dialog).toBe(active);
   expect(active).toContain("Offline test");
   expect(active).not.toContain("api.github.com");
-  const github = render("plugin:github-dashboard");
+  const github = render("plugin:github-dashboard/main");
   expect(github).toContain("connect-src https://api.github.com");
   expect(github).toContain("Online test");
   expect(github).not.toContain("Offline test");

@@ -10,7 +10,7 @@ import { Button } from "../ui/button";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { useSidebarActions } from "~/plugins/sidebarActions";
+import { useSidebarActions } from "~/plugins/views";
 
 export function SidebarNavigationSettings() {
   const gt = useGT();
@@ -22,7 +22,7 @@ export function SidebarNavigationSettings() {
   const pluginActions = useSidebarActions();
   const labels = [
     ...visible.map((entry) => m(NAVIGATION_ENTRY_LABELS[entry])),
-    ...pluginActions.visible.map(({ action }) => action.label),
+    ...pluginActions.visible.map(({ view }) => view.title),
   ];
   const summary =
     labels.length > 0
@@ -39,12 +39,12 @@ export function SidebarNavigationSettings() {
         </T>
       }
       resetAction={
-        hidden.length > 0 || pluginActions.visible.length < pluginActions.actions.length ? (
+        hidden.length > 0 || pluginActions.changed ? (
           <SettingResetButton
-            ariaLabel={gt`Show all navigation entries`}
+            ariaLabel={pluginActions.resetLabel}
             onClick={() => {
               setHidden([]);
-              pluginActions.showAll();
+              pluginActions.reset();
             }}
           />
         ) : null

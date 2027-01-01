@@ -1,5 +1,6 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import { compatibilityError } from "../src/plugins/releaseVersion.ts";
 import { jsEntry, parsePacks } from "../src/plugins/catalog.ts";
 import { checkImports } from "../src/plugins/hostImports.ts";
 import { pluginMetadata, jsLimit } from "../src/plugins/package.ts";
@@ -40,6 +41,8 @@ roots.set("templates/react-surface", "react-surface");
 for (const [root, name] of roots) {
   try {
     const plugin = pluginMetadata(read(root + "/plugin.json"));
+    const issue = compatibilityError(plugin.minFrontendVersion, version);
+    if (issue) throw Error(issue);
     if (name && plugin.id !== name) throw Error("Manifest name differs from " + name);
     if (plugin.format === "html") {
       console.log(`SKIP ${plugin.id} (HTML)`);

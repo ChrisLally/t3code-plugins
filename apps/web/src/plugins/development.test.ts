@@ -78,7 +78,13 @@ it("serializes concurrent saves and skips a queued check when its source disconn
     .mockReturnValueOnce(first.promise)
     .mockResolvedValue(undefined);
   const controller = new AbortController();
-  const row = { id: "one", revision: "old", enabled: true, apiVersion: 1, files: [] };
+  const row = {
+    id: "one",
+    revision: "old",
+    enabled: true,
+    minFrontendVersion: "0.0.0-20270101.25",
+    files: [],
+  };
   const next = {
     item: { ...row, revision: "new" },
     snapshot: { manifest: "", source: "VM", code: "" },

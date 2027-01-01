@@ -40,7 +40,7 @@ export async function load(item: Installed, signal?: AbortSignal) {
       meta.author !== item.author ||
       meta.license !== item.license ||
       meta.repository !== item.repository ||
-      meta.apiVersion !== item.apiVersion ||
+      meta.minFrontendVersion !== item.minFrontendVersion ||
       JSON.stringify(meta.connect) !== JSON.stringify(item.connect)
     )
       throw Error("HTML metadata differs from the approved manifest. Refresh plugins.");

@@ -3,6 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import { compatibilityError } from "../src/plugins/releaseVersion.ts";
 import { jsEntry, htmlEntry, parseCatalog, presentationImages } from "../src/plugins/catalog.ts";
 import {
   inspectPackage,
@@ -213,6 +214,8 @@ async function main([command, arg, extra]) {
     : { installation: NodeCrypto.randomBytes(16).toString("hex"), items: [] };
   const put = async (dir, origin = {}) => {
     const entry = await inspect(dir, origin.source);
+    const issue = compatibilityError(entry.minFrontendVersion, process.env.VITE_PLUGINS_RELEASE);
+    if (issue) throw Error(issue);
     if (origin.expected && origin.expected !== entry.id) throw Error("Update changed plugin ID");
     const existing = state.items.find((item) => item.id === entry.id);
     if (existing && NodePath.resolve(web, existing.path) !== NodePath.resolve(dir))

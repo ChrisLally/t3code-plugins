@@ -9,7 +9,8 @@ import { useHiddenNavigationEntries } from "~/hooks/useHiddenNavigationEntries";
 import { PluginSidebarActionItems } from "./PluginSidebarActions";
 import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
-import { Menu, MenuCheckboxItem, MenuPopup } from "~/components/ui/menu";
+import { useNavigate } from "@tanstack/react-router";
+import { MenuItem, Menu, MenuCheckboxItem, MenuPopup } from "~/components/ui/menu";
 
 const NAVIGATION_ENTRY_ICONS = {
   pullRequests: PullRequestGlyph.pullRequest,
@@ -19,6 +20,7 @@ const NAVIGATION_ENTRY_ICONS = {
 
 export function NavigationEntryItems() {
   const m = useMessages();
+  const navigate = useNavigate();
   const [hidden, setHidden] = useHiddenNavigationEntries();
   return (
     <>
@@ -44,6 +46,9 @@ export function NavigationEntryItems() {
         );
       })}
       <PluginSidebarActionItems />
+      <MenuItem onClick={() => void navigate({ to: "/settings/plugins" })}>
+        Manage plugin views…
+      </MenuItem>
     </>
   );
 }

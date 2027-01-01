@@ -7,6 +7,10 @@ seo:
 
 Open **Settings → Plugins → Install plugin** and choose a source.
 
+If a plugin needs a newer frontend, update it in **Settings → About** first. For a stored plugin from before the switch to views, choose **Install plugin** and review the updated copy with the same ID. You can replace it without uninstalling. Save any local code edits before replacing it.
+
+Under **Settings → Plugins → your plugin → Settings → Views**, choose which views appear in the right panel menu and sidebar. A sidebar shortcut can open a panel tab even if it’s hidden from the menu. Removing both ways to open a tab closes it across chats. Right-click the sidebar row and choose **Manage plugin views…** to find shortcuts again.
+
 | Source           | What to select                                        |
 | ---------------- | ----------------------------------------------------- |
 | **Browse**       | A plugin from a [saved catalog](./plugins-catalog.md) |

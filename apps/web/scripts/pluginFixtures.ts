@@ -25,7 +25,7 @@ export function writePluginFixture(dir: string, id = "project-notes", html = fal
   const dark = pluginNamespace + "/screenshots/counter-dark.png";
   const manifest = {
     id,
-    apiVersion: 1,
+    minFrontendVersion: "0.0.0-20270101.25",
     icon: { mask: pluginNamespace + "/mark.png" },
     ...(html ? { format: "html", title: "Counter", screenshots: [{ light, dark }] } : {}),
   };

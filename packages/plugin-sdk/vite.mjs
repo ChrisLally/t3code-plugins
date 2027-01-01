@@ -440,34 +440,52 @@ function previewModule(root, entry, preview) {
   if (relative.startsWith(".." + NodePath.sep) || NodePath.isAbsolute(relative)) {
     throw new Error("The preview entry must be inside the Vite project root.");
   }
-  const context = {
-    active: true,
-    environmentId: "preview",
-    threadId: "preview",
-    projectId: "preview",
-    projectName: "Preview",
-    workspaceRoot: undefined,
-    ...preview?.context,
-  };
+  const context =
+    preview?.context === null
+      ? null
+      : {
+          environmentId: "preview",
+          threadId: "preview",
+          projectId: "preview",
+          projectName: "Preview",
+          workspaceRoot: undefined,
+          ...preview?.context,
+        };
   return `
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import activate from ${JSON.stringify("./" + relative.split(NodePath.sep).join("/"))};
 
 const plugin = activate({React});
-const surface = plugin?.contribute?.surface;
-const container = document.getElementById("root");
-if (!surface?.Component) {
-  container.textContent = "This preview requires a React plugin with contribute.surface.Component.";
-  throw new Error(container.textContent);
-}
-document.title = surface.title + " · Plugin preview";
+const views = plugin?.contribute?.views;
+if (!views?.length) throw Error("Preview requires at least one React view.");
 const tab = document.getElementById("__t3_tab_title");
-if (tab) tab.textContent = surface.title;
 const project = document.getElementById("__t3_project_title");
-if (project && ${JSON.stringify(context.projectName)}) project.textContent = ${JSON.stringify(context.projectName)};
+const chat = ${JSON.stringify(context)};
+if (chat?.projectName) project.textContent = chat.projectName;
+const container = document.getElementById("root");
 const root = createRoot(container);
-root.render(React.createElement(surface.Component, ${JSON.stringify(context)}));
+const picker = document.createElement("select");
+picker.setAttribute("aria-label","Preview view and container");
+const options = views.flatMap(view => ["panel","dialog"].filter(place=>view.places.includes(place)).map(place=>({view,place})));
+for(const {view,place} of options) picker.add(new Option(view.title+" · "+place));
+if(options.length>1){
+ container.before(picker);
+ picker.style.cssText="align-self:flex-start;color:inherit;background:var(--background);padding:4px";
+}
+function render(){
+ const {view,place}=options[picker.selectedIndex];
+ tab.textContent=view.title;
+ document.title=view.title+" · Plugin preview";
+ const props={chat,place,active:true,key:view.id+place};
+ if(view.needsChat && !chat) return root.render("This view requires a preview chat.");
+ if(place==="panel") return root.render(React.createElement(view.Component,props));
+ const close=()=>root.render(React.createElement("button",{onClick:render},"Reopen dialog"));
+ root.render(React.createElement("dialog",{open:true,style:{position:"fixed",inset:0,margin:"auto",width:"min(90vw, 40rem)",maxHeight:"80vh",overflow:"auto",background:"var(--background)",color:"inherit",border:"1px solid var(--border)"}},
+ React.createElement("button",{onClick:close},"Close"),React.createElement(view.Component,{...props,close})));
+}
+picker.onchange=render;
+render();
 if (import.meta.hot) import.meta.hot.dispose(() => root.unmount());
 `;
 }

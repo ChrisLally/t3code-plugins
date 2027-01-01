@@ -65,7 +65,7 @@ import {
   type Prepared,
   type Source,
 } from "./installSource";
-import { pluginManagement, usePluginState } from "./registry";
+import { pluginCompatibilityError, pluginManagement, usePluginState } from "./registry";
 
 type SourceTab = "Browse" | "GitHub" | "Local folder" | "Environment";
 
@@ -442,6 +442,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
   }
 
   const item = review?.item;
+  const incompatible = item && pluginCompatibilityError(item);
   const existing = item ? rows.find((row) => row.id === item.id) : undefined;
   const reserved = !!item && existing && !existing.clientInstalled;
 
@@ -578,7 +579,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-medium">Review installation</h3>
                       <Badge size="sm" variant="outline">
-                        {item.format === "html" ? "HTML surface" : "JavaScript"}
+                        {item.format === "html" ? "HTML view" : "JavaScript"}
                       </Badge>
                       {existing && !reserved && (
                         <Badge size="sm" variant="secondary">
@@ -635,6 +636,11 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                           </p>
                         )}
                         <PluginUses item={item} />
+                        {incompatible && (
+                          <p role="alert" className="text-sm text-destructive">
+                            {incompatible}
+                          </p>
+                        )}
                         <p className="rounded-lg border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
                           {item.format === "html"
                             ? "Scripts run inside a nested sandboxed frame. WebRTC may allow network connections beyond the listed API origins. Only install from an author you trust."
@@ -643,7 +649,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                         <label className="flex cursor-pointer items-start gap-2.5 text-xs">
                           <Checkbox
                             checked={trusted}
-                            disabled={installing}
+                            disabled={installing || !!incompatible}
                             onCheckedChange={(checked) => setTrusted(checked === true)}
                           />
                           <span className="leading-snug wrap-anywhere">
@@ -660,7 +666,7 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                         <div className="flex flex-wrap items-center gap-2">
                           <Button
                             size="sm"
-                            disabled={disabled || !trusted}
+                            disabled={disabled || !!incompatible || !trusted}
                             onClick={() => void install()}
                           >
                             {installing

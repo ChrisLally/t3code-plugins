@@ -5,6 +5,7 @@ import { fixtureManifest, temporaryCatalog } from "../../scripts/pluginFixtures"
 import { preparedToPackage } from "./inspectablePackage";
 import { activateSnapshot } from "./loader";
 import { expect, it, vi, afterEach, onTestFinished } from "vite-plus/test";
+vi.stubEnv("VITE_PLUGINS_RELEASE", "0.0.0-20270101.25");
 import {
   checkPluginUpdate,
   ownerChange,
@@ -59,7 +60,12 @@ it("keeps existing reviewed copies without switching their update source to GitH
   const snapshot = {
     source: "Bundled examples/counter",
     manifest: JSON.stringify(
-      fixtureManifest({ id: "counter", apiVersion: 1, format: "html", title: "Counter" }),
+      fixtureManifest({
+        id: "counter",
+        minFrontendVersion: "0.0.0-20270101.25",
+        format: "html",
+        title: "Counter",
+      }),
     ),
     code: "<p>Existing copy</p>",
   };
@@ -137,7 +143,12 @@ it("reviews the exact local files and rejects unsupported formats", async () => 
   const file = (name: string, text: string) =>
     Object.assign(new File([text], name), { webkitRelativePath: "my folder/" + name });
   const manifest = JSON.stringify(
-    fixtureManifest({ id: "local", version: "1", apiVersion: 1, author: "Ada" }),
+    fixtureManifest({
+      id: "local",
+      version: "1",
+      minFrontendVersion: "0.0.0-20270101.25",
+      author: "Ada",
+    }),
   );
   const prepared = await inspectSource(
     folderSource([
@@ -190,7 +201,7 @@ it("pins a GitHub tree to a commit before reading the files", async () => {
         fixtureManifest({
           id: "counter",
           version: "1",
-          apiVersion: 1,
+          minFrontendVersion: "0.0.0-20270101.25",
           format: "html",
           title: "Counter",
           screenshots: [
@@ -279,7 +290,14 @@ it("binds stored pages to approvals, rejects changes and never overwrites checko
   const { records, choices } = mockClientStorage();
   vi.stubGlobal("fetch", async () =>
     Response.json({
-      entries: [{ id: "demo", revision: "a".repeat(64), apiVersion: 1, files: [jsEntry] }],
+      entries: [
+        {
+          id: "demo",
+          revision: "a".repeat(64),
+          minFrontendVersion: "0.0.0-20270101.25",
+          files: [jsEntry],
+        },
+      ],
       installation: "e".repeat(32),
     }),
   );
@@ -290,7 +308,7 @@ it("binds stored pages to approvals, rejects changes and never overwrites checko
       fixtureManifest({
         id: "sample",
         version: "1",
-        apiVersion: 1,
+        minFrontendVersion: "0.0.0-20270101.25",
         format: "html",
         title: "Sample",
       }),
@@ -316,6 +334,15 @@ it("binds stored pages to approvals, rejects changes and never overwrites checko
     contents: entry.snapshot.code,
   });
   expect(records.get("sample")?.snapshot.code).toBe(entry.snapshot.code);
+  const future = await prepareSnapshot({
+    ...entry.snapshot,
+    manifest: entry.snapshot.manifest.replace("20270101.25", "20270101.26"),
+  });
+  await expect(pluginManagement.install(future, entry.item.revision)).rejects.toThrow(
+    /20270101.26.*20270101.25/,
+  );
+  expect(records.get("sample")?.revision).toBe(entry.item.revision);
+  expect(getRegisteredPlugins()[0]?.htmlSurface?.html).toBe(entry.snapshot.code);
   await pluginManagement.install(changed, entry.item.revision);
   await expect(
     pluginManagement.proposeEdit("sample", entry.item.revision, htmlEntry, "old"),
@@ -324,6 +351,15 @@ it("binds stored pages to approvals, rejects changes and never overwrites checko
   expect(records.get("sample")?.snapshot.code).toBe(changed.snapshot.code);
   await expect(pluginManagement.remove("demo")).rejects.toThrow(/installed on this client/);
   expect(getRegisteredPlugins()[0]?.htmlSurface?.html).toBe(changed.snapshot.code);
+  const old = records.get("sample")!;
+  old.snapshot.manifest = old.snapshot.manifest.replace(
+    '"minFrontendVersion":"0.0.0-20270101.25"',
+    '"apiVersion":1',
+  );
+  await pluginManagement.refresh();
+  expect(pluginSnapshot().rejected).toEqual(["sample"]);
+  await pluginManagement.install(entry);
+  expect(getRegisteredPlugins()[0]?.htmlSurface?.html).toBe(entry.snapshot.code);
   records.get("sample")!.snapshot.code = "tampered";
   await pluginManagement.refresh();
   expect(pluginSnapshot().rejected).toEqual(["sample"]);
@@ -383,7 +419,7 @@ it("validates screenshot magic bytes, rejects spoofed or missing images, and loa
     fixtureManifest({
       id: "visual",
       version: "1.0.0",
-      apiVersion: 1,
+      minFrontendVersion: "0.0.0-20270101.25",
       format: "html",
       title: "Visual",
       screenshots: [
@@ -474,7 +510,7 @@ it("records origin metadata and checks catalog and direct GitHub sources for upd
     fixtureManifest({
       id: "demo",
       version: "1.0.0",
-      apiVersion: 1,
+      minFrontendVersion: "0.0.0-20270101.25",
       format: "html",
       title: "Demo",
     }),
@@ -542,7 +578,14 @@ it("preserves a declared local icon through review and rejects substituted or ex
     label: "sample",
     read: async (path: string) =>
       path === "plugin.json"
-        ? JSON.stringify(fixtureManifest({ id: "sample", title: "Sample UI", icon, apiVersion: 1 }))
+        ? JSON.stringify(
+            fixtureManifest({
+              id: "sample",
+              title: "Sample UI",
+              icon,
+              minFrontendVersion: "0.0.0-20270101.25",
+            }),
+          )
         : path === jsEntry
           ? "export default function activate() {}"
           : undefined,
@@ -597,7 +640,9 @@ it("preserves a declared local icon through review and rejects substituted or ex
 
 it("stages edits to an installed copy without changing its identity or update origin", async () => {
   const current = {
-    manifest: JSON.stringify(fixtureManifest({ id: "notes", apiVersion: 1 })),
+    manifest: JSON.stringify(
+      fixtureManifest({ id: "notes", minFrontendVersion: "0.0.0-20270101.25" }),
+    ),
     code: "export default function activate(){return {id:'notes'}}",
     source: "GitHub",
     origin: { kind: "github" as const, ...identity, url: "https://github.com/example/notes" },
@@ -636,7 +681,12 @@ it("matches plugin origins only to corresponding project directories", () => {
 
 it("reads only the T3 namespace and reports unsupported top-level fields", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  const pkg = fixtureManifest({ id: "sample", title: "Sample", author: "Author", apiVersion: 1 });
+  const pkg = fixtureManifest({
+    id: "sample",
+    title: "Sample",
+    author: "Author",
+    minFrontendVersion: "0.0.0-20270101.25",
+  });
   const result = await prepareSnapshot({
     source: "folder",
     manifest: JSON.stringify({
@@ -668,17 +718,34 @@ it.each([
   { author: "wrong type" },
   { repository: "javascript:alert(1)" },
   { repository: "http://example.com/repo" },
-  { extensions: { "org.example.other": { apiVersion: 1 } } },
-  { extensions: { [pluginNamespace]: { apiVersion: 2 } } },
-  { extensions: { [pluginNamespace]: { apiVersion: 1, icon: "outside.png" } } },
-  { extensions: { [pluginNamespace]: { apiVersion: 1, uses: ["unknown"] } } },
+  { extensions: { "org.example.other": { minFrontendVersion: "0.0.0-20270101.25" } } },
+  { extensions: { [pluginNamespace]: { minFrontendVersion: "bad" } } },
+  {
+    extensions: {
+      [pluginNamespace]: { minFrontendVersion: "0.0.0-20270101.25", icon: "outside.png" },
+    },
+  },
+  {
+    extensions: {
+      [pluginNamespace]: { minFrontendVersion: "0.0.0-20270101.25", uses: ["unknown"] },
+    },
+  },
   {
     displayName: "Page",
-    extensions: { [pluginNamespace]: { apiVersion: 1, format: "html", uses: ["network"] } },
+    extensions: {
+      [pluginNamespace]: {
+        minFrontendVersion: "0.0.0-20270101.25",
+        format: "html",
+        uses: ["network"],
+      },
+    },
   },
 ])("rejects unsupported packages before fetching code %j", async (invalid) => {
   const read = vi.fn(async () =>
-    JSON.stringify({ ...fixtureManifest({ id: "demo", apiVersion: 1 }), ...invalid }),
+    JSON.stringify({
+      ...fixtureManifest({ id: "demo", minFrontendVersion: "0.0.0-20270101.25" }),
+      ...invalid,
+    }),
   );
   await expect(inspectSource({ label: "test", read })).rejects.toThrow();
   expect(read).toHaveBeenCalledTimes(1);
@@ -695,7 +762,12 @@ it("binds development mode to the environment package and stops on edits and opt
     label: "VM",
   };
   const manifest = JSON.stringify(
-    fixtureManifest({ id: "demo", apiVersion: 1, format: "html", title: "Demo" }),
+    fixtureManifest({
+      id: "demo",
+      minFrontendVersion: "0.0.0-20270101.25",
+      format: "html",
+      title: "Demo",
+    }),
   );
   const first = await prepareSnapshot({ source: "VM", origin, manifest, code: "first" });
   await pluginManagement.install(first);
@@ -707,7 +779,9 @@ it("binds development mode to the environment package and stops on edits and opt
   expect(developmentAction(enabled, second)).toBe("apply");
   const js = await prepareSnapshot({
     ...first.snapshot,
-    manifest: JSON.stringify(fixtureManifest({ id: "demo", apiVersion: 1 })),
+    manifest: JSON.stringify(
+      fixtureManifest({ id: "demo", minFrontendVersion: "0.0.0-20270101.25" }),
+    ),
     code: "export default function activate() {}",
   });
   expect(developmentAction(enabled, js)).toBe("review");
@@ -721,7 +795,7 @@ it("binds development mode to the environment package and stops on edits and opt
       manifest: JSON.stringify(
         fixtureManifest({
           id: "demo",
-          apiVersion: 1,
+          minFrontendVersion: "0.0.0-20270101.25",
           format: "html",
           title: "Demo",
           connect: ["https://api.github.com"],

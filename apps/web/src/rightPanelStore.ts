@@ -1,4 +1,4 @@
-import { watchPluginTabs, type PluginSurfaceId } from "./plugins/surfaces";
+import { watchPluginTabs, type PluginSurfaceId } from "./plugins/views";
 import {
   parseScopedThreadKey,
   scopedThreadKey,
@@ -863,7 +863,7 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                     // Also drops kinds this build does not know, such as one a newer build saved.
                     if (!(RIGHT_PANEL_KINDS as ReadonlyArray<unknown>).includes(kind)) return [];
                     if (surface.kind === "plugin") {
-                      return /^plugin:[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9][a-z0-9-]*)?$/.test(
+                      return /^plugin:[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9][a-z0-9-]*)$/.test(
                         surface.id,
                       )
                         ? [{ kind: "plugin", id: surface.id }]

@@ -14,7 +14,7 @@ Create a folder with this `plugin.json`.
   "displayName": "Hello tools",
   "extensions": {
     "com.christopherlally.t3code-plugins": {
-      "apiVersion": 1
+      "minFrontendVersion": "0.0.0-20270101.25"
     }
   }
 }
@@ -68,47 +68,47 @@ export default function activate({ React }) {
 
 `PluginChatHeaderProps` supplies `environmentId`, `threadId`, `contextTokens`, `contextLimit` and `promptCacheExpiresAt`. Each usage value can be `null`. Zero is a valid token count. The cache timestamp is an estimate on the environment’s clock. Hide expired values and pause timers while the document is hidden. Keep controls keyboard accessible and short enough to share the scrollable header with other plugins.
 
-## Sidebar icons
-
-Add icons to the row at the bottom of the main sidebar with `contribute.sidebarActions`. Each entry has an `id`, a `label`, an `icon` component and what it `opens`.
-
-```js
-sidebarActions: [
-  { id: "log", label: "Decisions", icon: LogIcon, opens: { surface: "log" } },
-  { id: "note", label: "Quick note", icon: NoteIcon, opens: { Dialog: QuickNote } },
-];
-```
-
-- **`surface`** opens one of your own right-panel tabs in the current chat. Use an ID from `contribute.surfaces`, or `true` for a single `contribute.surface`. The icon is unavailable until a chat is open and disappears if the user turns that tab off.
-- **`Dialog`** renders your component inside a host dialog titled with the label. It receives `activeThread`, which can be `null`, and `close`.
-
-The host draws the button and tooltip. It shows up to three plugin icons and moves the rest into a menu. Users can hide any of them by right-clicking the row or under **Settings → General → Sidebar → Navigation entries**. Keep another way to reach important features. Older frontends ignore `sidebarActions`. HTML plugins cannot add sidebar icons.
-
 ## Appearance toggles
 
 A JavaScript plugin can contribute `appearanceToggles` with an `id`, `title`, `description`, optional `searchTerms`, a `layout` key and a `css` string. The host shows the same switch in Appearance and plugin settings. It applies the stylesheet only while the plugin and switch are enabled. The saved preference belongs to the installation, plugin ID and toggle ID.
 
 Use the same layout key for mutually exclusive changes. Two enabled plugins cannot claim the same key. CSS applies to the whole document, so scope selectors narrowly. [Interface Extras](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/plugins/interface-extras/com.christopherlally.t3code-plugins/index.js) targets `[data-slot="settings-sidebar-search"]` when the search field is visible.
 
-## React thread surface
+## Views
 
-Register one tab per thread with `contribute.surface`. Users open it from the right panel’s surface menu. Its tab ID is `plugin:<plugin-id>`. The host mounts the component on first activation and keeps it mounted across tab switches. Pause background work while inactive. A change of thread, environment, project ID or workspace root resets component state.
+Declare each view once in `contribute.views`. Users choose where to open it under **Settings → Plugins → your plugin → Settings → Views**. They can also right-click the sidebar row to hide shortcuts or restore ones shown by default.
 
 ```js
 export default function activate({ React }) {
-  function Outline({ active, workspaceRoot, projectName }) {
-    if (!active) return null;
-    return React.createElement("p", null, workspaceRoot ?? projectName ?? "No workspace");
+  function Project({ chat }) {
+    return React.createElement("p", null, chat.projectName ?? "No project");
+  }
+  function Help({ place, close }) {
+    return place === "dialog"
+      ? React.createElement("button", { onClick: close }, "Dismiss help")
+      : React.createElement("p", null, "Select a chat to see its project.");
   }
   return {
-    id: "outline",
-    contribute: { surface: { title: "Outline", Component: Outline } },
+    id: "project-guide",
+    contribute: {
+      views: [
+        { id: "project", title: "Project", Component: Project, places: ["panel"], needsChat: true },
+        {
+          id: "help",
+          title: "Help",
+          Component: Help,
+          places: ["panel", "dialog"],
+          needsChat: false,
+          defaults: { panel: false, sidebar: true, sidebarOpens: "dialog" },
+        },
+      ],
+    },
   };
 }
 ```
 
-To let users choose between several surfaces, return `contribute.surfaces` with an `id`, `title` and `Component` for each. Set `defaultOn: true` to offer a surface until the user decides. The host adds the checkboxes to the plugin’s settings, saves the choices on this device and closes a surface when it is unchecked. Surface IDs are `plugin:<plugin-id>/<surface-id>`.
+Use a stable lowercase ID with digits or hyphens. A view can supply an `icon` component or inherit the plugin logo. List each supported container once in `places`. Panel support puts a view in the add menu by default. Dialog-only views start in the sidebar. Set individual `defaults` to override these choices. A sidebar shortcut opens the panel when supported unless you specify `sidebarOpens`. It can open a tab even when the view is hidden from the add menu.
 
-See `PluginSurfaceProps` in `t3code-plugins-sdk/types` for the thread and project fields. Use the supplied environment ID and workspace root together for file operations. The root may be a worktree or unavailable. Check file permissions before editing. HTML plugins continue to use their sandboxed frame.
+See `PluginViewProps` in `t3code-plugins-sdk/types`. Use `active` to pause background work. Only dialogs receive `close`. Every panel requires a chat. A dialog with `needsChat: true` closes when its chat changes. Otherwise `chat` can be null.
 
-Active React surfaces with a workspace can call `openWorkspaceFile("src/app.ts")` to open the file in the current thread’s Files panel. Check for the callback before showing an action. Previews, older hosts and surfaces without a workspace may omit it. Pass a workspace-relative path with forward slashes. Absolute paths, home paths and traversal are rejected. Files handles missing files and permission errors on the destination environment.
+Use `chat.environmentId` together with `chat.workspaceRoot`, which can be a worktree or unavailable. Active views can call `chat.openWorkspaceFile?.("src/app.ts")` when available. Pass a workspace-relative path with forward slashes. The host rejects absolute paths, home paths and traversal.

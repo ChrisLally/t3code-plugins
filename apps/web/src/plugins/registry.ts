@@ -1,3 +1,4 @@
+import { compatibilityError } from "./releaseVersion";
 import { clientStore, type ClientRecord } from "./clientStore";
 import {
   clientEditSource,
@@ -27,6 +28,9 @@ import {
   type Installed,
   type Catalog,
 } from "./catalog";
+
+export const pluginCompatibilityError = (item: Pick<Installed, "minFrontendVersion">) =>
+  compatibilityError(item.minFrontendVersion, import.meta.env.VITE_PLUGINS_RELEASE);
 
 export type Row = Installed & {
   development?: string;
@@ -290,6 +294,8 @@ async function installOnClient(
   const { catalog, rows, busy } = runtime.state;
   if (!catalog || busy) throw Error("Wait for the plugin list to refresh.");
   const { item, snapshot } = prepared;
+  const issue = pluginCompatibilityError(item);
+  if (issue) throw Error(issue);
   if (rows.some((row) => row.id === item.id && !row.clientInstalled))
     throw Error("This plugin ID belongs to the checkout. Manage it from there.");
   const prior = rows.find((entry) => entry.id === item.id && entry.clientInstalled);
@@ -347,6 +353,8 @@ async function removeFromClient(id: string) {
 
 export async function togglePlugin(row: Row) {
   if (!runtime.state.catalog || runtime.state.busy || !runtime.state.rows.includes(row)) return;
+  const issue = pluginCompatibilityError(row);
+  if (!row.enabled && issue) throw Error(issue);
   const storageKey = key(runtime.state.catalog.installation, row);
   if (row.enabled) localStorage.removeItem(storageKey);
   else localStorage.setItem(storageKey, approval(row));
@@ -459,9 +467,10 @@ export async function reconcilePlugins(
   // Load independently but resolve ownership in registration order, never completion order.
   const results = await Promise.allSettled(
     ordered.map(async (row) => {
+      const issue = pluginCompatibilityError(row);
+      if (issue) throw Error(issue);
       const prior = loaded.get(row.id);
       if (prior) return prior.plugin;
-      if (row.apiVersion !== 1) throw new Error("Unsupported plugin API version " + row.apiVersion);
       if (!row.enabled) return;
       return withTimeout("Starting " + row.id, (signal) => activate(row, signal));
     }),
@@ -469,6 +478,8 @@ export async function reconcilePlugins(
   for (const [index, row] of ordered.entries()) {
     const prior = loaded.get(row.id);
     try {
+      const result = results[index]!;
+      if (result.status === "rejected") throw result.reason;
       if (!row.enabled) continue;
       if (prior && prior.revision !== row.revision) {
         row.pending = true;
@@ -478,8 +489,6 @@ export async function reconcilePlugins(
         }
         continue;
       }
-      const result = results[index]!;
-      if (result.status === "rejected") throw result.reason;
       const plugin = result.value;
       if (!plugin) throw Error("Plugin factory did not return a plugin.");
       validatePlugins([...next, plugin]);

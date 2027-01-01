@@ -121,6 +121,7 @@ NodeTest.test(
       "scripts/plugins.mjs",
       "src/plugins/catalog.ts",
       "src/plugins/package.ts",
+      "src/plugins/releaseVersion.ts",
     ]) {
       NodeFS.cpSync(new URL("../" + file, import.meta.url), NodePath.join(web, file));
     }
@@ -152,6 +153,7 @@ NodeTest.test(
     const run = (...args) =>
       NodeChildProcess.execFileSync(process.execPath, ["scripts/plugins.mjs", ...args], {
         cwd: web,
+        env: { ...process.env, VITE_PLUGINS_RELEASE: "0.0.0-20270101.25" },
         stdio: "pipe",
       });
     run("install", "sample");

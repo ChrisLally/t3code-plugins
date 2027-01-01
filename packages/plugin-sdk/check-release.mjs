@@ -114,7 +114,7 @@ toastManager.add({data:{threadId:"unbranded"}});
   };
   const plugin = (await import(NodeURL.pathToFileURL(NodePath.join(app, entry)))).default();
   NodeAssert.equal(plugin.id, manifest.name);
-  NodeAssert.equal(typeof plugin.contribute.surface.Component, "function");
+  NodeAssert.equal(typeof plugin.contribute.views[0].Component, "function");
   console.log("Verified preview and production entry for " + plugin.id);
 } finally {
   delete globalThis.__t3PluginHost;

@@ -91,22 +91,25 @@ it("scopes message and selection actions to each plugin and slot", () => {
   }
 });
 
-it("only lets a sidebar action open a dialog or a surface its own plugin declares", () => {
-  const Component = () => null;
-  const check = (opens: unknown, contribute: object = {}) =>
-    validatePlugins([
-      {
-        id: "one",
-        contribute: {
-          ...contribute,
-          sidebarActions: [{ id: "open", label: "Open", icon: Component, opens: opens as never }],
-        },
-      },
-    ]);
-  const surfaces = [{ id: "log", title: "Log", Component }];
-  check({ Dialog: Component });
-  check({ surface: "log" }, { surfaces });
-  check({ surface: true }, { surface: { title: "Log", Component } });
-  for (const opens of [undefined, {}, { surface: "other" }, { surface: true }])
-    expect(() => check(opens, { surfaces })).toThrow(/sidebar action "open" in "one"/i);
+it("rejects unsupported placements and obsolete contributions", () => {
+  const view = {
+    id: "main",
+    title: "View",
+    Component: () => null,
+    places: ["dialog"],
+    needsChat: false,
+  };
+  const check = (contribute: unknown) =>
+    validatePlugins([{ id: "one", contribute: contribute as never }]);
+  check({ views: [view] });
+  for (const invalid of [
+    { places: [] },
+    { places: ["panel", "panel"] },
+    { defaults: { panel: true } },
+    { defaults: { sidebarOpens: "panel" } },
+    { needsChat: 1 },
+  ])
+    expect(() => check({ views: [{ ...view, ...invalid }] })).toThrow(/view/i);
+  expect(() => check({ views: [view, view] })).toThrow(/twice/);
+  expect(() => check({ surface: {} })).toThrow(/surface/);
 });

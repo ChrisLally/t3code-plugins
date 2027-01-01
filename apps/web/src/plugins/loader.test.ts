@@ -14,7 +14,7 @@ const modules = {
 const item: Installed = {
   id: "outline",
   title: "Outline",
-  apiVersion: 1,
+  minFrontendVersion: "0.0.0-20270101.25",
   revision: "",
   files: [jsEntry],
 };

@@ -7,8 +7,8 @@ export interface T3PluginOptions {
     | {
         /** Optional development-only plugin factory, relative to the Vite root. */
         readonly entry?: string;
-        /** Synthetic surface props. These values are public in the development page. */
-        readonly context?: Partial<import("./types.js").PluginSurfaceProps>;
+        /** Synthetic chat fields. These values are public in the development page. */
+        readonly context?: Partial<import("./types.js").PluginChat> | null;
       };
   /** Output path relative to Vite root. Defaults to `"com.christopherlally.t3code-plugins/index.js"`. */
   readonly outFile?: string;

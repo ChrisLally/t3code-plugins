@@ -1,5 +1,6 @@
 import { fixtureManifest } from "../../scripts/pluginFixtures";
 import { expect, it, vi } from "vite-plus/test";
+vi.stubEnv("VITE_PLUGINS_RELEASE", "0.0.0-20270101.25");
 import { pluginSnapshot, refreshPlugins, getRegisteredPlugins, togglePlugin } from "./registry";
 import { load } from "./loader";
 import { parseCatalog } from "./catalog";
@@ -15,7 +16,7 @@ it("requires approval of verified HTML bytes and origins, then unregisters edite
     format: "html" as const,
     title: "Sample",
     version: "1",
-    apiVersion: 1,
+    minFrontendVersion: "0.0.0-20270101.25",
     connect: [] as string[],
   };
   const files = ["plugin.json", "page.txt"];

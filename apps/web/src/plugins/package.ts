@@ -1,3 +1,4 @@
+import { versionPattern } from "./releaseVersion.ts";
 import {
   checkOrigins,
   jsEntry,
@@ -119,22 +120,31 @@ export function pluginMetadata(text: string) {
     throw Error("Expected a " + pluginNamespace + " extension in plugin.json.");
   const ui = extensions[pluginNamespace];
   if (
-    ui.apiVersion !== 1 ||
+    typeof ui.minFrontendVersion !== "string" ||
+    !versionPattern.test(ui.minFrontendVersion) ||
     Object.keys(ui).some(
       (key) =>
-        !["apiVersion", "format", "hostModules", "connect", "icon", "screenshots", "uses"].includes(
-          key,
-        ),
+        ![
+          "minFrontendVersion",
+          "format",
+          "hostModules",
+          "connect",
+          "icon",
+          "screenshots",
+          "uses",
+        ].includes(key),
     )
   )
-    throw Error("Expected a supported T3 Code plugin extension with apiVersion 1.");
+    throw Error(
+      "Update the plugin. Expected minFrontendVersion (0.0.0-YYYYMMDD.N) and supported extension fields.",
+    );
   const icon = parseIcon(ui.icon);
   const repository = parseRepositoryUrl(data.repository);
   const screenshots = parseScreenshots(ui.screenshots);
   const meta = {
     id: name,
     ...(keywords ? { keywords } : {}),
-    apiVersion: ui.apiVersion,
+    minFrontendVersion: ui.minFrontendVersion,
     ...(typeof data.displayName === "string" ? { title: data.displayName } : {}),
     ...(typeof data.description === "string" ? { description: data.description } : {}),
     ...(typeof data.version === "string" ? { version: data.version } : {}),

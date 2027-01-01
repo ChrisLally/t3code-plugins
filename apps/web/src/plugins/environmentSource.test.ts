@@ -24,7 +24,14 @@ it("keeps the environment and catalog directory with the offline copy", async ()
     ["marketplace.json", JSON.stringify({ plugins: [{ name: "demo", source: "./plugins/demo" }] })],
     [
       "plugins/demo/plugin.json",
-      JSON.stringify(fixtureManifest({ id: "demo", apiVersion: 1, format: "html", title: "Demo" })),
+      JSON.stringify(
+        fixtureManifest({
+          id: "demo",
+          minFrontendVersion: "0.0.0-20270101.25",
+          format: "html",
+          title: "Demo",
+        }),
+      ),
     ],
     ["plugins/demo/com.christopherlally.t3code-plugins/index.html", "<p>old</p>"],
   ]);
@@ -79,7 +86,12 @@ it("discovers standalone plugins and linked catalogs without loading code or des
   const reads: string[] = [];
   const files: Record<string, string> = {
     "local/plugin.json": JSON.stringify(
-      fixtureManifest({ id: "demo", apiVersion: 1, format: "html", title: "Demo" }),
+      fixtureManifest({
+        id: "demo",
+        minFrontendVersion: "0.0.0-20270101.25",
+        format: "html",
+        title: "Demo",
+      }),
     ),
     "community/marketplace.json": JSON.stringify({
       plugins: [{ name: "other", source: "./plugins/other" }],
@@ -121,7 +133,12 @@ it("discovers standalone plugins and linked catalogs without loading code or des
     ].sort(),
   );
   files["local/plugin.json"] = JSON.stringify(
-    fixtureManifest({ id: "replacement", apiVersion: 1, format: "html", title: "Replacement" }),
+    fixtureManifest({
+      id: "replacement",
+      minFrontendVersion: "0.0.0-20270101.25",
+      format: "html",
+      title: "Replacement",
+    }),
   );
   await expect(inspectSource(entries[0]!.source)).rejects.toThrow("replacement");
 });

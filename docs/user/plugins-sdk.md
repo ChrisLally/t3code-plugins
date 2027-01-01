@@ -23,7 +23,7 @@ Use Node.js 22.14 or newer. In the plugin project, install the dependencies you 
 pnpm add -D t3code-plugins-sdk vite @vitejs/plugin-react react react-dom
 ```
 
-In `vite.config.ts`, point the SDK at your [plugin factory](./plugins-javascript.md#react-thread-surface). The entry must default-export an activation function.
+In `vite.config.ts`, point the SDK at your [plugin factory](./plugins-javascript.md#views). The entry must default-export an activation function.
 
 ```ts
 import react from "@vitejs/plugin-react";
@@ -42,7 +42,7 @@ Set `hostModules: true` in the [manifest’s T3 extension](./plugins-api.md#pack
 If your project lacks TypeScript or React declarations, install them with `pnpm add -D typescript @types/react @types/react-dom`. Import plugin types where you use them.
 
 ```ts
-import type { FrontendPlugin, PluginSurfaceProps } from "t3code-plugins-sdk/types";
+import type { FrontendPlugin, PluginViewProps } from "t3code-plugins-sdk/types";
 ```
 
 For [shared UI components](./plugins-ui.md#supported-ui-components), add this line to `src/env.d.ts` to load the SDK’s `~/components/ui/*` declarations.
@@ -57,7 +57,7 @@ To check against unreleased source, install the frontend checkout’s workspace 
 
 ## Preview and build
 
-Run `pnpm exec vite` to preview a React thread surface. The preview has no Desktop session, workspace services, or host UI modules. If your entry depends on them, [use a preview entry with test data](./plugins-development.md#use-test-data).
+Run `pnpm exec vite` to preview a React view in its supported containers. The preview has no Desktop session, workspace services, or host UI modules. If your entry depends on them, [use a preview entry with test data](./plugins-development.md#use-test-data).
 
 Run `pnpm exec vite build` to bundle the production entry. Keep the JavaScript self-contained. Import CSS with `?inline` and apply it inside your plugin. The SDK rejects extra output assets.
 
@@ -95,7 +95,7 @@ Pass these options to `t3Plugin()`. Paths are relative to the Vite project root.
 | `entry`            | `src/entry.ts`                                 | Production plugin factory.                                                                                                 |
 | `preview`          | Enabled unless `index.html` exists             | Set to `false` to disable the generated page, or supply the options below.                                                 |
 | `preview.entry`    | Same as `entry`                                | Development-only factory inside the project.                                                                               |
-| `preview.context`  | Sample surface props                           | Override fields such as `projectName` or `threadId`. Values are visible in the preview page.                               |
+| `preview.context`  | Synthetic chat or `null`                       | Override fields such as `projectName` or `threadId`. Values are visible in the preview page.                               |
 | `outFile`          | `com.christopherlally.t3code-plugins/index.js` | Where to write the bundle. Keep the required layout in the installable folder.                                             |
 | `maxBytes`         | `2097152` (2 MiB)                              | Build size limit. Raising it does not change the frontend’s install limit.                                                 |
 | `extraHostModules` | None                                           | Select additional host modules with a regular expression or an array of paths and patterns. A module map selects its keys. |
