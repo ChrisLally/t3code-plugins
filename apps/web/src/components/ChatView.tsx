@@ -398,6 +398,7 @@ import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
+import { chatHeaderUsage } from "~/plugins/chatHeaderUsage";
 import { ChatHeader } from "./chat/ChatHeader";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
@@ -776,8 +777,9 @@ export default function ChatView(props: ChatViewProps) {
   const activeProviderThread = serverProjection?.providerThreads.find(
     (thread) => thread.id === serverProjection.thread.activeProviderThreadId,
   );
+  const keptTurns = serverProjection ? keptProviderTurns(serverProjection) : [];
   const activeThreadLiveTokenUsage = latestProviderTurnTokenUsage(
-    serverProjection ? keptProviderTurns(serverProjection) : [],
+    keptTurns,
     serverProjection,
     activeProviderThread,
   );
@@ -4267,6 +4269,19 @@ export default function ChatView(props: ChatViewProps) {
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
             {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
             <ChatHeader
+              {...chatHeaderUsage({
+                context:
+                  contextWindowIsSelectedProviders &&
+                  !freshSessionPending &&
+                  !hasPendingHandoff &&
+                  threadStatus === "live"
+                    ? activeContextWindow
+                    : null,
+                report: activeThreadLiveTokenUsage,
+                providerId: activeProviderThread?.id,
+                turns: keptTurns,
+                attempts: serverProjection?.attempts ?? [],
+              })}
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}

@@ -50,7 +50,7 @@ it("keeps the saved option but drops its layout and search result when disabled"
   const render = () =>
     renderToStaticMarkup(
       <>
-        <PluginRuntimes />
+        <PluginRuntimes activeThread={null} />
         <Probe />
       </>,
     );

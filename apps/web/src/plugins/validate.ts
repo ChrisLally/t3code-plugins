@@ -103,6 +103,20 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
       throw Error(`Invalid or conflicting surface in "${plugin.id}".`);
     }
 
+    const surfaces = plugin.contribute?.surfaces ?? [];
+    if (!Array.isArray(surfaces) || (surfaces.length && plugin.htmlSurface))
+      throw Error(`Invalid or conflicting surfaces in "${plugin.id}".`);
+    for (const option of surfaces) {
+      claimContribution("surfaces", plugin.id, option?.id);
+      if (
+        typeof option.title !== "string" ||
+        !option.title.trim() ||
+        typeof option.Component !== "function" ||
+        (option.defaultOn !== undefined && typeof option.defaultOn !== "boolean")
+      )
+        throw Error(`Invalid surface "${option.id}" in "${plugin.id}".`);
+    }
+
     const toggles = plugin.contribute?.appearanceToggles ?? [];
     if (!Array.isArray(toggles)) throw Error(`Invalid appearance toggles in "${plugin.id}".`);
     for (const toggle of toggles) {
@@ -131,6 +145,27 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
           `Plugin conflict: ${toggle.layout} is claimed by both "${owner}" and "${qualified}".`,
         );
       layoutOwners.set(toggle.layout, qualified);
+    }
+    for (const slot of ["messageActions", "selectionMenu"] as const) {
+      const actions = plugin.contribute?.[slot] ?? [];
+      if (!Array.isArray(actions)) throw Error(`Invalid ${slot} in "${plugin.id}".`);
+      for (const action of actions) {
+        if (
+          typeof action?.id !== "string" ||
+          typeof action.label !== "string" ||
+          !action.label.trim() ||
+          typeof action.run !== "function"
+        )
+          throw Error(`Invalid ${slot} action in "${plugin.id}".`);
+        claimContribution(slot, plugin.id, action.id);
+      }
+    }
+    const header = plugin.contribute?.chatHeader ?? [];
+    if (!Array.isArray(header)) throw Error(`Invalid chatHeader in "${plugin.id}".`);
+    for (const item of header) {
+      if (typeof item?.id !== "string" || typeof item.value !== "function")
+        throw Error(`Invalid chatHeader contribution in "${plugin.id}".`);
+      claimContribution("chatHeader", plugin.id, item.id);
     }
     for (const item of plugin.contribute?.sidebarFooter ?? []) {
       claimContribution("sidebarFooter", plugin.id, item.id);

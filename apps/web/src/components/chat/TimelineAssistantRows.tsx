@@ -1,3 +1,4 @@
+import { PluginMessageActions } from "~/plugins/host";
 import { htmlRenderCitation } from "@t3tools/client-runtime/html-render-citation";
 import { ReadAloudButton, toastReadAloudError } from "./ReadAloudButton";
 import {
@@ -297,6 +298,14 @@ function AssistantMessageMeta({
       {projectedItem && projectedItem.item.status !== "completed" ? (
         <AssistantStatusBadge status={projectedItem.item.status} />
       ) : null}
+      {!message.streaming && !copyStreaming && (
+        <PluginMessageActions
+          thread={ctx.threadRef}
+          role="assistant"
+          messageId={message.id}
+          text={message.text}
+        />
+      )}
       <AssistantCopyButton
         message={message}
         showCopyButton={showCopyButton}

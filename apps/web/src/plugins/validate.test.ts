@@ -32,6 +32,9 @@ it("rejects retired root providers and conflicting contribution owners", () => {
   expect(() =>
     validatePlugins([{ id: "alpha", contribute: { sidebarFooter: [widget, widget] } }]),
   ).toThrow(/alpha\.widget/);
+  expect(() =>
+    validatePlugins([{ id: "alpha", contribute: { chatHeader: [widget, widget] } }]),
+  ).toThrow(/chatHeader.*alpha\.widget/);
   const other = { id: "other", replace: { accountDialog: () => null } };
   expect(() => validatePlugins([workspace, other])).toThrow(/accountDialog.*workspace.*other/);
 });
@@ -73,4 +76,17 @@ it("retains active Tools routes across scope changes and clears stale or unrelat
   expect(resolve("mcp-servers")).toBe("");
   expect(resolve("apps", "/settings/general")).toBe("");
   expect(resolveToolsScopeHash({ pathname: "/settings/tools", hash: "apps" }, [])).toBe("");
+});
+
+it("scopes message and selection actions to each plugin and slot", () => {
+  const action = { id: "save", label: "Save", run: () => {} };
+  const contribute = { messageActions: [action], selectionMenu: [action] };
+  validatePlugins([
+    { id: "one", contribute },
+    { id: "two", contribute },
+  ]);
+  for (const slot of ["messageActions", "selectionMenu"] as const) {
+    for (const actions of [[action, action], [{ ...action, label: " " }]])
+      expect(() => validatePlugins([{ id: "one", contribute: { [slot]: actions } }])).toThrow(slot);
+  }
 });

@@ -55,6 +55,7 @@ import { DialogSidebar, DialogNavItem } from "./DialogSidebar";
 import { ToolDetailPopup } from "./ToolDetailDialog";
 import { checkoutProject } from "./checkout";
 import { PluginAppearanceRows } from "./PluginAppearanceRows";
+import { PluginSurfaceRows } from "./PluginSurfaceRows";
 import {
   PluginOverview,
   PluginPackagePreview,
@@ -1101,6 +1102,16 @@ export function PluginsPanel() {
                             <section className="space-y-3 rounded-lg border p-4">
                               <h3 className="text-sm font-medium">Preferences</h3>
                               <SettingsPanel />
+                            </section>
+                          )}
+                          {Boolean(active.contribute?.surfaces?.length) && (
+                            <section className="space-y-3 rounded-lg border p-4">
+                              <h3 className="text-sm font-medium">Tabs</h3>
+                              <p className="text-xs text-muted-foreground">
+                                Checked tabs appear in the right panel’s add menu. Unchecking one
+                                closes it.
+                              </p>
+                              <PluginSurfaceRows plugin={active} />
                             </section>
                           )}
                           {Boolean(active.contribute?.appearanceToggles?.length) && (

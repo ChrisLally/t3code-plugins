@@ -9,13 +9,14 @@ export function AssistantSelectionMenu({
   className = "fixed",
   onBlur,
   onKeyUp,
+  children,
   citeButtonRef,
   tooLong,
   onCite,
   onAskInSideChat,
   onRead,
   dismiss,
-}: Pick<ComponentPropsWithRef<"div">, "ref" | "className" | "onBlur" | "onKeyUp"> & {
+}: Pick<ComponentPropsWithRef<"div">, "children" | "ref" | "className" | "onBlur" | "onKeyUp"> & {
   citeButtonRef?: Ref<HTMLButtonElement>;
   tooLong: boolean;
   onCite: MouseEventHandler<HTMLButtonElement> | undefined;
@@ -79,6 +80,7 @@ export function AssistantSelectionMenu({
           {gt`Read from here`}
         </Button>
       ) : null}
+      {children}
     </div>
   );
 }

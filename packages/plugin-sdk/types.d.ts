@@ -102,7 +102,38 @@ export interface AppearanceToggle {
   readonly css: string;
 }
 
+export interface PluginRuntimeProps {
+  /** The main chat behind any settings or usage modal. Null outside a server thread. */
+  readonly activeThread: { readonly environmentId: string; readonly threadId: string } | null;
+}
+
+export interface PluginMessageContext {
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly messageId: string;
+  readonly role: "assistant" | "user";
+  /** The exact citation for a selection, otherwise the message text. */
+  readonly text: string;
+}
+export interface PluginMessageAction {
+  readonly id: string;
+  readonly label: string;
+  readonly run: (context: PluginMessageContext) => void | Promise<void>;
+}
+
+export interface PluginChatHeaderProps {
+  readonly environmentId: string;
+  readonly threadId: string;
+  /** Current provider context, including a real zero when reported. */
+  readonly contextTokens: number | null;
+  readonly contextLimit: number | null;
+  /** Estimated expiry on the environment clock, as an ISO timestamp. */
+  readonly promptCacheExpiresAt: string | null;
+}
+
 export interface PluginSurfaceProps {
+  /** Present in an active workspace. Open a slash-separated relative path in this thread’s Files panel. */
+  readonly openWorkspaceFile?: (relativePath: string) => void;
   readonly active: boolean;
   readonly environmentId: string;
   readonly threadId: string;
@@ -111,19 +142,35 @@ export interface PluginSurfaceProps {
   readonly workspaceRoot: string | undefined;
 }
 
+/** A tab the user can turn on or off in the plugin's settings. The host saves the choice. */
+export interface PluginSurfaceOption {
+  /** Unique identifier within its plugin. The tab ID is `plugin:${plugin.id}/${id}`. */
+  readonly id: string;
+  readonly title: string;
+  /** Applies until the user makes a choice. Defaults to off. */
+  readonly defaultOn?: boolean;
+  readonly Component: ComponentType<PluginSurfaceProps>;
+}
+
 export interface FrontendPlugin<Host extends HostTypes = HostTypes> {
   readonly id: string;
   /** Optional controls for the running plugin's settings dialog. */
   readonly SettingsPanel?: ComponentType;
   /** Mounted beside the router while enabled. Release subscriptions on unmount. */
-  readonly Runtime?: ComponentType;
+  readonly Runtime?: ComponentType<PluginRuntimeProps>;
   readonly contribute?: {
     /** One workspace-aware tab per plugin and thread. */
     readonly surface?: {
       readonly title: string;
       readonly Component: ComponentType<PluginSurfaceProps>;
     };
+    /** Several tabs, each with a checkbox in the plugin's settings. */
+    readonly surfaces?: readonly PluginSurfaceOption[];
     readonly appearanceToggles?: readonly AppearanceToggle[];
+    /** Compact controls for server chats, in registration order. */
+    readonly messageActions?: readonly PluginMessageAction[];
+    readonly selectionMenu?: readonly PluginMessageAction[];
+    readonly chatHeader?: readonly PluginContribution<ComponentType<PluginChatHeaderProps>>[];
     readonly sidebarFooter?: readonly PluginContribution<ComponentType>[];
     readonly projectSettings?: readonly PluginContribution<
       ComponentType<{ readonly group: Host["project"] }>

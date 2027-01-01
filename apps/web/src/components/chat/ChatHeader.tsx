@@ -51,10 +51,14 @@ import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
+import { PluginChatHeader } from "~/plugins/host";
+import type { PluginChatHeaderProps } from "~/plugins/types";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-interface ChatHeaderProps {
+interface ChatHeaderProps extends Partial<
+  Omit<PluginChatHeaderProps, "threadId" | "environmentId">
+> {
   activeThreadEnvironmentId: EnvironmentId;
   activeThreadId: ThreadId;
   activeThreadTitle: string;
@@ -90,6 +94,9 @@ export const ChatHeader = memo(function ChatHeader({
   activeThreadEnvironmentId,
   activeThreadId,
   activeThreadTitle,
+  contextTokens = null,
+  contextLimit = null,
+  promptCacheExpiresAt = null,
   activeThreadLinkOrigin,
   isServerThread,
   activeProject,
@@ -485,6 +492,10 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      <PluginChatHeader
+        thread={isServerThread ? activeThreadRef : null}
+        usage={{ contextTokens, contextLimit, promptCacheExpiresAt }}
+      />
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );

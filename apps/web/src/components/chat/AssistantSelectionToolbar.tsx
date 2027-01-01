@@ -1,3 +1,5 @@
+import { usePlugins } from "~/plugins/registry";
+import { PluginMessageActions } from "~/plugins/host";
 import { useAtomValue } from "@effect/atom-react";
 import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
@@ -66,6 +68,7 @@ export function AssistantSelectionToolbar({
     >;
     sourceAnchor: AssistantCitationSourceAnchor & { range: Range };
   } | null>(null);
+  const plugins = usePlugins();
   const toolbarRef = useRef<HTMLDivElement>(null);
   const citeButtonRef = useRef<HTMLButtonElement>(null);
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
@@ -230,7 +233,12 @@ export function AssistantSelectionToolbar({
     };
   }, [hiddenThread, threadRef, view, viewport]);
 
-  if (!selection) return null;
+  if (
+    !selection ||
+    selection.citation.threadId !== threadRef.threadId ||
+    selection.citation.environmentId !== threadRef.environmentId
+  )
+    return null;
   const tooLong = selection.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH;
   const dismiss = () => {
     actionsRef.current?.cancel();
@@ -256,7 +264,13 @@ export function AssistantSelectionToolbar({
     view.getSelection()?.removeAllRanges();
     dismiss();
   };
-  if (!onCite && !onAskInSideChat && !readable) return null;
+  if (
+    !onCite &&
+    !onAskInSideChat &&
+    !readable &&
+    !plugins.some((plugin) => plugin.contribute?.selectionMenu?.length)
+  )
+    return null;
   return createPortal(
     <AssistantSelectionMenu
       ref={toolbarRef}
@@ -266,7 +280,33 @@ export function AssistantSelectionToolbar({
       onAskInSideChat={onAskInSideChat && askInSideChat}
       onRead={readable ? read : undefined}
       dismiss={dismiss}
-    />,
+    >
+      <PluginMessageActions
+        thread={threadRef}
+        role="assistant"
+        text={selection.citation.text}
+        messageId={messageId}
+        selection={{
+          valid: () => {
+            const captured =
+              viewport && captureAssistantTextSelection(viewport, view.getSelection());
+            return (
+              !!captured &&
+              captured.source === selection.sourceAnchor.source &&
+              captured.source.dataset.assistantCitationSource === messageId &&
+              captured.selector.text === selection.citation.text &&
+              captured.selector.start === selection.citation.start
+            );
+          },
+          dismiss: () => {
+            const focused = toolbarRef.current?.contains(view.document.activeElement);
+            view.getSelection()?.removeAllRanges();
+            dismiss();
+            if (focused) viewport?.focus({ preventScroll: true });
+          },
+        }}
+      />
+    </AssistantSelectionMenu>,
     portalContainer ?? document.body,
   );
 }

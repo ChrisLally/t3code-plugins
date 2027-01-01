@@ -1,3 +1,4 @@
+import { PluginMessageActions } from "~/plugins/host";
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
@@ -599,6 +600,12 @@ function AutomationMessageRow({
               {typeof revertTurnCount === "number" && (
                 <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
               )}
+              <PluginMessageActions
+                thread={ctx.threadRef}
+                role="user"
+                messageId={row.message.id}
+                text={text}
+              />
               <MessageCopyButton text={text} variant="ghost" />
               {promptLink !== null && (
                 <MessageCopyButton
@@ -1151,6 +1158,12 @@ function UserTimelineRow({
         {typeof revertTurnCount === "number" && (
           <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
         )}
+        <PluginMessageActions
+          thread={ctx.threadRef}
+          role="user"
+          messageId={row.message.id}
+          text={plainText}
+        />
         {copyText && (
           <MessageCopyButton
             text={contextClipboardFragment ? copyText : plainText}

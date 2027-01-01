@@ -53,11 +53,41 @@ it("restores only well-formed plugin IDs and discards any stored page data", () 
         activeSurfaceId: id,
         surfaces: [
           { kind: "plugin", id, html: "stale" },
+          { kind: "plugin", id: "plugin:settings-tabs/archived" },
           { kind: "plugin", id: "plugin:../unknown" },
+          { kind: "plugin", id: "plugin:counter/../unknown" },
         ],
       },
     },
   });
-  expect(state.byThreadKey.thread?.surfaces).toEqual([{ kind: "plugin", id }]);
+  expect(state.byThreadKey.thread?.surfaces).toEqual([
+    { kind: "plugin", id },
+    { kind: "plugin", id: "plugin:settings-tabs/archived" },
+  ]);
   expect(state.byThreadKey.thread?.activeSurfaceId).toBe(id);
+});
+
+it("offers only the tabs a user has turned on, using defaults until they choose", () => {
+  const Component = () => null;
+  const plugin = {
+    id: "tabs",
+    contribute: {
+      surface: { title: "Always", Component },
+      surfaces: [
+        { id: "first", title: "First", defaultOn: true, Component },
+        { id: "second", title: "Second", Component },
+      ],
+    },
+  };
+  const titles = (choices: Record<string, boolean>) =>
+    pluginSurfaces
+      .pluginSurfaceActions([plugin], choices, vi.fn())
+      .map(({ pluginTitle }) => pluginTitle);
+  expect(titles({})).toEqual(["Always", "First"]);
+  const choices = { "plugin:tabs/first": false, "plugin:tabs/second": true };
+  expect(titles(choices)).toEqual(["Always", "Second"]);
+  expect(pluginSurfaces.pluginSurface("plugin:tabs/first", [plugin], choices)).toBeUndefined();
+  expect(pluginSurfaces.pluginSurface("plugin:tabs/second", [plugin], choices)?.title).toBe(
+    "Second",
+  );
 });

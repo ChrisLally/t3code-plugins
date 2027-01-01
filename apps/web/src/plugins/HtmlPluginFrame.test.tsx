@@ -1,3 +1,6 @@
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { useRightPanelStore } from "~/rightPanelStore";
+import type { PluginSurfaceProps } from "./types";
 import * as registry from "./registry";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";
@@ -9,15 +12,15 @@ import { htmlPluginPolicy } from "./htmlPluginDocument";
 import { validatePlugins } from "./validate";
 
 const workspace = {
-  environmentId: "remote",
-  threadId: "thread",
+  environmentId: EnvironmentId.make("remote"),
+  threadId: ThreadId.make("thread"),
   projectId: "p",
   projectName: "Test",
   workspaceRoot: "/worktree",
 };
 
 it("opens a React surface with the thread checkout only when visited", () => {
-  const Component = vi.fn(() => <section>Workspace</section>);
+  const Component = vi.fn((_props: PluginSurfaceProps) => <section>Workspace</section>);
   const plugin = { id: "editor", contribute: { surface: { title: "Editor", Component } } };
   validatePlugins([plugin]);
   expect(() =>
@@ -32,7 +35,34 @@ it("opens a React surface with the thread checkout only when visited", () => {
     expect(render(false)).toBe("");
     expect(Component).not.toHaveBeenCalled();
     render(true);
-    expect(Component.mock.calls.at(0)?.at(0)).toEqual({ ...workspace, active: true });
+    const props = Component.mock.calls[0]![0];
+    expect(props).toMatchObject({ ...workspace, active: true });
+    const open = vi.spyOn(useRightPanelStore.getState(), "openFile").mockImplementation(() => {});
+    try {
+      for (const path of [
+        "/etc/config",
+        "~/file",
+        "src/../private",
+        "C:/file",
+        "..\\file",
+        "./file",
+        "",
+      ]) {
+        expect(() => props.openWorkspaceFile!(path)).toThrow(/workspace-relative/);
+      }
+      expect(open).not.toHaveBeenCalled();
+      props.openWorkspaceFile!("src/app.ts");
+      expect(open).toHaveBeenCalledWith(
+        { environmentId: workspace.environmentId, threadId: workspace.threadId },
+        "src/app.ts",
+      );
+      renderToStaticMarkup(
+        <PluginSurface {...workspace} workspaceRoot={undefined} id="plugin:editor" active />,
+      );
+      expect(Component.mock.calls.at(-1)?.[0].openWorkspaceFile).toBeUndefined();
+    } finally {
+      open.mockRestore();
+    }
   } finally {
     mock.mockRestore();
   }

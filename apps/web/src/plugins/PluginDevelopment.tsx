@@ -25,20 +25,27 @@ type Review = { row: Row; next: Prepared };
 const useDevelopment = create<{
   review: Review | null;
   paused: string | null;
+  /** Mounted plugin pages: in Settings, in a tab, or briefly both while Settings closes. */
+  pages: number;
   status: Record<string, string>;
-}>(() => ({ review: null, paused: null, status: {} }));
+}>(() => ({ review: null, paused: null, pages: 0, status: {} }));
 
 export function useDevelopmentReview(
   paused: string | null,
   open: (row: Row, next: Prepared) => void,
 ) {
   const request = useDevelopment((s) => s.review);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lets an update review open in the page already on screen
+  useEffect(() => {
+    useDevelopment.setState((s) => ({ pages: s.pages + 1 }));
+    return () => useDevelopment.setState((s) => ({ pages: s.pages - 1 }));
+  }, []);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- suspend background writes while a manual edit or review owns this revision
   useEffect(() => {
     useDevelopment.setState({ paused });
     return () => useDevelopment.setState({ paused: null });
   }, [paused]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- consume the toast's review request once the settings route is mounted
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- consume the toast's review request once a plugins page is mounted
   useEffect(() => {
     if (!request || useDevelopment.getState().review !== request) return;
     useDevelopment.setState({ review: null });
@@ -166,6 +173,7 @@ function Watch({
           if (signal.aborted || offered !== next.item.revision) return;
           clearNotice();
           useDevelopment.setState({ review: { row, next } });
+          if (useDevelopment.getState().pages > 0) return;
           void router.navigate({ to: "/settings/plugins" }).catch((error: unknown) => {
             useDevelopment.setState({ review: null });
             fail(error);

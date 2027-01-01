@@ -46,6 +46,28 @@ Use the [plugin factory and contribution APIs](./plugins-api.md#javascript-facto
 
 For a compiled plugin, [check frontend compatibility](./plugins-sdk.md#check-frontend-compatibility). The SDK records static imports in the bundle. The frontend checks them before activation and reports missing modules or named exports. Handwritten JavaScript using the factory’s React argument needs no build step.
 
+## Message and selection actions
+
+Use `contribute.messageActions` for buttons on user and assistant messages and `contribute.selectionMenu` for selected text in an assistant reply. Both accept arrays of `{ id, label, run }`. Use a unique ID within each list and a short button label.
+
+The host calls `run` with `environmentId`, `threadId`, `messageId`, `role` and `text`. The text is the message body or the selected citation. Use these source IDs even if the user switches chats while your action runs. The selection toolbar dismisses before the callback runs. A callback may return a promise. Explain any storage or sharing before saving sensitive text.
+
+## Chat header
+
+Add compact controls to `contribute.chatHeader` in registration order. Each entry has a local `id` and a React component as its `value`. The host mounts them beside the chat title on server threads, skips unsent drafts and resets each control when the environment or thread changes.
+
+```js
+export default function activate({ React }) {
+  function Context({ contextTokens }) {
+    if (contextTokens === null) return null;
+    return React.createElement("span", null, contextTokens.toLocaleString() + " tokens");
+  }
+  return { id: "context", contribute: { chatHeader: [{ id: "count", value: Context }] } };
+}
+```
+
+`PluginChatHeaderProps` supplies `environmentId`, `threadId`, `contextTokens`, `contextLimit` and `promptCacheExpiresAt`. Each usage value can be `null`. Zero is a valid token count. The cache timestamp is an estimate on the environment’s clock. Hide expired values and pause timers while the document is hidden. Keep controls keyboard accessible and short enough to share the scrollable header with other plugins.
+
 ## Appearance toggles
 
 A JavaScript plugin can contribute `appearanceToggles` with an `id`, `title`, `description`, optional `searchTerms`, a `layout` key and a `css` string. The host shows the same switch in Appearance and plugin settings. It applies the stylesheet only while the plugin and switch are enabled. The saved preference belongs to the installation, plugin ID and toggle ID.
@@ -69,4 +91,8 @@ export default function activate({ React }) {
 }
 ```
 
+To let users choose between several tabs, return `contribute.surfaces` with an `id`, `title` and `Component` for each. Set `defaultOn: true` to offer a tab until the user decides. The host adds the checkboxes to the plugin’s settings, saves the choices on this device and closes a tab when it is unchecked. Tab IDs are `plugin:<plugin-id>/<surface-id>`.
+
 See `PluginSurfaceProps` in `t3code-plugins-sdk/types` for the thread and project fields. Use the supplied environment ID and workspace root together for file operations. The root may be a worktree or unavailable. Check file permissions before editing. HTML plugins continue to use their sandboxed frame.
+
+Active React surfaces with a workspace can call `openWorkspaceFile("src/app.ts")` to open the file in the current thread’s Files panel. Check for the callback before showing an action. Previews, older hosts and surfaces without a workspace may omit it. Pass a workspace-relative path with forward slashes. Absolute paths, home paths and traversal are rejected. Files handles missing files and permission errors on the destination environment.

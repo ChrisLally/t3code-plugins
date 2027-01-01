@@ -12,6 +12,9 @@ import { appearanceToggles, useAppearancePreferences } from "./appearance";
 import { usePlugins } from "./registry";
 import type {
   FrontendPlugin,
+  PluginChatHeaderProps,
+  PluginMessageContext,
+  PluginRuntimeProps,
   ProjectMenuContributor,
   ProjectMenuContributorComponent,
 } from "./types";
@@ -25,8 +28,9 @@ function PluginAppearanceStyles({ plugins }: { plugins: readonly FrontendPlugin[
 }
 
 export function PluginRuntimes({
+  activeThread,
   plugins: supplied,
-}: {
+}: PluginRuntimeProps & {
   readonly plugins?: readonly FrontendPlugin[];
 }) {
   const plugins = usePlugins(supplied);
@@ -36,11 +40,102 @@ export function PluginRuntimes({
       {plugins.map(({ id, Runtime }) =>
         Runtime ? (
           <PluginBoundary pluginId={id} part="Runtime" key={id} fallback={null}>
-            <Runtime />
+            <Runtime activeThread={activeThread} />
           </PluginBoundary>
         ) : null,
       )}
     </>
+  );
+}
+
+export function PluginMessageActions({
+  thread,
+  messageId,
+  text,
+  role,
+  selection,
+  plugins: supplied,
+}: {
+  thread: PluginRuntimeProps["activeThread"] | undefined;
+  messageId: string;
+  text: string;
+  role: PluginMessageContext["role"];
+  selection?: { valid: () => boolean; dismiss: () => void };
+  plugins?: readonly FrontendPlugin[];
+}) {
+  const plugins = usePlugins(supplied);
+  if (!thread || !text?.trim()) return null;
+  const slot = selection ? "selectionMenu" : "messageActions";
+  return (
+    <>
+      {plugins.flatMap((plugin) =>
+        (plugin.contribute?.[slot] ?? []).map((action) => (
+          <button
+            type="button"
+            key={qualifyContributionId(plugin.id, action.id)}
+            className="rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            onClick={async () => {
+              if (selection && !selection.valid()) {
+                selection.dismiss();
+                return;
+              }
+              const context = {
+                environmentId: thread.environmentId,
+                threadId: thread.threadId,
+                messageId,
+                text,
+                role,
+              };
+              selection?.dismiss();
+              try {
+                await action.run(context);
+              } catch (error) {
+                reportPluginFailure(plugin.id, slot);
+                reportClientError("react.error_boundary", error);
+              }
+            }}
+          >
+            {action.label}
+          </button>
+        )),
+      )}
+    </>
+  );
+}
+
+export function PluginChatHeader({
+  thread,
+  usage,
+  plugins: supplied,
+}: {
+  readonly thread: PluginRuntimeProps["activeThread"];
+  readonly usage: Omit<PluginChatHeaderProps, "threadId" | "environmentId">;
+  readonly plugins?: readonly FrontendPlugin[];
+}) {
+  const plugins = usePlugins(supplied);
+  if (!thread) return null;
+  const controls = plugins.flatMap((plugin) =>
+    (plugin.contribute?.chatHeader ?? []).map(({ id, value: Contribution }) => (
+      <PluginBoundary
+        pluginId={plugin.id}
+        part="Chat header"
+        key={JSON.stringify([
+          qualifyContributionId(plugin.id, id),
+          thread.environmentId,
+          thread.threadId,
+        ])}
+        fallback={null}
+        resetKeys={[Contribution]}
+      >
+        <Contribution {...thread} {...usage} />
+      </PluginBoundary>
+    )),
+  );
+  if (!controls.length) return null;
+  return (
+    <div className="flex min-w-0 max-w-[40%] items-center gap-1 overflow-x-auto overscroll-x-contain empty:hidden [scrollbar-width:none] [&>*]:shrink-0 [-webkit-app-region:no-drag]">
+      {controls}
+    </div>
   );
 }
 

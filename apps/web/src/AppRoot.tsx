@@ -18,7 +18,7 @@ import { useStableCallback } from "./hooks/useStableCallback";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 
 import { ElectronBrowserHost } from "./browser/ElectronBrowserHost";
-import { PluginRuntimes } from "./plugins/host";
+import { RuntimeHost } from "./plugins/RuntimeHost";
 import { PluginDevelopment } from "./plugins/PluginDevelopment";
 import { QuitHoldOverlay } from "./components/QuitHoldOverlay";
 import { Alert, AlertTitle } from "./components/ui/alert";
@@ -104,7 +104,7 @@ export function AppRoot({ router }: { readonly router: AppRouter }) {
   return (
     <I18nProvider>
       <AppAtomRegistryProvider>
-        <PluginRuntimes />
+        <RuntimeHost router={router} />
         <FrontendInstallerPrompt />
         <PluginDevelopment router={router} />
         <AppNotifications router={router} />
