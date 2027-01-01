@@ -9,7 +9,7 @@ Open **Settings → Plugins → Install plugin** and choose a source.
 
 If a plugin needs a newer frontend, update it in **Settings → About** first. For a stored plugin from before the switch to views, choose **Install plugin** and review the updated copy with the same ID. You can replace it without uninstalling. Save any local code edits before replacing it.
 
-Under **Settings → Plugins → your plugin → Settings → Views**, choose which views appear in the right panel menu and sidebar. A sidebar shortcut can open a panel tab even if it’s hidden from the menu. Removing both ways to open a tab closes it across chats. Right-click the sidebar row and choose **Manage plugin views…** to find shortcuts again.
+Under **Settings → Plugins → your plugin → Settings → Views**, choose which views appear in the right panel menu and sidebar. A sidebar shortcut can open a panel tab even if it’s hidden from the menu. Removing both ways to open a tab closes it across chats. Right-click the sidebar row to hide a shortcut. It stays in the checklist so you can turn it back on. Choose **Manage plugin views…** to add other views. Restoring default navigation entries clears remembered shortcuts.
 
 | Source           | What to select                                        |
 | ---------------- | ----------------------------------------------------- |
@@ -19,6 +19,10 @@ Under **Settings → Plugins → your plugin → Settings → Views**, choose wh
 | **Environment**  | A folder on a connected environment                   |
 
 Review the source, files and [permissions](./plugins-security.md). Choose **Install plugin** only if you trust the code. JavaScript plugins run with your Desktop frontend’s access, even when the source is remote.
+
+## Update Plugin Manager
+
+The **Built-in** badge identifies the copy included with the frontend. Plugin Manager is required and cannot be disabled or uninstalled. To update its interface, choose **Check for updates** beside its version, review the changes, then select **Trust and update** and **Reload to apply update**. Cancel to keep the current version. If an update needs a newer frontend, update in **Settings → About** first.
 
 ## Install from a connected environment
 

@@ -27,6 +27,10 @@ If **Update Everything** asks you to update separately, finish the T3 Code updat
 
 If the update fails, quit Desktop and put the previous folder back.
 
+## Plugin Manager fails to open
+
+In **Settings → Plugins**, choose **Restore built-in Plugin Manager**. The frontend removes the downloaded manager and reloads its bundled copy, even offline. Your other plugins, approval choices, sources and settings stay in place. If an update fails to load or render, the frontend records the failure and stops retrying that copy. A frontend upgrade that includes the same or a newer manager uses the bundled version.
+
 ## Plugin problems
 
 - **Missing plugins?** Check your Desktop profile and selected frontend. Source checkouts and releases have separate installations. Clearing site data removes installed copies.

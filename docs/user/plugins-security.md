@@ -15,6 +15,10 @@ JavaScript plugins can also save data on your device, such as in `localStorage` 
 
 **What this plugin uses** lists what the author says the plugin touches, such as conversations, files or device storage. T3 Code doesn’t enforce or verify it for JavaScript plugins. Treat it as a guide for your review, not a limit.
 
+## Plugin Manager updates
+
+Plugin Manager updates run with full frontend access. The frontend checks the official release source and shows the exact commit and changes for review. Only approve code you trust. A folder or catalog package cannot replace Plugin Manager. The frontend keeps control of approvals and recovery.
+
 ## HTML sandbox
 
 HTML pages run in a sandboxed frame without direct access to the parent document, desktop bridge or host modules. They can’t use `localStorage` or IndexedDB. Review the requested API origins. The policy restricts common requests such as fetch, but WebRTC may still connect beyond the listed APIs. Keep credentials and sensitive data out of HTML plugins. Only enable [development mode](./plugins-development.md#development-mode) for an HTML folder if you trust everyone and every agent that can write to it. They can replace the page without another prompt while the requested access stays the same.
