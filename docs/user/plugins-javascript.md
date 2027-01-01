@@ -52,6 +52,28 @@ Use `contribute.messageActions` for buttons on user and assistant messages and `
 
 The host calls `run` with `environmentId`, `threadId`, `messageId`, `role` and `text`. The text is the message body or the selected citation. Use these source IDs even if the user switches chats while your action runs. The selection toolbar dismisses before the callback runs. A callback may return a promise. Explain any storage or sharing before saving sensitive text.
 
+## Composer
+
+Register compact buttons in `contribute.composerActions` and notices in `contribute.composerBanners`. Both lists take `{ id, value }` entries in registration order. Actions appear beside the attachment button in the expanded footer. Banners appear above the editor. Both are hidden during question responses, queued message edits and dictation that locks the editor.
+
+```tsx
+import type { PluginComposerProps } from "t3code-plugins-sdk/types";
+
+function Checklist({ insertTextAtEnd }: PluginComposerProps) {
+  return (
+    <button type="button" onClick={() => insertTextAtEnd("\n- [ ] ")}>
+      Checklist
+    </button>
+  );
+}
+
+export default function activate() {
+  return { id: "checklist", contribute: { composerActions: [{ id: "add", value: Checklist }] } };
+}
+```
+
+Each component receives `environmentId` and either a saved `threadId` or an unsent `draftId`. The other ID is null. Call `readSelectedText()` on demand, `focus()` to return to the editor, or `attachFiles(files)` to stage browser files like a drop. `insertTextAtEnd(text)` appends without sending and returns whether the insertion succeeded. Once the control unmounts, selection reads return null, insertion returns false and the other calls do nothing. Use `type="button"` inside the composer form.
+
 ## Chat header
 
 Add compact controls to `contribute.chatHeader` in registration order. Each entry has a local `id` and a React component as its `value`. The host mounts them beside the chat title on server threads, skips unsent drafts and resets each control when the environment or thread changes.
