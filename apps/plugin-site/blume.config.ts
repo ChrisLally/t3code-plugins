@@ -36,6 +36,25 @@ export default defineConfig({
           const load = devCatalog();
           server.middlewares.use((req, res, next) => {
             const path = req.url?.split("?")[0] ?? "";
+            const pack = /^\/catalog\/packs\/([a-z0-9-]+)\/?$/.exec(path);
+            if (pack) {
+              void load("/api/catalog")
+                .then((data) => {
+                  if (
+                    !data ||
+                    !("packs" in data) ||
+                    !data.packs.some((item) => item.id === pack[1])
+                  ) {
+                    res.statusCode = 404;
+                    res.end("Plugin pack not found.");
+                    return;
+                  }
+                  req.url = "/pack-detail";
+                  next();
+                })
+                .catch(next);
+              return;
+            }
             if (/^\/catalog\/[a-z0-9-]+\/?$/.test(path)) req.url = "/plugin-detail";
             if (!/^\/api\/catalog(\/[a-z0-9-]+)?$/.test(path)) return next();
             void load(path)

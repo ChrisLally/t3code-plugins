@@ -1,3 +1,5 @@
+import type { Choice } from "./installSource";
+import type { PluginPack } from "./catalog";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { executeAtomQuery, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -158,4 +160,20 @@ export function samePluginOrigin(a: InstallOrigin | undefined, b: InstallOrigin 
     case "folder":
       return b.kind === "folder" && a.name === b.name;
   }
+}
+
+type BrowseEntry = Choice & { library?: string };
+
+// Each marketplace load shares its own array, so equal IDs in different libraries stay separate.
+export function browsePacks(entries: readonly BrowseEntry[]) {
+  const catalogs = new Map<readonly PluginPack[], Map<string, BrowseEntry>>();
+  for (const entry of entries) {
+    if (!entry.packs) continue;
+    const members = catalogs.get(entry.packs) ?? new Map<string, BrowseEntry>();
+    members.set(entry.name, entry);
+    catalogs.set(entry.packs, members);
+  }
+  return [...catalogs].flatMap(([packs, members]) =>
+    packs.map((pack) => ({ pack, members: pack.plugins.map((name) => members.get(name)!) })),
+  );
 }

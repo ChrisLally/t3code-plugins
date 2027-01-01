@@ -1,6 +1,6 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
-import { jsEntry } from "../src/plugins/catalog.ts";
+import { jsEntry, parsePacks } from "../src/plugins/catalog.ts";
 import { checkImports } from "../src/plugins/hostImports.ts";
 import { pluginMetadata, jsLimit } from "../src/plugins/package.ts";
 
@@ -22,8 +22,9 @@ function git(...args) {
 const sha = git("rev-parse", "HEAD").trim();
 const read = (path) => git("show", sha + ":" + path);
 console.log(`Checking static imports for frontend ${version} against catalog ${sha}`);
-const { plugins } = JSON.parse(read("marketplace.json"));
+const { plugins, packs } = JSON.parse(read("marketplace.json"));
 if (!Array.isArray(plugins) || !plugins.length) throw Error("Empty plugin catalog");
+parsePacks(packs, new Set(plugins.map((p) => p.name)));
 const roots = new Map();
 for (const { name, source } of plugins) {
   const root = source.replace(/^\.\//, "");

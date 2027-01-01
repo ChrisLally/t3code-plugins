@@ -3,6 +3,7 @@ import {
   formatSourceUrlLabel,
   jsEntry,
   parseCatalog,
+  parsePacks,
   parseIcon,
   parseRepositoryUrl,
   pluginSourceWebUrl,
@@ -82,4 +83,31 @@ describe("plugin icons", () => {
       expect(() => parseIcon({ src: "mark.png", background })).toThrow();
     }
   });
+});
+
+it("validates local, ordered pack members without requiring exclusive membership", () => {
+  const names = new Set(["one", "two"]);
+  const pack = {
+    id: "starter",
+    title: "Starter",
+    description: "Choose a plugin",
+    plugins: ["two", "one"],
+  };
+  const both = [pack, { ...pack, id: "second", plugins: ["one"] }];
+  expect(parsePacks(undefined, names)).toEqual([]);
+  expect(parsePacks(both, names)).toEqual(both);
+  for (const invalid of [
+    null,
+    {},
+    [null],
+    [pack, pack],
+    [{ ...pack, id: "Bad" }],
+    [{ ...pack, title: " " }],
+    [{ ...pack, description: 0 }],
+    ...[[], ["one", "one"], ["unknown"], ["https://example.org"], [{ id: "one" }]].map(
+      (plugins) => [{ ...pack, plugins }],
+    ),
+  ]) {
+    expect(() => parsePacks(invalid, names)).toThrow(/pack/i);
+  }
 });

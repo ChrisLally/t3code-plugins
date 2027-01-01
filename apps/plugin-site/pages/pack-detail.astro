@@ -1,0 +1,36 @@
+---
+import SitePage from "../SitePage.astro";
+import PluginMark from "../PluginMark.astro";
+import Icon from "blume/components/Icon.astro";
+---
+<SitePage section="catalog" title="Plugin pack" description="Choose individual plugins to review and install in T3 Code Desktop.">
+  <div class="site-page" data-pack-page>
+    <script type="application/json" id="pack-data" is:inline>null</script>
+    <a href="/catalog/">← Plugin catalog</a>
+    <h1>Plugin pack</h1>
+    <p data-summary></p>
+    <p>In Desktop, open <strong>Settings → Plugins → Install plugin → Browse</strong> and search for this pack’s name. Review and install each plugin you want.</p>
+    <p data-load role="status">Loading plugins…</p>
+    <template data-plugins>
+      <a href="/catalog" class="member">
+        <PluginMark />
+        <strong></strong>
+        <Icon name="chevron-right" />
+        <span data-description></span>
+      </a>
+    </template>
+  </div>
+</SitePage>
+<script>
+  import { populate } from "../catalogClient";
+  const root=document.querySelector<HTMLElement>("[data-pack-page]");
+  if(root) void populate(root);
+</script>
+<style>
+  .site-page {margin:3rem auto;width:min(44rem,100% - 2rem);overflow-wrap:anywhere}
+  h1 {margin-top:1rem;font-size:clamp(2rem,5vw,3rem);font-weight:650;letter-spacing:-.045em}
+  p, [data-description] {color:var(--blume-muted-foreground);margin-bottom:1rem}
+  .member {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.5rem 1rem;border:1px solid var(--blume-border);border-radius:1rem;padding:1rem;margin-top:.75rem}
+  .member:hover,.member:focus-visible {background:var(--blume-muted)}
+  [data-description] {grid-column:2/-1;margin:0;font-size:.9375rem}
+</style>

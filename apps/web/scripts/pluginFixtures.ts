@@ -56,7 +56,15 @@ export function writeCatalogFixture(root: string) {
     writePluginFixture(NodePath.join(root, "plugins", name), name, name !== "project-notes");
     return { name, source: "./plugins/" + name };
   });
-  NodeFS.writeFileSync(NodePath.join(root, "marketplace.json"), JSON.stringify({ plugins }));
+  const packs = [
+    {
+      id: "starter",
+      title: "Starter",
+      description: "Try individual HTML and JavaScript plugins.",
+      plugins: ["project-notes", "counter"],
+    },
+  ];
+  NodeFS.writeFileSync(NodePath.join(root, "marketplace.json"), JSON.stringify({ plugins, packs }));
 }
 
 export function temporaryCatalog() {

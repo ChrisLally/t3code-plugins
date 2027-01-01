@@ -262,3 +262,42 @@ export function pluginDisplayName(row: Pick<Installed, "id" | "title">) {
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
 }
+
+export interface PluginPack {
+  id: string;
+  title: string;
+  description: string;
+  plugins: string[];
+}
+
+export function parsePacks(value: unknown, names: ReadonlySet<string>): PluginPack[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw Error("Expected packs to be an array in marketplace.json.");
+  const ids = new Set<string>();
+  return value.map((pack, index) => {
+    const id = pack?.id;
+    if (typeof id !== "string" || !pluginIdPattern.test(id) || ids.has(id))
+      throw Error(`Pack #${index + 1} needs a unique lowercase ID with hyphen-separated words.`);
+    ids.add(id);
+    const { title, description, plugins } = pack;
+    if (
+      typeof title !== "string" ||
+      !title.trim() ||
+      typeof description !== "string" ||
+      !description.trim()
+    )
+      throw Error(`Pack "${id}" needs a title and description.`);
+    if (!Array.isArray(plugins) || !plugins.length)
+      throw Error(`Pack "${id}" needs at least one plugin.`);
+    const seen = new Set<string>();
+    for (const name of plugins) {
+      if (typeof name !== "string" || !pluginIdPattern.test(name) || !names.has(name))
+        throw Error(
+          `Pack "${id}" must reference local plugin IDs. Unknown member: ${JSON.stringify(name)}.`,
+        );
+      if (seen.has(name)) throw Error(`Pack "${id}" repeats plugin "${name}".`);
+      seen.add(name);
+    }
+    return { id, title: title.trim(), description: description.trim(), plugins };
+  });
+}

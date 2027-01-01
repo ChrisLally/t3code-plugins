@@ -17,6 +17,8 @@ import {
   htmlEntry,
   iconPaths,
   pluginIdPattern,
+  parsePacks,
+  type PluginPack,
   parseScreenshots,
   type PluginIcon,
   type PluginScreenshot,
@@ -70,12 +72,18 @@ export interface Snapshot {
 }
 export type Prepared = { item: Installed; snapshot: Snapshot };
 export type Source = {
+  expectedName?: string;
   label: string;
   origin?: InstallOrigin;
   read: (path: string, signal?: AbortSignal) => Promise<string | undefined>;
   readBytes?: (path: string, signal?: AbortSignal) => Promise<Uint8Array | undefined>;
 };
-export type Choice = { name: string; description?: string; source: Source };
+export type Choice = {
+  packs?: readonly PluginPack[];
+  name: string;
+  description?: string;
+  source: Source;
+};
 
 export function bytesToBase64(bytes: Uint8Array) {
   let binary = "";
@@ -333,6 +341,10 @@ export async function inspectSource(
   const manifest = await source.read("plugin.json", signal);
   if (manifest !== undefined) {
     const meta = pluginMetadata(manifest);
+    if (source.expectedName && source.expectedName !== meta.id)
+      throw Error(
+        `Catalog entry "${source.expectedName}" points to plugin "${meta.id}". Check marketplace.json.`,
+      );
     const entry = "format" in meta ? htmlEntry : jsEntry;
     const code = await source.read(entry, signal);
     if (code === undefined) throw Error("Missing " + entry + " next to plugin.json.");
@@ -347,6 +359,8 @@ export async function inspectSource(
       ...images,
     });
   }
+  if (source.expectedName)
+    throw Error(`Missing plugin.json for catalog entry "${source.expectedName}".`);
   const text = await source.read("marketplace.json", signal);
   if (text === undefined)
     throw Error(
@@ -356,11 +370,11 @@ export async function inspectSource(
 }
 
 export function marketplaceEntries(source: Source, text: string): Choice[] {
-  const { plugins } = JSON.parse(checked(text));
+  const { plugins, packs } = JSON.parse(checked(text));
   if (!Array.isArray(plugins) || !plugins.length || plugins.length > 1000)
     throw Error("Expected a catalog with 1–1,000 entries.");
   const names = new Set<string>();
-  return plugins.map((plugin) => {
+  const entries: Choice[] = plugins.map((plugin) => {
     const path = typeof plugin?.source === "string" ? plugin.source.replace(/^\.\//, "") : "";
     if (
       !validPath.test(path) ||
@@ -374,9 +388,12 @@ export function marketplaceEntries(source: Source, text: string): Choice[] {
     return {
       name: plugin.name,
       description: plugin.description,
-      source: childSource(source, path),
+      source: { ...childSource(source, path), expectedName: plugin.name },
     };
   });
+  const groups = parsePacks(packs, names);
+  if (groups.length) for (const entry of entries) entry.packs = groups;
+  return entries;
 }
 
 export async function discoverCatalog(source: Source, directories?: () => Promise<string[]>) {

@@ -1,9 +1,9 @@
-import { loadCatalog, loadDetail, ttl, type Plugin } from "./catalog.ts";
+import { loadCatalog, loadDetail, ttl, type Plugin, type Listing } from "./catalog.ts";
 
 // Blume serves the site directly in development, without Cloudflare's asset binding.
 export function devCatalog() {
-  let current: Plugin[] | undefined;
-  let pending: Promise<Plugin[]> | undefined;
+  let current: Listing | undefined;
+  let pending: Promise<Listing> | undefined;
   let expires = 0;
 
   function refresh() {
@@ -23,7 +23,7 @@ export function devCatalog() {
     const listing = path === "/api/catalog";
     const find = (item: Plugin) => path === "/api/catalog/" + item.id;
     if (!current || performance.now() >= expires) {
-      if (!current || (!listing && !current.some(find))) {
+      if (!current || (!listing && !current.plugins.some(find))) {
         await refresh();
       } else if (!pending) {
         void refresh().catch((error) => {
@@ -34,7 +34,7 @@ export function devCatalog() {
       }
     }
     if (listing) return current;
-    const plugin = current?.find(find);
+    const plugin = current?.plugins.find(find);
     return plugin && loadDetail(plugin);
   };
 }

@@ -11,6 +11,12 @@ Open **Settings → Plugins → Install plugin → Browse**. The [community cata
 
 [Preview a GitHub plugin](https://plugins.christopherlally.com/preview) by pasting a public repository, plugin folder or `plugin.json` link. For a repository with a `marketplace.json`, choose a plugin from the list. Share the resulting URL to let others inspect the current manifest without installing the plugin.
 
+## Choose plugins from a pack
+
+A pack groups related plugins from one catalog. Search for its name in **Browse** and select a member to review its source and permissions. **ID in use** means another source already supplies that plugin ID. Check the replacement carefully before installing.
+
+Each plugin has its own installation, settings, updates and removal. Changing a pack or removing its catalog leaves your installed plugins alone.
+
 ## Save a catalog
 
 1. In **Browse**, choose **Manage → Add catalog** and enter a name.
@@ -33,8 +39,21 @@ For several plugins, put a `marketplace.json` at the repository root. Each sourc
 
 ```json
 {
-  "plugins": [{ "name": "my-dashboard", "source": "./plugins/my-dashboard" }]
+  "plugins": [
+    { "name": "my-dashboard", "source": "./plugins/my-dashboard" },
+    { "name": "project-notes", "source": "./plugins/project-notes" }
+  ],
+  "packs": [
+    {
+      "id": "project-starter",
+      "title": "Project Starter",
+      "description": "Check project status and keep notes.",
+      "plugins": ["project-notes", "my-dashboard"]
+    }
+  ]
 }
 ```
+
+The optional `packs` list sets the display order. Give each pack a unique lowercase ID using letters, numbers and hyphens, a title and a description. List one or more plugin names from this catalog in the order you want them shown. Each name must match its manifest. A plugin can appear in several packs, once per pack. URLs and nested packs are unsupported.
 
 Compare the [working catalog](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/marketplace.json). To test locally, choose **Local folder** and select the catalog root.

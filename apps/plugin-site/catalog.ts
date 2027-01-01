@@ -4,6 +4,7 @@ import {
   iconPaths,
   pluginDisplayName,
   pluginIdPattern,
+  parsePacks,
   presentationImages,
 } from "../web/src/plugins/catalog.ts";
 import { checked, pluginMetadata, verifyImage } from "../web/src/plugins/package.ts";
@@ -43,13 +44,15 @@ export async function loadCatalog() {
   const { sha } = (await commit.json()) as { sha: string };
   if (!/^[a-f0-9]{40}([a-f0-9]{24})?$/.test(sha)) throw Error("Invalid catalog commit");
   const raw = `https://raw.githubusercontent.com/${repo}/${sha}`;
-  const { plugins } = (await (await read(`${raw}/marketplace.json`)).json()) as {
+  const { plugins, packs } = (await (await read(`${raw}/marketplace.json`)).json()) as {
     plugins: Entry[];
+    packs?: unknown;
   };
   if (!plugins.length || new Set(plugins.map((p) => p.name)).size !== plugins.length)
     throw Error("Empty catalog or duplicate plugin names");
 
-  return Promise.all(
+  const groups = parsePacks(packs, new Set(plugins.map((p) => p.name)));
+  const listing = await Promise.all(
     plugins.map(async ({ name, source, description }) => {
       if (!pluginIdPattern.test(name) || !/^\.\/[\w-]+(\/[\w-]+)*$/.test(source))
         throw Error(`Invalid catalog entry: ${name}`);
@@ -84,9 +87,11 @@ export async function loadCatalog() {
       };
     }),
   );
+  return { plugins: listing, packs: groups };
 }
 
-export type Plugin = Awaited<ReturnType<typeof loadCatalog>>[number];
+export type Listing = Awaited<ReturnType<typeof loadCatalog>>;
+export type Plugin = Listing["plugins"][number];
 
 export async function loadDetail(plugin: Plugin) {
   const images = { ...plugin.images };

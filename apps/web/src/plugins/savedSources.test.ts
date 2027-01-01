@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { discoverCatalog, inspectSource, type Source } from "./installSource";
 import {
   loadLibrary,
+  browsePacks,
   acceptTransfer,
   libraryId,
   samePluginOrigin,
@@ -163,7 +164,7 @@ it("cancels inspection without invalidating the catalog", async () => {
     read: async (path, signal) => {
       signal?.throwIfAborted();
       if (path === "marketplace.json")
-        return JSON.stringify({ plugins: [{ name: "one", source: "one" }] });
+        return JSON.stringify({ plugins: [{ name: "demo", source: "one" }] });
       if (path === "one/plugin.json") return manifest;
       if (path === "one/com.christopherlally.t3code-plugins/index.html") return "<p>demo</p>";
     },
@@ -214,4 +215,32 @@ it("blocks transferred catalogs before reading entries and only accepts custom t
   });
   expect(() => acceptTransfer("a", result.transfer)).toThrow("Catalog changed");
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("keeps packs scoped to each catalog and checks only the selected member", async () => {
+  const reads: string[] = [];
+  const files = {
+    "marketplace.json": JSON.stringify({
+      plugins: [
+        { name: "demo", source: "first" },
+        { name: "other", source: "second" },
+      ],
+      packs: [
+        { id: "pack", title: "Pair", description: "Two plugins", plugins: ["other", "demo"] },
+      ],
+    }),
+    "second/plugin.json": manifest,
+  };
+  const saved = await discoverCatalog(folder(files, reads));
+  const direct = await inspectSource(folder(files, reads));
+  if (!Array.isArray(direct)) throw Error("Expected a catalog");
+  const groups = browsePacks([...saved.entries, ...direct]);
+  expect(groups).toHaveLength(2);
+  expect(groups[0]!.members[0]).toBe(saved.entries[1]);
+  expect(groups[1]!.members[1]).toBe(direct[0]);
+  expect(reads).toEqual(["marketplace.json", "plugin.json", "marketplace.json"]);
+  await expect(inspectSource(groups[0]!.members[0]!.source)).rejects.toThrow(
+    'points to plugin "demo"',
+  );
+  expect(reads.at(-1)).toBe("second/plugin.json");
 });

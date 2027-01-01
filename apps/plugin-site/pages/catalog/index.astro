@@ -9,11 +9,20 @@ import PluginMark from "../../PluginMark.astro";
     <h1>Plugin catalog</h1>
     <p>Community plugins for T3 Code Desktop. <a href="/plugins-catalog">Manage catalogs →</a> · <a href="/preview">Preview from GitHub →</a></p>
     <catalog-browser>
-      <label><Icon name="search" /><input type="search" placeholder="Search plugins" aria-label="Search plugins" /></label>
+      <label><Icon name="search" /><input type="search" placeholder="Search plugins and packs" aria-label="Search plugins and packs" /></label>
       <div class="grid" data-load role="status" aria-label="Loading plugins">
         {[1,2,3,4].map(() => <div class="placeholder" aria-hidden="true"></div>)}
       </div>
       <div class="grid">
+        <template data-packs>
+          <a href="/catalog">
+            <span>Pack</span>
+            <strong></strong>
+            <Icon name="chevron-right" />
+            <span class="description" data-description></span>
+            <small></small>
+          </a>
+        </template>
         <template data-plugins>
           <a href="/catalog">
             <PluginMark />

@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/global-fetch -- The standalone site uses native web APIs without an Effect runtime.
-import { pluginDisplayName } from "../web/src/plugins/catalog.ts";
+import { pluginDisplayName, parsePacks } from "../web/src/plugins/catalog.ts";
 import { limit, pluginMetadata } from "../web/src/plugins/package.ts";
 import { githubUrl } from "./githubUrl";
 
@@ -45,7 +45,7 @@ export async function previewSource(input: string, signal: AbortSignal) {
     const market = await read(raw + "/marketplace.json", signal);
     if (!market)
       throw Error("No plugin.json found. Enter the GitHub folder that contains the built plugin.");
-    const { plugins } = JSON.parse(market);
+    const { plugins, packs } = JSON.parse(market);
     if (!Array.isArray(plugins) || !plugins.length || plugins.length > 1000)
       throw Error("Invalid marketplace.json.");
     const choices = plugins.map(({ name, source }: { name: string; source: string }) => {
@@ -60,6 +60,7 @@ export async function previewSource(input: string, signal: AbortSignal) {
         url: `https://github.com/${repo}/tree/${ref}${suffix}/${source.replace(/^\.\//, "")}`,
       };
     });
+    parsePacks(packs, new Set(choices.map((choice) => choice.name)));
     return { choices, repo, source };
   }
   const meta = pluginMetadata(text);

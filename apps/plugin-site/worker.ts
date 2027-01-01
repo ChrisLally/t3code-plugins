@@ -1,3 +1,5 @@
+// oxlint-disable-next-line typescript/triple-slash-reference -- Standalone Worker outside a tsconfig includes ambient asset types explicitly.
+/// <reference path="./assets.d.ts" />
 import { initWasm } from "@resvg/resvg-wasm";
 import wasm from "@resvg/resvg-wasm/index_bg.wasm";
 import regular from "../mobile-nitro/src/assets/fonts/DMSans_400Regular.ttf";
@@ -8,14 +10,19 @@ import type * as Worker from "@cloudflare/workers-types";
 declare const HTMLRewriter: typeof Worker.HTMLRewriter;
 declare const Response: typeof Worker.Response;
 declare const caches: Worker.CacheStorage;
-import { loadCatalog, loadDetail, ttl, type Plugin } from "./catalog";
+import { loadCatalog, loadDetail, ttl, type Plugin, type Listing } from "./catalog";
 
 // Keep the last successful response available after the five-minute refresh window.
 const cacheHeaders = { "Cache-Control": "public, max-age=86400" };
 
-async function catalog(url: URL, ctx: Worker.ExecutionContext, requestedId?: string) {
+async function catalog(
+  url: URL,
+  ctx: Worker.ExecutionContext,
+  requestedId?: string,
+  isPack = false,
+) {
   const cache = await caches.open("plugin-catalog");
-  const key = new URL("/api/catalog", url).href;
+  const key = new URL("/api/catalog-v2", url).href;
   const hit = await cache.match(key);
   async function refresh() {
     const plugins = await loadCatalog();
@@ -25,11 +32,15 @@ async function catalog(url: URL, ctx: Worker.ExecutionContext, requestedId?: str
     return plugins;
   }
   if (!hit) return refresh();
-  const plugins = await hit.json<Plugin[]>();
+  const plugins = await hit.json<Listing>();
   // oxlint-disable-next-line effecttsgo/global-date -- Compare against the cached absolute deadline.
   if (Date.now() >= Number(hit.headers.get("X-Refresh-After"))) {
     // A newly shared URL may be newer than this edge's cached listing.
-    if (requestedId && !plugins.some((plugin) => plugin.id === requestedId)) return refresh();
+    if (
+      requestedId &&
+      !(isPack ? plugins.packs : plugins.plugins).some((plugin) => plugin.id === requestedId)
+    )
+      return refresh();
     // Avoid retrying GitHub on every visit during a burst or outage.
     async function refreshInBackground() {
       const marker = key + "/refresh";
@@ -93,9 +104,11 @@ export default {
     ctx: Worker.ExecutionContext,
   ) {
     const url = new URL(request.url);
+    const pack = /^\/catalog\/packs\/([a-z0-9-]+)\/?$/.exec(url.pathname);
     const detail = /^\/catalog\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(url.pathname);
     const image = /^\/og\/catalog\/([a-z0-9-]+)\.png$/.exec(url.pathname);
-    if (!detail && !image && url.pathname !== "/api/catalog") return env.ASSETS.fetch(request);
+    if (!pack && !detail && !image && url.pathname !== "/api/catalog")
+      return env.ASSETS.fetch(request);
     if (request.method !== "GET" && request.method !== "HEAD")
       return new Response(null, { status: 405 });
     try {
@@ -106,11 +119,37 @@ export default {
         const hit = await cache.match(url.origin + imagePath(image[1], revision));
         if (hit) return hit;
       }
-      const id = (detail ?? image)?.[1];
-      const plugins = await catalog(url, ctx, id);
+      const id = (detail ?? image ?? pack)?.[1];
+      const listing = await catalog(url, ctx, id, !!pack);
       const headers = { "Cache-Control": "no-store" };
-      if (!detail && !image) return Response.json(plugins, { headers });
-      const plugin = plugins.find((item) => item.id === id);
+      if (pack) {
+        const group = listing.packs.find((item) => item.id === id);
+        if (!group) return new Response("Plugin pack not found.", { status: 404, headers });
+        const shell = await env.ASSETS.fetch(new URL("/pack-detail/", url).href);
+        if (!shell.ok) throw Error("Missing pack detail template");
+        const members = group.plugins.map((name) =>
+          listing.plugins.find((item) => item.id === name)!,
+        );
+        const payload = JSON.stringify({ plugins: members, packs: [group] }).replaceAll(
+          "<",
+          "\\u003c",
+        );
+        return new HTMLRewriter()
+          .on("head title", { element: (el) => void el.setInnerContent(group.title) })
+          .on('link[rel="canonical"]', {
+            element: (el) => void el.setAttribute("href", url.origin + url.pathname),
+          })
+          .on("#pack-data", {
+            element: (el) => void el.setInnerContent(payload, { html: true }),
+          })
+          .transform(
+            new Response(shell.body, {
+              headers: { "Content-Type": "text/html; charset=utf-8", ...headers },
+            }),
+          );
+      }
+      if (!detail && !image) return Response.json(listing, { headers });
+      const plugin = listing.plugins.find((item) => item.id === id);
       if (!plugin) return env.ASSETS.fetch(request);
       const load = () => cachedDetail(url, plugin);
       if (image) return await socialImage(url, plugin, load);

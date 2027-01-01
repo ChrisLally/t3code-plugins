@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/global-fetch -- The standalone site uses native web APIs without an Effect runtime.
-import type { Plugin } from "./catalog";
+import type { Plugin, Listing } from "./catalog";
 
 export function mark(element: HTMLElement, plugin: Plugin) {
   const { icon, images } = plugin;
@@ -25,9 +25,32 @@ export function mark(element: HTMLElement, plugin: Plugin) {
 export async function populate(root: HTMLElement) {
   const status = root.querySelector<HTMLElement>("[data-load]")!;
   try {
-    const response = await fetch("/api/catalog", { signal: AbortSignal.timeout(30000) });
-    if (!response.ok) throw Error("Catalog returned " + response.status);
-    const plugins: Plugin[] = await response.json();
+    const data = root.querySelector("#pack-data")?.textContent;
+    const listing: Listing = (data && JSON.parse(data)) || (await fetchListing());
+    let plugins = listing.plugins;
+    const packs = root.querySelector<HTMLTemplateElement>("template[data-packs]");
+    if (packs) {
+      for (const pack of listing.packs) {
+        const card = packs.content.firstElementChild!.cloneNode(true) as HTMLAnchorElement;
+        card.href = "/catalog/packs/" + pack.id;
+        card.dataset.id = pack.id;
+        card.querySelector("strong")!.textContent = pack.title;
+        card.querySelector("[data-description]")!.textContent = pack.description;
+        card.querySelector("small")!.textContent =
+          pack.plugins.length + " " + (pack.plugins.length === 1 ? "plugin" : "plugins");
+        packs.before(card);
+      }
+      packs.remove();
+    }
+    if (root.hasAttribute("data-pack-page")) {
+      const id = location.pathname.split("/").filter(Boolean).at(-1);
+      const pack = listing.packs.find((item) => item.id === id);
+      if (!pack) throw Error("Unknown plugin pack");
+      root.querySelector("h1")!.textContent = pack.title;
+      root.querySelector("[data-summary]")!.textContent = pack.description;
+      document.title = pack.title + " · Plugin pack";
+      plugins = pack.plugins.map((name) => listing.plugins.find((item) => item.id === name)!);
+    }
     for (const template of root.querySelectorAll<HTMLTemplateElement>("template[data-plugins]")) {
       const fragment = document.createDocumentFragment();
       for (const [index, plugin] of plugins.entries()) {
@@ -66,4 +89,10 @@ export async function populate(root: HTMLElement) {
     status.append(retry);
     return false;
   }
+}
+
+async function fetchListing(): Promise<Listing> {
+  const response = await fetch("/api/catalog", { signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw Error("Catalog returned " + response.status);
+  return response.json();
 }
