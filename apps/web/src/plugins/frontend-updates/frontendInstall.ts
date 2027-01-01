@@ -1,4 +1,5 @@
-import { armRestart, cancelRestart, type RestartTarget } from "./frontendRestart";
+import { pinSavedFrontend } from "../../components/sidebar/updateEverythingRun";
+import { armRestart, cancelRestart, acceptsDesktopDownload } from "./frontendRestart";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { terminalOutputText } from "@t3tools/client-runtime/state/terminal";
 import { AuthTerminalOperateScope, AuthTerminalReadScope } from "@t3tools/contracts/auth";
@@ -15,6 +16,7 @@ import { terminalEnvironment as terminal } from "~/state/terminal";
 import {
   installation,
   installerEvent,
+  meetsFrontendMinimum,
   installerWrite,
   nativeTerminalAllowed,
   runningVersion,
@@ -83,12 +85,15 @@ export function closeInstaller() {
 
 function observe(
   session: Session,
-  version: string,
+  minimum: string,
   pid: number,
+  pin: ((version: string) => void) | undefined,
   finish: (success: boolean) => void,
 ) {
   const { environmentId, terminalId } = session;
   const atom = terminal.observe({ environmentId, input: { threadId: updateThread, terminalId } });
+  let version = minimum;
+  let selected = false;
   let stopped = false;
   let timer = setTimeout(
     () =>
@@ -116,11 +121,24 @@ function observe(
     if (!buffer.version) return;
     if (buffer.pid !== pid || buffer.status !== "running")
       return fail("The update terminal stopped or changed.");
-    const event = installerEvent(terminalOutputText(buffer.output), version);
-    if (!event || last === event) return;
-    last = event;
-    if (event === "failed") return fail("The installer reported an error.");
-    if (event === "ready") {
+    const event = installerEvent(terminalOutputText(buffer.output), minimum);
+    if (!event) return;
+    if (event.status === "failed") return fail(event.message || "The installer reported an error.");
+    if (selected && event.version !== version) return fail("The release changed during download.");
+    if (!selected && event.status !== "checking") {
+      version = event.version;
+      selected = true;
+      try {
+        pin?.(version);
+      } catch (error) {
+        return fail(
+          error instanceof Error ? error.message : "Could not save the selected version.",
+        );
+      }
+    }
+    if (last === event.status) return;
+    last = event.status;
+    if (event.status === "ready") {
       stop();
       closeSession(session);
       useInstall.setState({ progress: "Reloading…" });
@@ -146,7 +164,9 @@ function observe(
       }, 3000);
       return;
     }
-    useInstall.setState({ progress: event });
+    useInstall.setState({
+      progress: selected ? event.status + " · " + version : "Checking release…",
+    });
     clearTimeout(timer);
     timer = setTimeout(() => fail("The update is taking longer than expected."), 190000);
   }
@@ -173,11 +193,11 @@ export async function startInstaller() {
   if (await confirmFrontendUpdate(version, notes)) await installApprovedFrontend(version, local);
 }
 
-// A combined run has already confirmed this exact build in Update Everything.
+// Both confirmation paths authorize a minimum until the installer selects the download.
 async function installApprovedFrontend(
   version: string,
   { environmentId, cwd }: NonNullable<ReturnType<typeof localInstaller>>,
-  restart?: RestartTarget,
+  pin?: (version: string) => void,
 ) {
   const offer = useFrontendUpdate.getState();
   const install = useInstall.getState();
@@ -185,7 +205,7 @@ async function installApprovedFrontend(
     !runningVersion ||
     install.progress ||
     install.prompt ||
-    offer.available !== version ||
+    !meetsFrontendMinimum(offer.available, version) ||
     offer.kind !== "managed" ||
     localHome(environmentId) !== cwd
   ) {
@@ -195,7 +215,7 @@ async function installApprovedFrontend(
     return false;
   }
   const terminalId = "update-" + randomUUID();
-  const env = { T3_PLUGINS_FROM: runningVersion, T3_PLUGINS_TO: version };
+  const env = { T3_PLUGINS_FROM: runningVersion, T3_PLUGINS_MINIMUM: version };
   const session = { environmentId, terminalId, cwd, env };
   const input = { threadId: updateThread, terminalId };
   useInstall.setState({ progress: "Starting update…" });
@@ -223,10 +243,9 @@ async function installApprovedFrontend(
     return false;
   }
   const { promise: completion, resolve: finish } = Promise.withResolvers<boolean>();
-  const fail = observe(session, version, write.expectedPid, finish);
+  const fail = observe(session, version, write.expectedPid, pin, finish);
   try {
     if (!useInstall.getState().progress) return false;
-    if (restart) armRestart(restart);
     const written = await runAtomCommand(
       registry,
       terminal.write,
@@ -238,7 +257,7 @@ async function installApprovedFrontend(
     fail(error instanceof Error ? error.message : "Could not start the frontend update.");
   }
   const success = await completion;
-  if (!success && restart) cancelRestart();
+  if (!success && pin) cancelRestart();
   return success;
 }
 
@@ -258,19 +277,32 @@ export function combinedFrontend(
     ) {
       try {
         if (savedAt === null) throw Error("Could not save the update result. Check local storage.");
-        if (version !== desktop || (version && !state))
+        if (
+          (desktop === null) !== (version === null) ||
+          (version &&
+            (!desktop ||
+              !state ||
+              !window.desktopBridge ||
+              !acceptsDesktopDownload(
+                state,
+                desktop,
+                version,
+                await window.desktopBridge.getUpdateState(),
+              )))
+        )
           throw Error("The Desktop release changed. Check for updates again.");
-        const target =
-          version && state
-            ? {
-                desktop: version,
-                frontend,
-                savedAt,
-                currentVersion: state.currentVersion,
-                channel: state.channel,
-              }
-            : undefined;
-        if (await installApprovedFrontend(frontend, local, target)) return true;
+        const pin = (selected: string) => {
+          pinSavedFrontend(savedAt, frontend, selected);
+          if (version && state)
+            armRestart({
+              desktop: version,
+              frontend: selected,
+              savedAt,
+              currentVersion: state.currentVersion,
+              channel: state.channel,
+            });
+        };
+        if (await installApprovedFrontend(frontend, local, pin)) return true;
         throw Error("Check Settings → About to finish updating.");
       } catch (error) {
         report(

@@ -136,10 +136,25 @@ it("waits for a complete installer record for this release, ignoring shell outpu
     JSON.stringify({ frontendUpdate, version, percent });
   const start = "npx -y t3code-plugins@latest --yes --json\r\nnpm notice\r\n";
   expect(installerEvent(start + record("ready", current) + "\n", next)).toBeNull();
+  const newer = "0.0.0-20261228.11";
+  expect(installerEvent(record("selected", newer) + "\n", next)).toMatchObject({ version: newer });
+  expect(
+    installerEvent(record("downloading", newer) + "\n" + record("ready", newer) + "\n", next),
+  ).toEqual({ version: newer, status: "ready" });
+  expect(installerEvent(record("ready", "bad") + "\n", next)).toBeNull();
   const progress = start + "\x1b[0m" + record("downloading") + "\r\n";
-  expect(installerEvent(progress + record("ready").slice(0, -1), next)).toBe("Downloading 45%");
-  expect(installerEvent(progress + record("ready") + "\r\n", next)).toBe("ready");
-  expect(installerEvent(progress + record("failed") + "\r\n", next)).toBe("failed");
+  expect(installerEvent(progress + record("ready").slice(0, -1), next)).toEqual({
+    status: "Downloading 45%",
+    version: next,
+  });
+  expect(installerEvent(progress + record("ready") + "\r\n", next)).toEqual({
+    status: "ready",
+    version: next,
+  });
+  expect(installerEvent(progress + record("failed") + "\r\n", next)).toMatchObject({
+    status: "failed",
+    version: next,
+  });
   expect(installerEvent(record("downloading", next, 200) + "\n", next)).toBeNull();
 });
 
@@ -150,6 +165,7 @@ it("only writes to the original shell if the local home and offered version stil
     expectedPid: 42,
     data: "npx -y t3code-plugins@latest --yes --json\r",
   });
+  expect(installerWrite(shell, expected.cwd, "0.0.0-20261228.11", expected)).not.toBeNull();
   expect(installerWrite(shell, null, next, expected)).toBeNull();
   expect(installerWrite(shell, "/other", next, expected)).toBeNull();
   expect(installerWrite(shell, expected.cwd, current, expected)).toBeNull();

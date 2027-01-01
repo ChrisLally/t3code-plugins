@@ -1,3 +1,4 @@
+import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
 import { readEnvironment, readPrimaryEnvironmentId } from "~/state/environments";
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
 import {
@@ -54,6 +55,28 @@ export function takeRestart(
   )
     return null;
   return value;
+}
+
+// A fresh download can advance on this track. A ready installer was approved by exact version.
+export function acceptsDesktopDownload(
+  offered: DesktopUpdateState,
+  minimum: string,
+  downloaded: string,
+  ready: DesktopUpdateState,
+) {
+  return (
+    ready.enabled &&
+    ready.channel === offered.channel &&
+    ready.currentVersion === offered.currentVersion &&
+    resolveDesktopUpdateButtonAction(ready) === "install" &&
+    ready.downloadedVersion === downloaded &&
+    (downloaded === minimum ||
+      (resolveDesktopUpdateButtonAction(offered) === "download" &&
+        offered.availableVersion === minimum &&
+        !!parseSemver(downloaded) &&
+        !!parseSemver(minimum) &&
+        compareSemverVersions(downloaded, minimum) > 0))
+  );
 }
 
 export function matchesRestart(target: RestartTarget, state: DesktopUpdateState, now: number) {

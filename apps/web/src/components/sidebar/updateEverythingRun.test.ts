@@ -9,6 +9,8 @@ import { toastManager } from "../ui/toast";
 import type { ServerUpdateOutcome, ServerUpdateTarget } from "../ServerUpdateAction";
 import type { UpdateEverythingRun } from "./updateEverything.logic";
 import {
+  pinSavedFrontend,
+  saveUpdateEverythingResult,
   retryFailedUpdateRunServers,
   setUpdateEverythingRun,
   startDesktopUpdateLaunchNotice,
@@ -51,6 +53,37 @@ describe("startDesktopUpdateLaunchNotice", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("records the selected frontend only for the matching combined update", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => store.set(key, value),
+      },
+    });
+    const before = "0.0.0-20270101.27",
+      after = "0.0.0-20270101.28";
+    const savedAt = saveUpdateEverythingResult(
+      {
+        localVersion: "1.0.2",
+        updatedServers: 0,
+        updatedProviders: 0,
+        failures: ["plugin error"],
+        restarting: [],
+      },
+      before,
+    )!;
+    expect(() => pinSavedFrontend(savedAt + 1, before, after)).toThrow("changed");
+    pinSavedFrontend(savedAt, before, after);
+    expect(JSON.parse([...store.values()][0]!)).toMatchObject({
+      savedAt,
+      frontendVersion: after,
+      localVersion: "1.0.2",
+      failures: ["plugin error"],
+    });
+    expect(() => pinSavedFrontend(savedAt, before, after)).toThrow("changed");
   });
 
   it("keeps a server that is still restarting from looking idle after the app relaunches", async () => {

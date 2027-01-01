@@ -25,7 +25,7 @@ export function FrontendReleaseNotes({
 }
 
 export function confirmFrontendUpdate(version: string, notes: FrontendNotes) {
-  return requestConfirmDialog(`Update the plugins frontend to ${version}?`, {
+  return requestConfirmDialog(`Install the latest plugins frontend (${version} or newer)?`, {
     details: <FrontendReleaseNotes version={version} notes={notes} embedded />,
   });
 }

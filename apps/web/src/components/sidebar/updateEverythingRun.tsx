@@ -290,6 +290,16 @@ export function clearSavedUpdateEverythingResult(): void {
   } catch {}
 }
 
+export function pinSavedFrontend(savedAt: number, offered: string, version: string) {
+  const result = readSavedUpdateEverythingResult();
+  if (!result || result.savedAt !== savedAt || result.frontendVersion !== offered)
+    throw Error("The saved update changed. Check for updates again.");
+  window.localStorage.setItem(
+    SAVED_RESULT_KEY,
+    JSON.stringify({ ...result, frontendVersion: version }),
+  );
+}
+
 function readSavedUpdateEverythingResult(): typeof SavedResult.Type | null {
   try {
     const raw = window.localStorage.getItem(SAVED_RESULT_KEY);

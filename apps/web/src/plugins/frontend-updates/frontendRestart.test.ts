@@ -1,6 +1,7 @@
 import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import {
+  acceptsDesktopDownload,
   armRestart,
   cancelRestart,
   takeRestart,
@@ -77,6 +78,24 @@ it("consumes approval on the first reload even if the handoff is invalid", () =>
   armRestart(target);
   cancelRestart();
   expect(takeRestart(storage, 2000, saved, true)).toBeNull();
+});
+
+it("accepts a newer Desktop download on the confirmed track and pins it for the restart", () => {
+  const offered = { ...state, status: "available" as const, downloadedVersion: null };
+  const newer = { ...state, downloadedVersion: "1.0.2" };
+  expect(acceptsDesktopDownload(offered, target.desktop, "1.0.2", newer)).toBe(true);
+  expect(acceptsDesktopDownload(state, target.desktop, "1.0.2", newer)).toBe(false);
+  expect(
+    acceptsDesktopDownload(offered, target.desktop, "1.0.2", { ...newer, channel: "nightly" }),
+  ).toBe(false);
+  expect(
+    acceptsDesktopDownload(offered, target.desktop, "1.0.0", {
+      ...state,
+      downloadedVersion: "1.0.0",
+    }),
+  ).toBe(false);
+  expect(acceptsDesktopDownload(offered, target.desktop, "1.0.2", state)).toBe(false);
+  expect(matchesRestart({ ...target, desktop: "1.0.2" }, newer, 2000)).toBe(true);
 });
 
 it("rejects changes to the running app, track, prepared download or permission", () => {

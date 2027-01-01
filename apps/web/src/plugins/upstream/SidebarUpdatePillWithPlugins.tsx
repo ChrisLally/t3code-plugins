@@ -104,7 +104,7 @@ function useUpdateExtension() {
         ...(frontend
           ? [
               combined
-                ? `Update the plugins frontend to ${frontend}.`
+                ? `Install the latest plugins frontend (${frontend} or newer).`
                 : `Update the plugins frontend to ${frontend} after T3 Code finishes. Use this same sidebar button or Settings → About.`,
             ]
           : []),

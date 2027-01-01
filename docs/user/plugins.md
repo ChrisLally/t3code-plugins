@@ -31,7 +31,9 @@ npx t3code-plugins@latest
 
 ## Update the frontend
 
-The custom frontend checks GitHub for new releases shortly after Desktop starts and then hourly, unless your organization disables updates. Click the sidebar update button, review the changes and confirm. Desktop may reload.
+The custom frontend checks GitHub for new releases shortly after Desktop starts and then hourly, unless your organization disables updates. Click the sidebar update button, review the changes and confirm. For a managed install, the version shown is the minimum you approve. The installer checks GitHub again when the download starts and may install a newer release. Desktop may reload.
+
+With **Update everything**, a new Desktop download can also move to a newer release on the same channel. If Desktop already downloaded the installer, the restart uses that exact version. Individual plugin approvals still apply to the reviewed revisions.
 
 Desktop, the custom frontend and installed plugins have separate versions. [Automatic plugin checks](./plugins-install.md#check-for-updates-automatically) are optional. Turning them off leaves frontend checks running.
 

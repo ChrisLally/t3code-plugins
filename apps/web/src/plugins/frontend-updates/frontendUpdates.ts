@@ -232,6 +232,15 @@ export function nativeTerminalAllowed(input: {
   );
 }
 
+export function meetsFrontendMinimum(version: string | null, minimum: string) {
+  return (
+    version !== null &&
+    versionPattern.test(version) &&
+    versionPattern.test(minimum) &&
+    versionKey(version) >= versionKey(minimum)
+  );
+}
+
 // The local connection or offered release can change while the shell starts.
 export function installerWrite(
   shell: { supportsConditionalWrites?: boolean | undefined; pid: number | null; status: string },
@@ -244,14 +253,14 @@ export function installerWrite(
     !shell.pid ||
     shell.status !== "running" ||
     home !== expected.cwd ||
-    available !== expected.version
+    !meetsFrontendMinimum(available, expected.version)
   )
     return null;
   return { expectedPid: shell.pid, data: "npx -y t3code-plugins@latest --yes --json\r" };
 }
 
 // Shell prompts, npm notices and partial lines can surround the CLI's JSON records.
-export function installerEvent(output: string, version: string) {
+export function installerEvent(output: string, minimum: string) {
   const lines = output.split("\n");
   for (let i = lines.length - 2; i >= 0; i--) {
     const line = lines[i]!;
@@ -263,22 +272,29 @@ export function installerEvent(output: string, version: string) {
     } catch {
       continue;
     }
-    if (event.version !== version) continue;
+    const version: unknown = event.version;
+    if (typeof version !== "string" || !meetsFrontendMinimum(version, minimum)) continue;
     switch (event.frontendUpdate) {
       case "checking":
-        return "Checking release…";
+        return { version, status: "checking" };
+      case "selected":
+        return { version, status: "Preparing download…" };
       case "downloading":
         if (Number.isInteger(event.percent) && event.percent >= 0 && event.percent <= 100)
-          return `Downloading ${event.percent}%`;
+          return { version, status: `Downloading ${event.percent}%` };
         break;
       case "verifying":
-        return "Verifying…";
+        return { version, status: "Verifying…" };
       case "installing":
-        return "Installing…";
+        return { version, status: "Installing…" };
       case "ready":
-        return "ready";
+        return { version, status: "ready" };
       case "failed":
-        return "failed";
+        return {
+          version,
+          status: "failed",
+          message: typeof event.message === "string" ? event.message : undefined,
+        };
     }
   }
   return null;
