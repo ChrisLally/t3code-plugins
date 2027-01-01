@@ -13,6 +13,7 @@ import { checkPluginUpdates } from "../automaticUpdates";
 import { FrontendReleaseNotes } from "../frontend-updates/FrontendReleaseNotes";
 import { startInstaller, useInstall, combinedFrontend } from "../frontend-updates/frontendInstall";
 import { checkFrontendUpdate, useFrontendUpdate } from "../frontend-updates/frontendUpdates";
+import { runWithPluginUpdates } from "../pluginUpdateResult";
 import { useSidebarPluginUpdates } from "./sidebarPluginUpdates";
 
 type UpdateContext = {
@@ -73,39 +74,17 @@ function useUpdateExtension() {
         ...nativeUpdates,
         hasUpdates: presentation.combined,
         summary: presentation.summary,
-        async run(options: Parameters<typeof nativeUpdates.run>[0]) {
-          if (plugins.included && !allowed) return;
-          const pluginResult = plugins.included ? await plugins.apply() : undefined;
-          if (
-            pluginResult &&
-            ((!hasUpdates && localVersion === null && !combined) ||
-              (pluginResult.failures.length && !(await requestConfirmDialog(pluginResult.prompt))))
-          ) {
-            showUpdateEverythingResult(
-              {
-                localVersion: null,
-                updatedServers: 0,
-                updatedProviders: 0,
-                restarting: [],
-                failures: pluginResult.failures,
-                pluginSummary: pluginResult.summary,
-                pluginReload: pluginResult.reload,
-              },
-              messages,
-            );
-            return;
-          }
-          if (!pluginResult && !combined) return nativeUpdates.run(options);
-          return nativeUpdates.run({
-            ...options,
-            additional: {
-              summary: pluginResult?.summary,
-              reload: pluginResult?.reload,
-              failures: pluginResult?.failures ?? [],
-              ...(combined ? { frontend: combined } : {}),
-            },
-          });
-        },
+        run: (options: Parameters<typeof nativeUpdates.run>[0]) =>
+          runWithPluginUpdates({
+            applyPlugins: plugins.included ? plugins.apply : null,
+            allowed,
+            hasNativeUpdates: hasUpdates || localVersion !== null,
+            frontend: combined,
+            confirm: requestConfirmDialog,
+            showResult: (result) => showUpdateEverythingResult(result, messages),
+            runNative: (additional) =>
+              nativeUpdates.run(additional ? { ...options, additional } : options),
+          }),
       },
       failed: plugins.failed,
       confirmation: plugins.confirmation,
