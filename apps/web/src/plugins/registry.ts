@@ -71,6 +71,7 @@ type Runtime = {
   plugins: readonly FrontendPlugin[];
   loaded: Modules;
   clientSnapshots: Map<string, Snapshot>;
+  rejectedRecords: Map<string, ClientRecord>;
   listeners: Set<() => void>;
 };
 
@@ -80,6 +81,7 @@ const runtime: Runtime = import.meta.hot?.data.pluginRuntime ?? {
   plugins: [],
   loaded: new Map(),
   clientSnapshots: new Map(),
+  rejectedRecords: new Map(),
   listeners: new Set(),
 };
 if (import.meta.hot) import.meta.hot.data.pluginRuntime = runtime;
@@ -176,7 +178,7 @@ export async function refreshPlugins() {
       throw Error("Installation changed. Reload the frontend.");
     const local = new Map<string, Prepared>();
     const development = new Map<string, string>();
-    const rejected: string[] = [];
+    const rejected = new Map<string, ClientRecord>();
     for (const record of records) {
       try {
         const prepared = await prepareSnapshot(record.snapshot);
@@ -188,7 +190,7 @@ export async function refreshPlugins() {
           development.set(record.id, record.development);
         local.set(record.id, prepared);
       } catch (e) {
-        rejected.push(record.id);
+        rejected.set(record.id, record);
         errors.push(record.id + ": " + message(e));
       }
     }
@@ -233,13 +235,15 @@ export async function refreshPlugins() {
     }
     runtime.plugins = result.next;
     runtime.loaded = result.loaded;
+    // Keep invalid copies private for conditional replacement or removal, never activation.
+    runtime.rejectedRecords = rejected;
     runtime.clientSnapshots = new Map(
       Array.from(local, ([id, prepared]) => [id, prepared.snapshot]),
     );
     publish({
       catalog,
       rows,
-      rejected,
+      rejected: [...rejected.keys()],
       busy: false,
       ...(errors.length ? { error: errors.join(" ") } : {}),
     });
@@ -317,7 +321,7 @@ async function installOnClient(
   await clientStore.save(
     catalog.installation,
     { id: item.id, revision: item.revision, snapshot, ...(development ? { development } : {}) },
-    prior ? savedRecord(prior) : undefined,
+    prior ? savedRecord(prior) : runtime.rejectedRecords.get(item.id),
   );
   // Updates and edits keep the switch as it is. Read it after the save so an opt-out made
   // during review or in another window wins.
@@ -344,9 +348,10 @@ async function installOnClient(
 async function removeFromClient(id: string) {
   const { catalog, busy } = runtime.state;
   if (!catalog || busy) throw Error("Wait for the plugin list to refresh.");
-  if (!runtime.clientSnapshots.has(id) && !runtime.state.rejected?.includes(id))
-    throw Error("Only plugins installed on this client can be removed here.");
-  await clientStore.remove(catalog.installation, id);
+  const current = runtime.state.rows.find((row) => row.id === id && row.clientInstalled);
+  const expected = current ? savedRecord(current) : runtime.rejectedRecords.get(id);
+  if (!expected) throw Error("Only plugins installed on this client can be removed here.");
+  await clientStore.remove(catalog.installation, id, expected);
   localStorage.removeItem(key(catalog.installation, { id, clientInstalled: true }));
   await refreshPlugins();
 }

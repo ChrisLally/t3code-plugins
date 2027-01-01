@@ -5,6 +5,7 @@ export interface ClientRecord {
   revision: string;
   snapshot: Snapshot;
   development?: string;
+  failed?: string;
 }
 async function transact<T>(
   installation: string,
@@ -30,8 +31,10 @@ async function transact<T>(
             if (
               !current ||
               current.revision !== expected.revision ||
+              current.failed !== expected.failed ||
+              current.snapshot?.source !== expected.snapshot?.source ||
               current.development !== expected.development ||
-              JSON.stringify(current.snapshot.origin) !== JSON.stringify(expected.snapshot.origin)
+              JSON.stringify(current.snapshot?.origin) !== JSON.stringify(expected.snapshot?.origin)
             ) {
               reject(Error("Plugin changed. Refresh plugins and try again."));
               tx.abort();
@@ -54,7 +57,12 @@ export const clientStore = {
   list: (installation: string): Promise<ClientRecord[]> =>
     transact(installation, "readonly", (store) => store.getAll()),
   save: (installation: string, record: ClientRecord, expected?: ClientRecord) =>
-    transact(installation, "readwrite", (store) => store.put(record), expected),
-  remove: (installation: string, id: string) =>
-    transact(installation, "readwrite", (store) => store.delete(id)),
+    transact(
+      installation,
+      "readwrite",
+      (store) => (expected ? store.put(record) : store.add(record)),
+      expected,
+    ),
+  remove: (installation: string, id: string, expected?: ClientRecord) =>
+    transact(installation, "readwrite", (store) => store.delete(id), expected),
 };

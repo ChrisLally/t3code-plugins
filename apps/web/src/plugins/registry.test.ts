@@ -138,7 +138,8 @@ it("runs the reviewed client revision, preserves approvals and respects removal"
   });
   const records = new Map<string, ClientRecord>();
   vi.spyOn(clientStore, "list").mockImplementation(async () => [...records.values()]);
-  vi.spyOn(clientStore, "save").mockImplementation(async (_, record) => {
+  vi.spyOn(clientStore, "save").mockImplementation(async (_, record, expected) => {
+    expect(expected).toEqual(records.get(record.id));
     records.set(record.id, record);
     return record.id;
   });
@@ -221,7 +222,19 @@ it("runs the reviewed client revision, preserves approvals and respects removal"
       expect.any(AbortSignal),
     );
     expect(getRegisteredPlugins()).toHaveLength(0);
+    records.set(prepared.item.id, {
+      id: prepared.item.id,
+      revision: "legacy",
+      snapshot: {
+        ...prepared.snapshot,
+        manifest: JSON.stringify(fixtureManifest({ id: prepared.item.id })),
+      },
+    });
+    await refreshPlugins();
+    expect(pluginSnapshot().rejected).toEqual([prepared.item.id]);
+    expect(pluginManagement.installedCopy(prepared.item.id)).toBeUndefined();
     await pluginManagement.install(prepared);
+    expect(pluginSnapshot().rejected).toEqual([]);
     expect(pluginSnapshot().rows[1]).toMatchObject({
       enabled: true,
       running: prepared.item.revision,
