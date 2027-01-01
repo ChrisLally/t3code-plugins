@@ -13,9 +13,9 @@ Open **Settings → Plugins → Install plugin → Browse**. The [community cata
 
 ## Choose plugins from a pack
 
-A pack groups related plugins from one catalog. Search for its name in **Browse** and select a member to review its source and permissions. **ID in use** means another source already supplies that plugin ID. Check the replacement carefully before installing.
+A pack groups related plugins on the [catalog website](https://plugins.christopherlally.com/catalog/). Open a pack, choose a plugin and follow its installation steps. Desktop **Browse** lists plugins individually, without packs. There, **ID in use** means another source already supplies that plugin ID. Check the replacement carefully before installing.
 
-Each plugin has its own installation, settings, updates and removal. Changing a pack or removing its catalog leaves your installed plugins alone.
+Each plugin has its own installation, settings, updates and removal. Changing a pack leaves your installed plugins alone.
 
 ## Save a catalog
 
@@ -73,6 +73,6 @@ For several plugins, put a `marketplace.json` at the repository root. Each sourc
 }
 ```
 
-The optional `packs` list sets the display order. Give each pack a unique lowercase ID using letters, numbers and hyphens, a title and a description. List one or more plugin names from this catalog in the order you want them shown. Each name must match its manifest. A plugin can appear in several packs, once per pack. URLs and nested packs are unsupported.
+The optional `packs` list groups plugins on the catalog website and sets the display order. Give each pack a unique lowercase ID using letters, numbers and hyphens, a title and a description. List one or more plugin names from this catalog in the order you want them shown. Each name must match its manifest. A plugin can appear in several packs, once per pack. URLs and nested packs are unsupported.
 
 Compare the [working catalog](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/marketplace.json). To test locally, choose **Local folder** and select the catalog root.
