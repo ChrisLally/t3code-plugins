@@ -33,16 +33,19 @@ if [[ $today < $day ]]; then
 fi
 export VITE_PLUGINS_RELEASE="0.0.0-$today.$((10#$number + 1))"
 out=$(mktemp -d "${TMPDIR:-/tmp}/t3code-release.XXXXXXXX")
+out=$(cd "$out" && pwd -P)
 echo "Building $VITE_PLUGINS_RELEASE from $sha in $out"
 (
   unset GH_TOKEN GITHUB_TOKEN
+  export T3_PLUGIN_CATALOG="$out/catalog"
+  git clone --quiet --depth 1 --branch main --single-branch \
+    https://github.com/ChrisLally/t3code-plugin-catalog.git "$T3_PLUGIN_CATALOG"
+  echo "Bundling Plugin Manager from catalog $(git -C "$T3_PLUGIN_CATALOG" rev-parse HEAD)"
   pnpm --dir apps/web exec vp test run --project unit src/plugins/ src/lib/desktopCompatibility.test.ts
   node --test apps/web/scripts/plugins.test.mjs
   T3CODE_WEB_SOURCEMAP=0 NODE_OPTIONS=--max-old-space-size=6144 \
     pnpm --dir apps/web exec vp build --outDir "$out/t3code-plugins"
-  git clone --quiet --bare --depth 1 --branch main --single-branch \
-    https://github.com/ChrisLally/t3code-plugin-catalog.git "$out/catalog.git"
-  node apps/web/scripts/check-catalog.mjs "$out/t3code-plugins/plugin-host.json" "$out/catalog.git"
+  node apps/web/scripts/check-catalog.mjs "$out/t3code-plugins/plugin-host.json" "$T3_PLUGIN_CATALOG"
   cd "$out"
   # Settings keys installed snapshots and approvals by installation.
   # Keep this release namespace stable and omit checkout paths and plugins.
@@ -97,6 +100,8 @@ url="https://github.com/$repo"
     echo '- Save client-only edits before updating. Reinstall older GitHub plugins and record custom GitHub catalog URLs before resetting and re-adding them.'
   fi
   git log --first-parent --format='- %s' "$previous..$sha"
+  echo
+  echo "Plugin Manager from [the catalog](https://github.com/ChrisLally/t3code-plugin-catalog/tree/$(git -C "$out/catalog" rev-parse HEAD)/plugins/plugin-manager)."
   echo
   echo "## Full changelog"
   echo "$url/compare/$previous...$sha"

@@ -28,9 +28,12 @@ Ask an agent with access to that computer:
 
 > Clone this repository at the branch I selected. Follow its README and AGENTS.md to build the custom frontend. Give me the absolute build folder path and activation instructions. Leave my T3 settings alone.
 
-From the checkout root:
+The frontend bundles Plugin Manager from the [plugin catalog](https://github.com/ChrisLally/t3code-plugin-catalog). Run the commands below from the frontend checkout root. If you already have the catalog, skip the clone. For a worktree or a catalog outside the default sibling directory, run `export T3_PLUGIN_CATALOG="/absolute/path/to/t3code-plugin-catalog"` before building. Relative paths are rejected.
+
+Review both checkouts before building. Set `VITE_PLUGINS_RELEASE` to the [frontend release](https://github.com/ChrisLally/t3code-plugins/releases) you are testing, without the `frontend-v` prefix. Plugin installation requires this version to check compatibility.
 
 ```sh
+git clone --depth 1 --branch main https://github.com/ChrisLally/t3code-plugin-catalog.git ../chrislally-t3code-plugin-catalog
 pnpm install --frozen-lockfile
 pnpm --dir apps/web run build
 ```

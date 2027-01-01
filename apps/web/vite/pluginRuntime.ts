@@ -1,9 +1,15 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Resolve virtual modules relative to the Vite config.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
-import { searchForWorkspaceRoot, type Plugin } from "vite-plus";
+import { jsEntry } from "../src/plugins/catalog.ts";
+import { pluginMetadata, jsLimit } from "../src/plugins/package.ts";
+import { importsPrefix } from "../src/plugins/hostImports.ts";
+import { managerId, managerVersion } from "../src/plugins/managerIdentity.ts";
+import { compatibilityError } from "../src/plugins/releaseVersion.ts";
+import { normalizePath, searchForWorkspaceRoot, type Plugin } from "vite-plus";
 
 export const pluginHostImports = new Map<string, string[]>([
+  ["~/plugins/registry", ["usePluginState"]],
   ["@base-ui/react/menu", ["Menu"]],
   ["@base-ui/react/radio", ["Radio"]],
   ["@base-ui/react/tabs", ["Tabs"]],
@@ -207,7 +213,6 @@ const sharedModules = [
   "~/plugins/SourceFileBrowser",
   "~/plugins/SourceFileHeader",
   "~/plugins/ToolDetailDialog",
-  "~/plugins/registry",
   "~/rpc/atomRegistry",
   "~/state/entities",
   "~/state/environmentAtomList",
@@ -296,7 +301,61 @@ export function pluginTestConfig(directory: string | undefined) {
   };
 }
 
+// Only the manager receives these bindings. Derive them from the bundled
+// release so updates cannot silently gain imports unavailable in this build.
+function managerModule(entry: string, metadata: string) {
+  const manifest = NodeFS.readFileSync(metadata, "utf8");
+  const item = pluginMetadata(manifest);
+  managerVersion({ item });
+  const release = process.env.VITE_PLUGINS_RELEASE;
+  if (release !== undefined) {
+    const issue = compatibilityError(item.minFrontendVersion, release);
+    if (issue) throw Error("Plugin Manager: " + issue);
+  }
+  const code = NodeFS.readFileSync(entry, "utf8");
+  if (!code.startsWith(importsPrefix) || Buffer.byteLength(code) > jsLimit)
+    throw Error("Invalid Plugin Manager entry. Rebuild " + entry);
+  const imports: Record<string, string[]> = JSON.parse(
+    code.slice(importsPrefix.length, code.indexOf("\n")),
+  );
+  const lines: string[] = [];
+  const fields = Object.entries(imports).map(([path, names], i) => {
+    const bindings = names.map((name, j) => [name, "m" + i + "_" + j]);
+    lines.push(
+      `import {${bindings.map(([a, b]) => a + " as " + b)}} from ${JSON.stringify(path)};`,
+    );
+    return JSON.stringify(path) + ":{" + bindings.map(([a, b]) => a + ":" + b).join(",") + "}";
+  });
+  return (
+    lines.join("\n") +
+    `\nexport const modules={${fields}};export const bundled=${JSON.stringify({ code, manifest, source: "Built-in Plugin Manager" })};`
+  );
+}
+
+function managerFiles(catalog: string) {
+  if (!NodePath.isAbsolute(catalog))
+    throw Error(
+      "Set T3_PLUGIN_CATALOG to the absolute path of the t3code-plugin-catalog checkout.",
+    );
+  const manager = NodePath.join(catalog, "plugins", managerId);
+  const entry = NodePath.join(manager, jsEntry);
+  const metadata = NodePath.join(manager, "plugin.json");
+  for (const file of [metadata, entry]) {
+    if (!NodeFS.statSync(file, { throwIfNoEntry: false })?.isFile())
+      throw Error(
+        "Missing Plugin Manager file " +
+          file +
+          ". Check out ChrisLally/t3code-plugin-catalog and set T3_PLUGIN_CATALOG to its absolute root. See README.md.",
+      );
+  }
+  return { entry, metadata };
+}
+
 export function pluginRuntime(): Plugin {
+  const catalog =
+    process.env.T3_PLUGIN_CATALOG ??
+    NodePath.resolve(import.meta.dirname, "../../../../chrislally-t3code-plugin-catalog");
+  const stylesheet = normalizePath(NodePath.resolve(import.meta.dirname, "../src/index.css"));
   const directory = NodePath.resolve(import.meta.dirname, "../src/components/ui");
   const ui = discoverUiModules(
     NodeFS.readdirSync(directory, { withFileTypes: true })
@@ -309,9 +368,16 @@ export function pluginRuntime(): Plugin {
   const host = {
     name: "plugin-runtime",
     resolveId(id: string) {
+      if (id === "virtual:plugin-manager") return virtualId + "-manager.ts";
       if (id === bridge) return virtualId;
     },
-    load(id: string) {
+    load(this: { addWatchFile?(path: string): void }, id: string) {
+      if (id === virtualId + "-manager.ts") {
+        const { entry, metadata } = managerFiles(catalog);
+        this.addWatchFile?.(entry);
+        this.addWatchFile?.(metadata);
+        return managerModule(entry, metadata);
+      }
       if (id === virtualId) {
         const lines = [
           'import * as React from "react";',
@@ -335,6 +401,16 @@ export function pluginRuntime(): Plugin {
   };
   return {
     ...host,
+    // Scan exactly the bundle used for the built-in UI, including in isolated release builds.
+    transform: {
+      order: "pre",
+      handler(css, id) {
+        if (id !== stylesheet) return;
+        const { entry } = managerFiles(catalog);
+        const relative = normalizePath(NodePath.relative(NodePath.dirname(stylesheet), entry));
+        return css + "\n@source " + JSON.stringify(relative) + ";";
+      },
+    },
     async generateBundle(_, bundle) {
       const bridgeChunk = Object.values(bundle).find(
         (chunk) => chunk.type === "chunk" && Object.hasOwn(chunk.modules, virtualId),

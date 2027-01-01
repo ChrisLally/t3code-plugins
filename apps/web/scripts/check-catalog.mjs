@@ -2,6 +2,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import { compatibilityError } from "../src/plugins/releaseVersion.ts";
 import { jsEntry, parsePacks } from "../src/plugins/catalog.ts";
+import { managerId, managerVersion } from "../src/plugins/managerIdentity.ts";
 import { checkImports } from "../src/plugins/hostImports.ts";
 import { pluginMetadata, jsLimit } from "../src/plugins/package.ts";
 
@@ -44,6 +45,13 @@ for (const [root, name] of roots) {
     const issue = compatibilityError(plugin.minFrontendVersion, version);
     if (issue) throw Error(issue);
     if (name && plugin.id !== name) throw Error("Manifest name differs from " + name);
+    // The manager uses private imports linked by Vite from this same checkout.
+    if (root === "plugins/" + managerId) {
+      if (name) throw Error("Plugin Manager must stay out of the marketplace.");
+      managerVersion({ item: plugin });
+      console.log("SKIP plugin-manager (private imports checked by Vite)");
+      continue;
+    }
     if (plugin.format === "html") {
       console.log(`SKIP ${plugin.id} (HTML)`);
       continue;
