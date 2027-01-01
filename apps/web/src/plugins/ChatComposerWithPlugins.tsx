@@ -14,7 +14,11 @@ export const ChatComposerWithPlugins = memo(function ChatComposerWithPlugins(
   return (
     <ChatComposer
       {...props}
-      extraActions={<PluginComposerSlot {...context} slot="composerActions" />}
+      extraActions={
+        plugins.some((plugin) => plugin.contribute?.composerActions?.length) && (
+          <PluginComposerSlot {...context} slot="composerActions" />
+        )
+      }
       extraBanners={<PluginComposerSlot {...context} slot="composerBanners" />}
     />
   );

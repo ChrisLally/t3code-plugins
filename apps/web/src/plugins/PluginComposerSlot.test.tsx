@@ -41,6 +41,8 @@ it("separates ordered actions and banners and identifies drafts and saved chats"
     <PluginComposerSlot {...props} draftId={null} threadId="chat" slot="composerBanners" />,
   );
   expect(banners).toMatch(/first-chat.*second-chat/);
+  // T3 hides the entire dock without an attached surface.
+  expect(banners.match(/data-composer-banner-surface="attached"/g)).toHaveLength(2);
   expect(banners).not.toContain("<button");
   expect(
     renderToStaticMarkup(<PluginComposerSlot {...props} plugins={[]} slot="composerActions" />),

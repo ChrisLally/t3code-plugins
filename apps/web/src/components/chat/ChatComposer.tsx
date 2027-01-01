@@ -303,6 +303,7 @@ import {
   ComposerPrimaryActions,
   type ComposerStopHandle,
 } from "./ComposerPrimaryActions";
+import { ComposerFooter } from "~/plugins/ComposerFooter";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { FileLinkOpenerContext } from "../files/fileLinkOpener";
 import { openFileLinkFromChat } from "../files/FilePreviewDialog";
@@ -5193,6 +5194,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : shortcutLabelForCommand(keybindings, "thread.stop", {
         context: { composerEmpty: true, turnRunning: true },
       });
+  // A model download reports in this footer, and its failure opens the setup dialog from it.
+  const hideFooter =
+    isComposerCollapsedMobile &&
+    speechInput.state.phase === "idle" &&
+    speechDownload === null &&
+    !speechInput.setup.open;
   const composerForm = (
     <form
       ref={composerFormRef}
@@ -5656,15 +5663,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               message={providerInputSubmissionError?.message ?? composerSubmissionError}
             />
 
-            {isComposerCollapsedMobile &&
-            speechInput.state.phase === "idle" &&
-            // A model download reports in this footer, and its failure opens the setup dialog from it.
-            speechDownload === null &&
-            !speechInput.setup.open ? null : (
-              <div
-                data-chat-composer-footer="true"
+            {(!hideFooter || (showExtras && props.extraActions)) && (
+              <ComposerFooter
+                collapsed={hideFooter}
+                attachButton={composerAttachButton}
+                extraActions={showExtras && props.extraActions}
                 className={cn(
-                  "flex min-w-0 flex-nowrap items-center overflow-visible px-2 pb-2",
                   pendingUserInputs.length > 0 && "pt-2",
                   showMobilePendingAnswerActions &&
                     keys.length === 0 &&
@@ -5672,8 +5676,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     "hidden sm:flex",
                 )}
               >
-                {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
-                {showExtras && props.extraActions}
                 {keys.length > 0 ? (
                   <Button
                     type="button"
@@ -5753,7 +5755,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     />
                   </ComposerFooterPrimaryActions>
                 </div>
-              </div>
+              </ComposerFooter>
             )}
             {showInlineRestingControls ? (
               <div className="h-8">
