@@ -17,9 +17,7 @@ import {
   htmlEntry,
   iconPaths,
   pluginIdPattern,
-  parsePacks,
   parseKeywords,
-  type PluginPack,
   parseScreenshots,
   type PluginIcon,
   type PluginScreenshot,
@@ -80,7 +78,6 @@ export type Source = {
   readBytes?: (path: string, signal?: AbortSignal) => Promise<Uint8Array | undefined>;
 };
 export type Choice = {
-  packs?: readonly PluginPack[];
   name: string;
   description?: string;
   keywords?: readonly string[];
@@ -372,11 +369,11 @@ export async function inspectSource(
 }
 
 export function marketplaceEntries(source: Source, text: string): Choice[] {
-  const { plugins, packs } = JSON.parse(checked(text));
+  const { plugins } = JSON.parse(checked(text));
   if (!Array.isArray(plugins) || !plugins.length || plugins.length > 1000)
     throw Error("Expected a catalog with 1–1,000 entries.");
   const names = new Set<string>();
-  const entries: Choice[] = plugins.map((plugin) => {
+  return plugins.map((plugin) => {
     const path = typeof plugin?.source === "string" ? plugin.source.replace(/^\.\//, "") : "";
     if (
       !validPath.test(path) ||
@@ -395,9 +392,6 @@ export function marketplaceEntries(source: Source, text: string): Choice[] {
       source: { ...childSource(source, path), expectedName: plugin.name },
     };
   });
-  const groups = parsePacks(packs, names);
-  if (groups.length) for (const entry of entries) entry.packs = groups;
-  return entries;
 }
 
 export async function discoverCatalog(

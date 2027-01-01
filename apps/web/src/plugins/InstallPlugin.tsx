@@ -2,7 +2,6 @@ import {
   type CatalogTransfer,
   acceptTransfer,
   samePluginOrigin,
-  browsePacks,
   readLibraries,
   loadLibrary,
   libraryId,
@@ -168,12 +167,6 @@ function CatalogCardGrid({
     if (!samePluginOrigin(installed.origin, entry.source.origin)) return "ID in use";
     return installed.enabled ? "Installed" : "Disabled";
   }
-  const packs = browsePacks(entries).filter(({ pack }) =>
-    [pack.title, pack.description, pack.id, ...pack.plugins]
-      .join(" ")
-      .toLowerCase()
-      .includes(needle),
-  );
   const matches = entries.filter((entry) =>
     catalogSearchText(entry.name, entryLabel(entry), entry.description, entry.keywords).includes(
       needle,
@@ -182,10 +175,7 @@ function CatalogCardGrid({
 
   return (
     <div className="space-y-4">
-      {(entries.length > 3 ||
-        packs.length > 0 ||
-        entries.some((entry) => entry.keywords?.length) ||
-        !!filter) && (
+      {(entries.length > 3 || entries.some((entry) => entry.keywords?.length) || !!filter) && (
         <InputGroup>
           <InputGroupAddon>
             <SearchIcon aria-hidden />
@@ -193,48 +183,16 @@ function CatalogCardGrid({
           <InputGroupInput
             type="search"
             aria-label="Filter plugins"
-            placeholder="Filter plugins and packs…"
+            placeholder="Filter plugins…"
             value={filter}
             onChange={(event) => onFilterChange(event.target.value)}
           />
         </InputGroup>
       )}
-      {packs.map(({ pack, members }) => {
-        const library = members[0]?.library;
-        return (
-          <section key={JSON.stringify([library, pack.id])} className="rounded-lg border p-4">
-            <div className="text-xs text-muted-foreground">
-              Plugin pack · {members.length} {members.length === 1 ? "plugin" : "plugins"}
-              {library && " · " + library}
-            </div>
-            <h3 className="mt-1 font-medium">{pack.title}</h3>
-            <p className="mb-2 text-sm text-muted-foreground">{pack.description}</p>
-            {members.map((entry) => (
-              <button
-                key={entry.name}
-                type="button"
-                disabled={disabled}
-                onClick={() => onSelect(entry)}
-                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60"
-              >
-                <span className="truncate">{entryLabel(entry)}</span>
-                <Badge size="sm" variant="secondary">
-                  {status(entry) ?? "Review"}
-                </Badge>
-              </button>
-            ))}
-          </section>
-        );
-      })}
-      {packs.length > 0 && matches.length > 0 && (
-        <h3 className="font-medium">Individual plugins</h3>
-      )}
       {matches.length === 0 ? (
-        packs.length ? null : (
-          <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-            {needle ? `No plugins match “${filter.trim()}”.` : empty}
-          </p>
-        )
+        <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+          {needle ? `No plugins match “${filter.trim()}”.` : empty}
+        </p>
       ) : (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
           {matches.map((entry) => {

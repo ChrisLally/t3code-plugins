@@ -5,7 +5,6 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { discoverCatalog, inspectSource, type Source } from "./installSource";
 import {
   loadLibrary,
-  browsePacks,
   acceptTransfer,
   libraryId,
   samePluginOrigin,
@@ -218,32 +217,27 @@ it("blocks transferred catalogs before reading entries and only accepts custom t
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
-it("keeps packs scoped to each catalog and checks only the selected member", async () => {
+it("rejects a catalog entry that points to another plugin and reads only the selected one", async () => {
   const reads: string[] = [];
-  const files = {
-    "marketplace.json": JSON.stringify({
-      plugins: [
-        { name: "demo", source: "first" },
-        { name: "other", source: "second" },
-      ],
-      packs: [
-        { id: "pack", title: "Pair", description: "Two plugins", plugins: ["other", "demo"] },
-      ],
-    }),
-    "second/plugin.json": manifest,
-  };
-  const saved = await discoverCatalog(folder(files, reads));
-  const direct = await inspectSource(folder(files, reads));
-  if (!Array.isArray(direct)) throw Error("Expected a catalog");
-  const groups = browsePacks([...saved.entries, ...direct]);
-  expect(groups).toHaveLength(2);
-  expect(groups[0]!.members[0]).toBe(saved.entries[1]);
-  expect(groups[1]!.members[1]).toBe(direct[0]);
-  expect(reads).toEqual(["marketplace.json", "plugin.json", "marketplace.json"]);
-  await expect(inspectSource(groups[0]!.members[0]!.source)).rejects.toThrow(
+  const catalog = await discoverCatalog(
+    folder(
+      {
+        "marketplace.json": JSON.stringify({
+          plugins: [
+            { name: "demo", source: "first" },
+            { name: "other", source: "second" },
+          ],
+        }),
+        "second/plugin.json": manifest,
+      },
+      reads,
+    ),
+  );
+  expect(reads).toEqual(["marketplace.json"]);
+  await expect(inspectSource(catalog.entries[1]!.source)).rejects.toThrow(
     'points to plugin "demo"',
   );
-  expect(reads.at(-1)).toBe("second/plugin.json");
+  expect(reads).toEqual(["marketplace.json", "second/plugin.json"]);
 });
 
 it("finds hidden keywords in indexed and scanned catalogs without reading plugin code", async () => {
