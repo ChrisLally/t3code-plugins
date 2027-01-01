@@ -1,8 +1,5 @@
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
-import { executeAtomQuery, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { projectEnvironment } from "~/state/projects";
-import { environmentSource } from "./environmentSource";
+import { environmentSource, listCatalogFolders } from "./environmentSource";
 import {
   discoverCatalog,
   environmentDirectory,
@@ -148,23 +145,9 @@ export async function loadLibrary({ origin }: Library, signal: AbortSignal) {
       throw Error(change + " Update the frontend to use this catalog.");
     return { entries: [], errors: [change], transfer: { origin, next: repository.origin } };
   }
-  return discoverCatalog(environmentSource(origin, signal), async () => {
-    const result = await executeAtomQuery(
-      appAtomRegistry,
-      projectEnvironment.listEntries({
-        environmentId: origin.environmentId,
-        input: { cwd: origin.path, directoryPath: "" },
-      }),
-      { refresh: true, reportFailure: false, label: "List plugin folders" },
-    );
-    signal.throwIfAborted();
-    if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-    if (result.value.truncated)
-      throw Error("Directory listing incomplete. Add a marketplace.json.");
-    return result.value.entries
-      .filter((item) => item.kind === "directory")
-      .map((item) => item.path);
-  });
+  return discoverCatalog(environmentSource(origin, signal), () =>
+    listCatalogFolders(origin, signal),
+  );
 }
 
 export function samePluginOrigin(a: InstallOrigin | undefined, b: InstallOrigin | undefined) {

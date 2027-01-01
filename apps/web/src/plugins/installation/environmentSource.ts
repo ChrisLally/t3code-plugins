@@ -19,17 +19,21 @@ import {
 } from "./installSource";
 import { imageLimit, jsLimit, limit } from "../package";
 
+export function requirePluginFiles(environmentId: EnvironmentOrigin["environmentId"]) {
+  const environment = readEnvironment(environmentId);
+  if (environment?.connection.phase !== "connected")
+    throw Error("Reconnect to the plugin’s environment to read its files.");
+  if (!environment.serverConfig?.environment.capabilities.base64FileTransfer)
+    throw Error("Update T3 Code on this environment to read plugin files.");
+}
+
 export function environmentSource(origin: EnvironmentOrigin, lifetime: AbortSignal): Source {
   const { environmentId, path: cwd } = origin;
   async function bytes(path: string, max: number, signal = lifetime) {
     const relativePath = origin.entry ? origin.entry + "/" + path : path;
     signal.throwIfAborted();
     if (!validPath.test(relativePath)) throw Error("Invalid plugin file path.");
-    const environment = readEnvironment(environmentId);
-    if (environment?.connection.phase !== "connected")
-      throw Error("Reconnect to the plugin’s environment to read its files.");
-    if (!environment.serverConfig?.environment.capabilities.base64FileTransfer)
-      throw Error("Update T3 Code on this environment to read plugin files.");
+    requirePluginFiles(environmentId);
     const options = { label: "Read plugin file", refresh: true, reportFailure: false };
     const result = await executeAtomQuery(
       appAtomRegistry,
@@ -104,7 +108,8 @@ export async function completePluginFile(
 
 export const pluginHome = "~/.t3/plugins/";
 
-export async function discoverEnvironmentPlugins(
+/** List the environment's plugins directory. Returns nothing when it does not exist. */
+export async function listPluginHome(
   target: Pick<EnvironmentOrigin, "environmentId" | "label">,
   signal: AbortSignal,
 ) {
@@ -120,7 +125,7 @@ export async function discoverEnvironmentPlugins(
   if (result._tag === "Failure") {
     const error = squashAtomCommandFailure(result);
     if (error && typeof error === "object" && "pathMissing" in error && error.pathMissing === true)
-      return { entries: [], errors: [] };
+      return;
     throw error;
   }
   const root: EnvironmentOrigin = {
@@ -130,10 +135,36 @@ export async function discoverEnvironmentPlugins(
     path: result.value.parentPath,
   };
   verifyOrigin(root);
+  return { root, folders: result.value.entries.map((entry) => entry.name) };
+}
+
+export async function discoverEnvironmentPlugins(
+  target: Pick<EnvironmentOrigin, "environmentId" | "label">,
+  signal: AbortSignal,
+) {
+  const home = await listPluginHome(target, signal);
+  if (!home) return { entries: [], errors: [] };
+  const { root, folders } = home;
   return discoverCatalog(
     environmentSource(root, signal),
-    async () => result.value.entries.map((entry) => entry.name),
+    async () => folders,
     (entry) =>
       environmentSource({ ...root, path: environmentDirectory({ ...root, entry }) }, signal),
   );
+}
+
+/** List the folders directly inside a catalog that has no marketplace.json. */
+export async function listCatalogFolders(origin: EnvironmentOrigin, signal: AbortSignal) {
+  const result = await executeAtomQuery(
+    appAtomRegistry,
+    projectEnvironment.listEntries({
+      environmentId: origin.environmentId,
+      input: { cwd: origin.path, directoryPath: "" },
+    }),
+    { refresh: true, reportFailure: false, label: "List plugin folders" },
+  );
+  signal.throwIfAborted();
+  if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+  if (result.value.truncated) throw Error("Directory listing incomplete. Add a marketplace.json.");
+  return result.value.entries.filter((item) => item.kind === "directory").map((item) => item.path);
 }
