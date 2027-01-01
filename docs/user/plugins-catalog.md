@@ -46,7 +46,7 @@ For example, Cache Clock includes this top-level field in `plugin.json`.
 { "keywords": ["tokens", "context window", "prompt caching", "claude", "expiry"] }
 ```
 
-Copy the same field into the plugin’s entry in `marketplace.json`. Desktop searches that index without downloading every manifest. Folder scans without an index and the community website read the manifest directly. Keywords are optional and don’t appear as tags.
+Copy the same field into the plugin’s entry in `marketplace.json`. Desktop searches that index without downloading every manifest. Folder scans without an index read the manifest directly. Keywords are optional and don’t appear as tags.
 
 Try a keyword that isn’t in your description in **Install plugin → Browse**. Search ignores capitalization and matches phrases in the order typed.
 

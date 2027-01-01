@@ -37,7 +37,7 @@ import data from "blume:data";
 </SitePage>
 <script>
   import { pluginReadmeUrl } from "../../web/src/plugins/catalog";
-  import { mark } from "../catalogClient";
+  import { mark, screenshot } from "../catalogClient";
   import type { loadDetail } from "../catalog";
   async function showDetail() {
     const root = document.querySelector<HTMLElement>(".site-page.detail");
@@ -71,15 +71,7 @@ import data from "blume:data";
     install.dataset.copy = plugin.installUrl;
     agent.dataset.copy = `Help me install ${plugin.title} from ${plugin.installUrl} in the unofficial t3code-plugins frontend. Read ${root.dataset.site}/plugins-install.md first. Guide me through Settings → Plugins → Install plugin → GitHub. Explain the source and permissions and leave the final review and confirmation to me.`;
     for (const shot of plugin.screenshots ?? []) {
-      for (const key of ["light", "dark", "src"] as const) {
-        const path = shot[key];
-        if (!path) continue;
-        const image = new Image();
-        if (shot.light && shot.dark) image.className = key;
-        image.src = plugin.images[path];
-        image.alt = shot.alt ?? plugin.title;
-        root.querySelector(".screens")!.append(image);
-      }
+      root.querySelector(".screens")!.append(...screenshot(plugin, shot));
     }
     if (plugin.readme) {
       const readme = root.querySelector<HTMLElement>(".readme")!;

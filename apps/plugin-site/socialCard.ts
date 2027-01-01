@@ -57,29 +57,42 @@ function settings() {
   </g>`;
 }
 
-function icon(plugin: Plugin, x: number, y: number, size: number) {
-  const { icon, images } = plugin;
-  if (!icon) return text(x, y + size * 0.83, plugin.title.slice(0, 1), size, "white", true);
-  const file =
-    typeof icon === "string"
-      ? icon
-      : "mask" in icon
-        ? icon.mask
-        : "src" in icon
-          ? icon.src
-          : icon.dark;
-  const img = `<image width="${size}" height="${size}" xlink:href="${images[file]}"/>`;
+// The card needs at most one icon and one screenshot.
+export function cardImages({ icon, screenshots }: Plugin) {
+  const first = screenshots?.[0];
+  return {
+    icon:
+      !icon || typeof icon === "string"
+        ? icon
+        : "mask" in icon
+          ? icon.mask
+          : "src" in icon
+            ? icon.src
+            : icon.dark,
+    shot: first?.dark ?? first?.src ?? first?.light,
+  };
+}
+
+type Art = { [key in keyof ReturnType<typeof cardImages>]?: string };
+
+function icon(plugin: Plugin, art: string | undefined, x: number, y: number, size: number) {
+  const { icon } = plugin;
+  if (!art) return text(x, y + size * 0.83, plugin.title.slice(0, 1), size, "white", true);
+  const img = `<image width="${size}" height="${size}" xlink:href="${art}"/>`;
   return `<g transform="translate(${x} ${y})">${
-    typeof icon !== "string" && "mask" in icon
+    typeof icon === "object" && "mask" in icon
       ? `<mask id="icon"><g filter="url(#white)">${img}</g></mask><rect width="${size}" height="${size}" fill="white" mask="url(#icon)"/>`
       : img
   }</g>`;
 }
 
-export function renderCard(logo: string, fontBuffers: Uint8Array[], plugin?: Plugin) {
-  const first = plugin?.screenshots?.[0];
-  const path = first?.dark ?? first?.src ?? first?.light;
-  const shot = path && plugin?.images[path];
+export function renderCard(
+  logo: string,
+  fontBuffers: Uint8Array[],
+  plugin?: Plugin,
+  art: Art = {},
+) {
+  const { shot } = art;
   const title = plugin ? lines(plugin.title, shot ? 13 : 18, 2) : ["Plugins for", "T3 Code"];
   const size = plugin
     ? Math.min(86, (shot ? 750 : 1050) / Math.max(...title.map((t) => t.length)))
@@ -107,10 +120,10 @@ export function renderCard(logo: string, fontBuffers: Uint8Array[], plugin?: Plu
       !plugin
         ? settings()
         : shot
-          ? `${icon(plugin, 67, 154, 60)}
+          ? `${icon(plugin, art.icon, 67, 154, 60)}
       <rect x="570" y="107" width="670" height="424" rx="30" fill="#202020" stroke="#444"/>
       <image x="582" y="119" width="640" height="400" clip-path="url(#shot)" xlink:href="${shot}"/>`
-          : `<rect x="795" y="151" width="328" height="328" rx="76" fill="#181818" stroke="#383838" stroke-width="2"/>${icon(plugin, 867, 223, 184)}`
+          : `<rect x="795" y="151" width="328" height="328" rx="76" fill="#181818" stroke="#383838" stroke-width="2"/>${icon(plugin, art.icon, 867, 223, 184)}`
     }
   </svg>`;
   const renderer = new Resvg(svg, { font: { fontBuffers, loadSystemFonts: false } });

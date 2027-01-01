@@ -5,12 +5,12 @@ import wasm from "@resvg/resvg-wasm/index_bg.wasm";
 import regular from "../mobile-nitro/src/assets/fonts/DMSans_400Regular.ttf";
 import bold from "../mobile-nitro/src/assets/fonts/DMSans_700Bold.ttf";
 import logo from "./public/logo.svg";
-import { renderCard } from "./socialCard";
+import { cardImages, renderCard } from "./socialCard";
 import type * as Worker from "@cloudflare/workers-types";
 declare const HTMLRewriter: typeof Worker.HTMLRewriter;
 declare const Response: typeof Worker.Response;
 declare const caches: Worker.CacheStorage;
-import { loadCatalog, loadDetail, ttl, type Plugin, type Listing } from "./catalog";
+import { loadCatalog, loadDetail, loadImage, ttl, type Plugin, type Listing } from "./catalog";
 
 // Keep the last successful response available after the five-minute refresh window.
 const cacheHeaders = { "Cache-Control": "public, max-age=86400" };
@@ -22,7 +22,7 @@ async function catalog(
   isPack = false,
 ) {
   const cache = await caches.open("plugin-catalog");
-  const key = new URL("/api/catalog-v2", url).href;
+  const key = new URL("/api/catalog-v3", url).href;
   const hit = await cache.match(key);
   async function refresh() {
     const plugins = await loadCatalog();
@@ -77,7 +77,39 @@ function imagePath(id: string, sha: string) {
   return `/og/catalog/${id}.png?v=${sha}`;
 }
 
-async function socialImage(url: URL, plugin: Plugin, load: () => Promise<Plugin>) {
+async function pluginImage(url: URL, listing: Listing, id: string, file: string) {
+  const plugin = listing.plugins.find((item) => item.id === id);
+  if (!plugin) return undefined;
+  const cache = await caches.open("plugin-images");
+  const pinned = new URL(url.pathname, url);
+  pinned.searchParams.set("v", plugin.sha);
+  const hit = await cache.match(pinned.href);
+  if (hit) return hit;
+  const found = await loadImage(listing, id, file);
+  if (!found) return undefined;
+  const response = new Response(found.bytes, {
+    headers: {
+      "Content-Type": found.type,
+      // An open page can request an older revision and receive the current image.
+      "Cache-Control":
+        url.searchParams.get("v") === plugin.sha
+          ? "public, max-age=31536000, immutable"
+          : "public, max-age=300",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+  if (url.searchParams.get("v") === plugin.sha) await cache.put(pinned.href, response.clone());
+  return response;
+}
+
+function dataUrl({ bytes, type }: { bytes: Uint8Array; type: string }) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return `data:${type};base64,${btoa(binary)}`;
+}
+
+async function socialImage(url: URL, plugin: Plugin, listing: Listing) {
   const cache = await caches.open("social-cards");
   const key = new URL(imagePath(plugin.id, plugin.sha), url).href;
   if (url.searchParams.get("v") !== plugin.sha) {
@@ -85,8 +117,14 @@ async function socialImage(url: URL, plugin: Plugin, load: () => Promise<Plugin>
     if (hit) return hit;
   }
   renderer ??= initWasm(wasm);
-  const [data] = await Promise.all([load(), renderer]);
-  const bytes = renderCard(logo, [new Uint8Array(regular), new Uint8Array(bold)], data);
+  const art = async (file?: string) => {
+    const found = file && (await loadImage(listing, plugin.id, file));
+    return found ? dataUrl(found) : undefined;
+  };
+  const files = cardImages(plugin);
+  const [icon, shot] = await Promise.all([art(files.icon), art(files.shot), renderer]);
+  const fonts = [new Uint8Array(regular), new Uint8Array(bold)];
+  const bytes = renderCard(logo, fonts, plugin, { icon, shot });
   const response = new Response(bytes, {
     headers: {
       "Content-Type": "image/png",
@@ -107,7 +145,8 @@ export default {
     const pack = /^\/catalog\/packs\/([a-z0-9-]+)\/?$/.exec(url.pathname);
     const detail = /^\/catalog\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(url.pathname);
     const image = /^\/og\/catalog\/([a-z0-9-]+)\.png$/.exec(url.pathname);
-    if (!pack && !detail && !image && url.pathname !== "/api/catalog")
+    const art = /^\/catalog\/images\/([a-z0-9-]+)\/(.+)$/.exec(url.pathname);
+    if (!pack && !detail && !image && !art && url.pathname !== "/api/catalog")
       return env.ASSETS.fetch(request);
     if (request.method !== "GET" && request.method !== "HEAD")
       return new Response(null, { status: 405 });
@@ -119,9 +158,13 @@ export default {
         const hit = await cache.match(url.origin + imagePath(image[1], revision));
         if (hit) return hit;
       }
-      const id = (detail ?? image ?? pack)?.[1];
+      const id = (detail ?? image ?? pack ?? art)?.[1];
       const listing = await catalog(url, ctx, id, !!pack);
       const headers = { "Cache-Control": "no-store" };
+      if (art) {
+        const found = await pluginImage(url, listing, art[1], art[2]);
+        return found ?? new Response("Plugin image not found.", { status: 404, headers });
+      }
       if (pack) {
         const group = listing.packs.find((item) => item.id === id);
         if (!group) return new Response("Plugin pack not found.", { status: 404, headers });
@@ -151,11 +194,10 @@ export default {
       if (!detail && !image) return Response.json(listing, { headers });
       const plugin = listing.plugins.find((item) => item.id === id);
       if (!plugin) return env.ASSETS.fetch(request);
-      const load = () => cachedDetail(url, plugin);
-      if (image) return await socialImage(url, plugin, load);
+      if (image) return await socialImage(url, plugin, listing);
       const [shell, data] = await Promise.all([
         env.ASSETS.fetch(new URL("/plugin-detail/", url).href),
-        load(),
+        cachedDetail(url, plugin),
       ]);
       if (!shell.ok) throw Error("Missing plugin detail template");
       return new HTMLRewriter()

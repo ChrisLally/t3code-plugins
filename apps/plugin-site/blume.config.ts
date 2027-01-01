@@ -33,9 +33,20 @@ export default defineConfig({
       hooks: {
         "astro:server:setup": async ({ server }) => {
           const { devCatalog } = await import("./devCatalog.ts");
-          const load = devCatalog();
+          const { load, image } = devCatalog();
           server.middlewares.use((req, res, next) => {
             const path = req.url?.split("?")[0] ?? "";
+            const art = /^\/catalog\/images\/([a-z0-9-]+)\/(.+)$/.exec(path);
+            if (art) {
+              void image(art[1], art[2])
+                .then((found) => {
+                  res.statusCode = found ? 200 : 404;
+                  if (found) res.setHeader("Content-Type", found.type);
+                  res.end(found?.bytes);
+                })
+                .catch(next);
+              return;
+            }
             const pack = /^\/catalog\/packs\/([a-z0-9-]+)\/?$/.exec(path);
             if (pack) {
               void load("/api/catalog")

@@ -2,19 +2,94 @@
 import { catalogSearchText } from "../web/src/plugins/catalog";
 import type { Plugin, Listing } from "./catalog";
 
+export function imageUrl({ id, sha }: Plugin, file: string) {
+  return `/catalog/images/${id}/${file}?v=${sha}`;
+}
+
+// Hidden theme variants and offscreen images stay unloaded until they are shown.
+export function screenshot(
+  plugin: Plugin,
+  shot: NonNullable<Plugin["screenshots"]>[number],
+): HTMLImageElement[] {
+  return (["light", "dark", "src"] as const).flatMap((key) => {
+    const file = shot[key];
+    if (!file) return [];
+    const image = new Image();
+    image.loading = "lazy";
+    image.alt = shot.alt ?? plugin.title;
+    image.className = key;
+    image.src = imageUrl(plugin, file);
+    return image;
+  });
+}
+
+function gallery(root: HTMLElement, plugin: Plugin) {
+  const shots = plugin.screenshots ?? [];
+  const track = root.querySelector<HTMLElement>(".track")!;
+  const slides = shots.map(() => {
+    const slide = document.createElement("a");
+    slide.href = "/catalog/" + plugin.id;
+    // The title is the card's keyboard link.
+    slide.tabIndex = -1;
+    track.append(slide);
+    return slide;
+  });
+  if (!slides.length) {
+    root.remove();
+    return;
+  }
+  slides[0].append(...screenshot(plugin, shots[0]));
+  const controls = root.querySelector<HTMLElement>(".controls")!;
+  if (slides.length === 1) {
+    controls.remove();
+    return;
+  }
+  const [previous, next] = controls.querySelectorAll("button");
+  const dots = root.querySelector(".dots")!;
+  dots.append(...slides.map(() => document.createElement("i")));
+  let current = 0;
+  const update = () => {
+    current = Math.round(track.scrollLeft / track.clientWidth) || 0;
+    for (const [index, dot] of [...dots.children].entries())
+      dot.classList.toggle("current", index === current);
+    controls.setAttribute("aria-label", `Image ${current + 1} of ${slides.length}`);
+  };
+  const move = (step: number) => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    track.scrollTo({
+      left: ((current + step + slides.length) % slides.length) * track.clientWidth,
+      behavior: reduced ? "instant" : "smooth",
+    });
+  };
+  previous.onclick = () => move(-1);
+  next.onclick = () => move(1);
+  previous.setAttribute("aria-label", `Previous image of ${plugin.title}`);
+  next.setAttribute("aria-label", `Next image of ${plugin.title}`);
+  track.addEventListener(
+    "scroll",
+    () => {
+      for (const [index, slide] of slides.entries())
+        if (index) slide.append(...screenshot(plugin, shots[index]));
+    },
+    { once: true },
+  );
+  track.addEventListener("scroll", update, { passive: true });
+  update();
+}
+
 export function mark(element: HTMLElement, plugin: Plugin) {
-  const { icon, images } = plugin;
+  const { icon } = plugin;
   if (!icon) return;
   if (typeof icon !== "string" && "mask" in icon) {
     const mask = document.createElement("span");
-    mask.style.mask = `url(${images[icon.mask]}) center / contain no-repeat`;
+    mask.style.mask = `url(${JSON.stringify(imageUrl(plugin, icon.mask))}) center / contain no-repeat`;
     element.replaceChildren(mask);
     return;
   }
   const img = (path: string, theme = "") => {
     const image = new Image();
     image.alt = "";
-    image.src = images[path];
+    image.src = imageUrl(plugin, path);
     image.className = theme;
     return image;
   };
@@ -63,7 +138,12 @@ export async function populate(root: HTMLElement) {
         mark(item.querySelector(".mark")!, plugin);
         item.querySelector("strong")!.append(plugin.title);
         item.querySelector("[data-description]")!.textContent = plugin.description ?? "";
-        const link = item instanceof HTMLAnchorElement ? item : item.querySelector("a");
+        const shots = item.querySelector<HTMLElement>(".shots");
+        if (shots) gallery(shots, plugin);
+        const link =
+          item instanceof HTMLAnchorElement
+            ? item
+            : item.querySelector<HTMLAnchorElement>("a:not(.track a)");
         if (link) link.href = "/catalog/" + plugin.id;
         const kind = item.querySelector("[data-kind]");
         if (kind) kind.textContent = plugin.kind;
