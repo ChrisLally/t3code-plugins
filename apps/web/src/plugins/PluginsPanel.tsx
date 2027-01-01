@@ -8,6 +8,7 @@ import {
   checkedUpdate,
   resetPluginChecks,
   clearPluginUpdate,
+  recordManagerCheck,
   startPluginChecks,
   useAutomaticChecks,
   usePluginUpdatesOff,
@@ -165,7 +166,7 @@ function Manager({ installation }: { installation: string }) {
         session.check(active, signal),
       );
       const notice = next && "notice" in next ? next.notice : undefined;
-      clearPluginUpdate(managerId, notice);
+      recordManagerCheck(next);
       if (next && "item" in next) setReview(next);
       else setNotice(notice ?? "Plugin Manager is up to date.");
     });

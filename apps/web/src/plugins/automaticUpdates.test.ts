@@ -4,6 +4,8 @@ import {
   checkForUpdates,
   checkPluginUpdates,
   checkedUpdate,
+  checkInstalledUpdate,
+  recordManagerCheck,
   clearPluginUpdate,
   resetPluginChecks,
   startPluginChecks,
@@ -163,4 +165,57 @@ it("keeps native Desktop and manual check actions until a combined update is ava
     summary: "Update Desktop and providers\nPlugin updates: Manager",
   });
   expect(pluginUpdatePresentation(["Counter"], true, null, false).combined).toBe(true);
+});
+
+it("keeps manual review results when dismissed and when an older check finishes", async () => {
+  vi.stubGlobal("window", new EventTarget());
+  const row = {
+    id: "counter",
+    revision: "installed",
+    files: [],
+    minFrontendVersion: "0.0.0-20270101.27",
+    enabled: true,
+    clientInstalled: true,
+  };
+  const snapshot = {
+    source: "GitHub",
+    code: "installed",
+    manifest: "",
+    origin: defaultLibrary.origin,
+  };
+  const next = { item: { ...row, revision: "manual" }, snapshot: { ...snapshot, code: "manual" } };
+  const manager = { ...next, item: { ...next.item, id: "plugin-manager" } };
+  vi.spyOn(registry, "pluginSnapshot").mockReturnValue({ rows: [row], busy: false });
+  vi.spyOn(registry.pluginManagement, "installedCopy").mockReturnValue(snapshot);
+  const pending = Promise.withResolvers<source.PluginUpdateCheck>();
+  const started = Promise.withResolvers<void>();
+  vi.spyOn(source, "checkPluginUpdate")
+    .mockImplementationOnce(() => {
+      started.resolve();
+      return pending.promise;
+    })
+    .mockResolvedValueOnce({ status: "available", prepared: next })
+    .mockResolvedValueOnce({ status: "up-to-date" });
+  const stop = startPluginChecks(false, async () => ({ notice: "Older notice" }));
+  try {
+    const pass = checkPluginUpdates();
+    await started.promise;
+    const check = () => checkInstalledUpdate(row.id, row.revision, new AbortController().signal);
+    const review = await check();
+    expect(review).toEqual(next);
+    expect(review).not.toBe(next);
+    recordManagerCheck(manager);
+    pending.resolve({ status: "up-to-date" });
+    const result = await pass;
+    expect(result.managerNotice).toBeUndefined();
+    expect(result.offers).toHaveLength(2);
+    expect(checkedUpdate(row.id, row.revision)).toEqual(next);
+    expect(checkedUpdate("plugin-manager", "")).toEqual(manager);
+    await check();
+    recordManagerCheck(undefined);
+    expect(checkedUpdate(row.id, row.revision)).toBeUndefined();
+    expect(checkedUpdate("plugin-manager", "")).toBeUndefined();
+  } finally {
+    stop();
+  }
 });

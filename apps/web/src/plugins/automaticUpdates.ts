@@ -112,29 +112,30 @@ export function startPluginChecks(automatic: boolean, checkManager: ManagerCheck
   const unchanged = new Map<string, string>();
   const schedule = scheduleUpdateChecks(automatic, async (signal) => {
     if (updatesOff()) return true;
-    const cleared = new Set<string>();
-    superseded = cleared;
+    const changed = new Set<string>();
+    superseded = changed;
 
     try {
       const report = await checkForUpdates(signal, checkManager, githubBatch(unchanged));
       if (signal.aborted) return true;
       // A newer manual check or removal takes precedence over a slower background pass.
-      const failures = report.failures.filter((item) => !cleared.has(item.id));
-      useChecks.setState({
+      const failures = report.failures.filter((item) => !changed.has(item.id));
+      useChecks.setState((state) => ({
         checkError: undefined,
-        offers: report.offers.filter((item) => !cleared.has(item.id)),
-        managerNotice: cleared.has(managerId)
-          ? useChecks.getState().managerNotice
-          : report.managerNotice,
+        offers: [
+          ...report.offers.filter((item) => !changed.has(item.id)),
+          ...state.offers.filter((item) => changed.has(item.id)),
+        ],
+        managerNotice: changed.has(managerId) ? state.managerNotice : report.managerNotice,
         failures,
-      });
+      }));
       return !failures.length;
     } catch (error) {
       if (signal.aborted) return true;
       useChecks.setState({ checkError: String(error) });
       return false;
     } finally {
-      if (superseded === cleared) superseded = undefined;
+      if (superseded === changed) superseded = undefined;
     }
   });
   active = schedule;
@@ -151,13 +152,55 @@ export async function checkPluginUpdates() {
   await active?.check();
   return useChecks.getState();
 }
-export function clearPluginUpdate(id: string, managerNotice?: string) {
+function replaceCheck(id: string, offer?: Offer, managerNotice?: string) {
   superseded?.add(id);
   useChecks.setState((state) => ({
-    offers: state.offers.filter((offer) => offer.id !== id),
+    offers: [...state.offers.filter((item) => item.id !== id), ...(offer ? [offer] : [])],
     failures: state.failures.filter((failure) => failure.id !== id),
     ...(id === managerId ? { managerNotice } : {}),
   }));
+}
+
+export function clearPluginUpdate(id: string) {
+  replaceCheck(id);
+}
+
+export function recordManagerCheck(result: CheckResult) {
+  if (result && "item" in result) {
+    replaceCheck(managerId, {
+      id: managerId,
+      name: "Plugin Manager",
+      revision: "",
+      next: structuredClone(result),
+    });
+  } else {
+    replaceCheck(managerId, undefined, result?.notice);
+  }
+}
+
+// The catalog can request a check, but only the host chooses the source and stores its result.
+export async function checkInstalledUpdate(
+  id: string,
+  revision: string,
+  signal: AbortSignal,
+  files?: File[],
+) {
+  const row = pluginSnapshot().rows.find(
+    (item) => item.id === id && item.clientInstalled && item.revision === revision,
+  );
+  const snapshot = pluginManagement.installedCopy(id);
+  if (!row || !snapshot || updatesOff())
+    throw Error("Plugin update unavailable. Refresh plugins and try again.");
+  const result = await checkPluginUpdate(row, snapshot, signal, files);
+  signal.throwIfAborted();
+  if (!pluginSnapshot().rows.includes(row) || updatesOff())
+    throw Error("Plugin changed. Check for updates again.");
+  if (result.status === "up-to-date") {
+    clearPluginUpdate(id);
+    return;
+  }
+  replaceCheck(id, { id, revision, name: pluginDisplayName(row), next: result.prepared });
+  return structuredClone(result.prepared);
 }
 
 // Never hand the manager mutable references to snapshots used by combined installs.
