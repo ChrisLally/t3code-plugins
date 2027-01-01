@@ -263,6 +263,24 @@ export function pluginDisplayName(row: Pick<Installed, "id" | "title">) {
     .join(" ");
 }
 
+export function parseKeywords(value: unknown, source: string): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.some((term) => typeof term !== "string"))
+    throw Error(`Invalid ${source} keywords. Expected an array of strings.`);
+  return value;
+}
+
+export function catalogSearchText(
+  id: string,
+  label: string,
+  description?: string,
+  keywords?: readonly string[],
+) {
+  return [id, id.replaceAll("-", " "), label, description, ...(keywords ?? [])]
+    .join(" ")
+    .toLowerCase();
+}
+
 export interface PluginPack {
   id: string;
   title: string;

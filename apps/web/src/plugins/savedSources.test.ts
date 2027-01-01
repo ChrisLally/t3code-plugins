@@ -1,3 +1,4 @@
+import { catalogSearchText } from "./catalog";
 import { fixtureManifest } from "../../scripts/pluginFixtures";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { afterEach, expect, it, vi } from "vite-plus/test";
@@ -243,4 +244,36 @@ it("keeps packs scoped to each catalog and checks only the selected member", asy
     'points to plugin "demo"',
   );
   expect(reads.at(-1)).toBe("second/plugin.json");
+});
+
+it("finds hidden keywords in indexed and scanned catalogs without reading plugin code", async () => {
+  const keywords = ["Tokens", "context window"];
+  const reads: string[] = [];
+  const market = (terms: unknown) =>
+    folder(
+      {
+        "marketplace.json": JSON.stringify({
+          plugins: [{ name: "demo", source: "./demo", keywords: terms }],
+        }),
+      },
+      reads,
+    );
+  const indexed = await discoverCatalog(market(keywords));
+  expect(reads).toEqual(["marketplace.json"]);
+  const scanned = await discoverCatalog(
+    folder({ "demo/plugin.json": JSON.stringify({ ...JSON.parse(manifest), keywords }) }, reads),
+    async () => ["demo"],
+  );
+  expect(reads).toEqual([
+    "marketplace.json",
+    "marketplace.json",
+    "plugin.json",
+    "demo/plugin.json",
+  ]);
+  for (const entry of [indexed.entries[0]!, scanned.entries[0]!]) {
+    const text = catalogSearchText(entry.name, "Demo", entry.description, entry.keywords);
+    expect(text).toContain("tokens");
+    expect(text).toContain("context window");
+  }
+  await expect(discoverCatalog(market(["valid", 42]))).rejects.toThrow(/demo.*keywords/);
 });

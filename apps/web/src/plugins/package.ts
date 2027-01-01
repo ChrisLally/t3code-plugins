@@ -5,6 +5,7 @@ import {
   pluginIdPattern,
   parseCatalog,
   parseIcon,
+  parseKeywords,
   parseRepositoryUrl,
   parseScreenshots,
   presentationImages,
@@ -94,7 +95,7 @@ export function pluginMetadata(text: string) {
   for (const key of Object.keys(data)) {
     if (!fields.has(key)) console.warn("Ignoring unknown plugin.json field", key);
   }
-  const { name, author, extensions, keywords } = data;
+  const { name, author, extensions } = data;
   if (typeof name !== "string" || name.length > 64 || !pluginIdPattern.test(name))
     throw Error("Use a lowercase hyphenated plugin name of up to 64 characters for T3 Code.");
   for (const field of strings)
@@ -108,11 +109,7 @@ export function pluginMetadata(text: string) {
       ))
   )
     throw Error("Invalid plugin.json author.");
-  if (
-    keywords !== undefined &&
-    (!Array.isArray(keywords) || keywords.some((k) => typeof k !== "string"))
-  )
-    throw Error("Invalid plugin.json keywords.");
+  const keywords = parseKeywords(data.keywords, "plugin.json");
   if (
     !object(extensions) ||
     !Object.values(extensions).every(object) ||
@@ -133,6 +130,7 @@ export function pluginMetadata(text: string) {
   const screenshots = parseScreenshots(ui.screenshots);
   const meta = {
     id: name,
+    ...(keywords ? { keywords } : {}),
     apiVersion: ui.apiVersion,
     ...(typeof data.displayName === "string" ? { title: data.displayName } : {}),
     ...(typeof data.description === "string" ? { description: data.description } : {}),

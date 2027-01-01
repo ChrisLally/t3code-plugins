@@ -53,7 +53,7 @@ import { Spinner } from "~/components/ui/spinner";
 import { toastManager } from "~/components/ui/toast";
 import { PluginLogo } from "./PluginLogo";
 import { PluginPackagePreview, PluginReviewLayout, PluginSourceText } from "./PluginPackagePreview";
-import { pluginDisplayName } from "./catalog";
+import { catalogSearchText, pluginDisplayName } from "./catalog";
 import { preparedToPackage } from "./inspectablePackage";
 import {
   readCatalogLogo,
@@ -175,14 +175,17 @@ function CatalogCardGrid({
       .includes(needle),
   );
   const matches = entries.filter((entry) =>
-    (entry.name + " " + entryLabel(entry) + " " + (entry.description ?? ""))
-      .toLowerCase()
-      .includes(needle),
+    catalogSearchText(entry.name, entryLabel(entry), entry.description, entry.keywords).includes(
+      needle,
+    ),
   );
 
   return (
     <div className="space-y-4">
-      {(entries.length > 3 || packs.length > 0 || !!filter) && (
+      {(entries.length > 3 ||
+        packs.length > 0 ||
+        entries.some((entry) => entry.keywords?.length) ||
+        !!filter) && (
         <InputGroup>
           <InputGroupAddon>
             <SearchIcon aria-hidden />

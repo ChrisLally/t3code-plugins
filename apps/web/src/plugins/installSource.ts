@@ -18,6 +18,7 @@ import {
   iconPaths,
   pluginIdPattern,
   parsePacks,
+  parseKeywords,
   type PluginPack,
   parseScreenshots,
   type PluginIcon,
@@ -82,6 +83,7 @@ export type Choice = {
   packs?: readonly PluginPack[];
   name: string;
   description?: string;
+  keywords?: readonly string[];
   source: Source;
 };
 
@@ -385,9 +387,11 @@ export function marketplaceEntries(source: Source, text: string): Choice[] {
     )
       throw Error("Invalid or duplicate catalog entry.");
     names.add(plugin.name);
+    const keywords = parseKeywords(plugin.keywords, `marketplace.json entry "${plugin.name}"`);
     return {
       name: plugin.name,
       description: plugin.description,
+      ...(keywords ? { keywords } : {}),
       source: { ...childSource(source, path), expectedName: plugin.name },
     };
   });
@@ -440,6 +444,7 @@ export async function discoverCatalog(
         return [
           {
             name: meta.id,
+            ...(meta.keywords ? { keywords: meta.keywords } : {}),
             ...(meta.description ? { description: meta.description } : {}),
             source: { ...child, expectedName: meta.id },
           },
