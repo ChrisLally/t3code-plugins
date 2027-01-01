@@ -1,13 +1,14 @@
-import { useRightPanelStore } from "~/rightPanelStore";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { previewRuntimeTabId } from "../../browser/previewRuntimeTabId";
 import { usePreviewPanelInlineSize } from "../../hooks/usePreviewPanelInlineSize";
 import { useThreadPreviewState } from "../../previewStateStore";
 import { RightPanelSheet } from "../RightPanelSheet";
-import { RightPanelTabs, type RightPanelTabsProps } from "../RightPanelTabs";
+import {
+  RightPanelTabsWithPlugins,
+  type RightPanelTabsWithPluginsProps,
+} from "~/plugins/RightPanelTabsWithPlugins";
 
 type ChatRightPanelProps = Omit<
-  RightPanelTabsProps,
+  RightPanelTabsWithPluginsProps,
   | "mode"
   | "inlineSize"
   | "maximized"
@@ -16,7 +17,6 @@ type ChatRightPanelProps = Omit<
   | "previewRuntimeTabId"
   | "widthStorageKey"
 > & {
-  readonly threadRef: ScopedThreadRef;
   readonly sheet: boolean;
   readonly maximized: boolean;
   readonly workspaceLayoutElement: HTMLElement | null;
@@ -51,9 +51,9 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     previewRuntimeTabId(threadRef, previewState.serverEpoch, tabId);
   if (!sheet) {
     return (
-      <RightPanelTabs
+      <RightPanelTabsWithPlugins
         {...tabs}
-        onAddPlugin={(id) => useRightPanelStore.getState().openPlugin(threadRef, id)}
+        threadRef={threadRef}
         mode="inline"
         maximized={maximized}
         inlineSize={inlineSize}
@@ -69,9 +69,9 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
       open={tabs.open === true}
       onClose={onCloseSheet}
     >
-      <RightPanelTabs
+      <RightPanelTabsWithPlugins
         {...tabs}
-        onAddPlugin={(id) => useRightPanelStore.getState().openPlugin(threadRef, id)}
+        threadRef={threadRef}
         mode="sheet"
         inlineSize={inlineSize}
         layoutControls={layoutControls}

@@ -1,5 +1,3 @@
-import { ManagerPart } from "~/plugins/ManagerPart";
-import { pluginSurface, usePluginSurfaceActions, type PluginSurfaceId } from "~/plugins/views";
 import { useAtomValue } from "@effect/atom-react";
 import { mSource, msg, T, useGT, useMessages } from "gt-react";
 import { contextMenuSourceOf } from "../contextMenuSource";
@@ -129,7 +127,16 @@ export interface RightPanelTabsHandle {
   closeSelectedTabs: () => boolean;
 }
 
+type AdditionalSurfaceId = Extract<RightPanelSurface, { kind: "plugin" }>["id"];
+type AdditionalSurfaces = {
+  menu: ReactNode;
+  launcher: ReactNode;
+  title: (id: AdditionalSurfaceId) => string;
+  icon: (id: AdditionalSurfaceId) => ReactNode;
+};
+
 export interface RightPanelTabsProps {
+  additionalSurfaces?: AdditionalSurfaces;
   ref?: Ref<RightPanelTabsHandle>;
   mode: PreviewPanelMode;
   maximized?: boolean;
@@ -174,7 +181,6 @@ export interface RightPanelTabsProps {
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
-  onAddPlugin?: ((id: PluginSurfaceId) => void) | undefined;
   onAddDevice: () => void;
   /** Absent where subagents are not offered (e.g. non-thread pages). */
   onAddSubagents?: (() => void) | undefined;
@@ -317,10 +323,7 @@ export function surfaceShortcutActionForKey<
   if (event.metaKey || event.ctrlKey || event.altKey) return null;
   const key = surfaceShortcutKey(event);
   return (
-    actions.find(
-      (action) =>
-        action.available && action.shortcut !== "" && action.shortcut.toLowerCase() === key,
-    ) ?? null
+    actions.find((action) => action.available && action.shortcut.toLowerCase() === key) ?? null
   );
 }
 
@@ -353,10 +356,10 @@ function SurfaceMenuItem(props: {
       onFocus={props.available ? props.onPreload : undefined}
       onClick={props.onClick}
       disabled={!props.available}
-      aria-keyshortcuts={props.shortcut || undefined}
+      aria-keyshortcuts={props.shortcut}
     >
       {props.children}
-      {props.shortcut && <MenuShortcut>{props.shortcut}</MenuShortcut>}
+      <MenuShortcut>{props.shortcut}</MenuShortcut>
     </MenuItem>
   );
   if (props.available || !props.disabledReason) return item;
@@ -364,6 +367,7 @@ function SurfaceMenuItem(props: {
 }
 
 function RightPanelEmptyState(props: {
+  additionalRows?: ReactNode;
   open: boolean;
   onAddBrowser: () => void;
   onAddBrowserInProfile: (profileId: string) => void;
@@ -373,7 +377,6 @@ function RightPanelEmptyState(props: {
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
-  onAddPlugin?: ((id: PluginSurfaceId) => void) | undefined;
   onAddDevice: () => void;
   /** Absent where subagents are not offered. */
   onAddSubagents?: (() => void) | undefined;
@@ -393,7 +396,7 @@ function RightPanelEmptyState(props: {
   const gt = useGT();
   const messages = useMessages();
   const [highlight, setHighlight] = useState<string | null>(null);
-  const pluginActions = usePluginSurfaceActions(props.onAddPlugin);
+  const rows = useRef(new Map<string, HTMLElement>());
 
   const actions = [
     {
@@ -487,6 +490,13 @@ function RightPanelEmptyState(props: {
   type SurfaceAction = (typeof actions)[number];
 
   const availableActions = actions.filter((action) => action.available);
+  const rowIndex = (target: EventTarget | null) =>
+    actions.findIndex((action) => rows.current.get(action.shortcut) === target);
+  const setRow = (shortcut: string, row: HTMLElement | null) => {
+    if (row) rows.current.set(shortcut, row);
+    else rows.current.delete(shortcut);
+  };
+
   // The panel's own window: a thread pop-out's panel must not take the main window's keys.
   const view = useOwnerWindow();
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
@@ -509,23 +519,25 @@ function RightPanelEmptyState(props: {
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-
+    if (availableActions.length === 0 && !props.additionalRows) return;
     const forward = event.key === "ArrowDown" || event.key === "ArrowRight";
     if (forward || event.key === "ArrowUp" || event.key === "ArrowLeft") {
       const onLauncher = event.target === event.currentTarget;
-      // Use the displayed order, including suggestions arranged by the manager.
-      const rows = Array.from(
-        event.currentTarget.querySelectorAll<HTMLElement>("[data-surface-row]"),
-      );
-      const current = rows.findIndex((row) =>
-        onLauncher ? row.dataset.surfaceRow === highlight : row === event.target,
-      );
+      // Additional rows have no shortcut. Include them in displayed order for arrow keys only.
+      const targets = actions.map((action) => rows.current.get(action.shortcut));
+      if (props.additionalRows)
+        targets.push(...event.currentTarget.querySelectorAll<HTMLElement>("[data-surface-row]"));
+      const current = onLauncher
+        ? actions.findIndex((action) => action.shortcut === highlight)
+        : targets.findIndex((row) => row === event.target);
+      // Leave the profile trigger and its portaled menu in charge of their own keys.
       if (current === -1 && !onLauncher) return;
       event.preventDefault();
-      const enabled = (row: HTMLElement) => row.getAttribute("aria-disabled") !== "true";
+      const enabled = (row: HTMLElement | undefined) =>
+        row && row.getAttribute("aria-disabled") !== "true";
       const next = forward
-        ? (rows.slice(current + 1).find(enabled) ?? rows.find(enabled))
-        : (rows.slice(0, Math.max(current, 0)).findLast(enabled) ?? rows.findLast(enabled));
+        ? (targets.slice(current + 1).find(enabled) ?? targets.find(enabled))
+        : (targets.slice(0, Math.max(current, 0)).findLast(enabled) ?? targets.findLast(enabled));
       next?.focus();
       return;
     }
@@ -539,9 +551,10 @@ function RightPanelEmptyState(props: {
   };
 
   const actionIcon = (action: SurfaceAction, iconClassName = "size-4") => {
+    const Icon = action.icon;
     return (
       <span className="relative inline-flex shrink-0">
-        <action.icon className={iconClassName} />
+        <Icon className={iconClassName} />
       </span>
     );
   };
@@ -573,16 +586,14 @@ function RightPanelEmptyState(props: {
                 key={action.label}
                 className="group relative"
                 onMouseEnter={() => {
-                  if (!view.document.activeElement?.hasAttribute("data-surface-row"))
-                    setHighlight(action.shortcut);
+                  if (rowIndex(view.document.activeElement) === -1) setHighlight(action.shortcut);
                 }}
                 onMouseLeave={() => {
-                  if (!view.document.activeElement?.hasAttribute("data-surface-row"))
-                    setHighlight(null);
+                  if (rowIndex(view.document.activeElement) === -1) setHighlight(null);
                 }}
               >
                 <button
-                  data-surface-row={action.shortcut}
+                  ref={(row) => setRow(action.shortcut, row)}
                   type="button"
                   onPointerEnter={"onPreload" in action ? action.onPreload : undefined}
                   onFocus={() => {
@@ -605,7 +616,7 @@ function RightPanelEmptyState(props: {
                   >
                     {messages(action.label)}
                   </span>
-                  {action.shortcut && <Kbd>{action.shortcut}</Kbd>}
+                  <Kbd>{action.shortcut}</Kbd>
                 </button>
                 {action.label === "Browser" && props.browserProfiles.length > 1 ? (
                   <Menu>
@@ -642,7 +653,7 @@ function RightPanelEmptyState(props: {
                 reason={action.disabledReason}
                 trigger={
                   <div
-                    data-surface-row={action.shortcut}
+                    ref={(row) => setRow(action.shortcut, row)}
                     role="button"
                     tabIndex={0}
                     aria-disabled="true"
@@ -656,11 +667,7 @@ function RightPanelEmptyState(props: {
               />
             ),
           )}
-          {pluginActions.length > 0 && (
-            <ManagerPart>
-              {(ui) => <ui.PanelItems place="launcher" items={pluginActions} />}
-            </ManagerPart>
-          )}
+          {props.additionalRows}
         </div>
       </div>
     </div>
@@ -672,10 +679,11 @@ function surfaceTitle(
   sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
   terminalLabelsById: ReadonlyMap<string, string>,
   resolve: MessageResolver = mSource,
+  additional?: AdditionalSurfaces,
 ): string {
   switch (surface.kind) {
     case "plugin":
-      return pluginSurface(surface.id)?.title ?? surface.id;
+      return additional?.title(surface.id) ?? surface.id;
     case "diff":
       return resolve(msg("Diff"));
     case "files":
@@ -753,6 +761,7 @@ function previewFaviconOf(
 }
 
 function SurfaceIcon({
+  additionalIcon,
   surface,
   previewUrl,
   previewCapturedUrl,
@@ -761,6 +770,7 @@ function SurfaceIcon({
   pullRequestStatusSeed,
   subagentsStatus,
 }: {
+  additionalIcon?: ReactNode;
   surface: RightPanelSurface;
   previewUrl: string | null;
   previewCapturedUrl: string | null;
@@ -771,11 +781,7 @@ function SurfaceIcon({
 }) {
   switch (surface.kind) {
     case "plugin":
-      return (
-        <ManagerPart>
-          {(ui) => <ui.ViewIcon id={surface.id} className="size-3 shrink-0" />}
-        </ManagerPart>
-      );
+      return additionalIcon;
     case "preview":
       return <PreviewFavicon capturedUrl={previewCapturedUrl} url={previewUrl} />;
     case "diff":
@@ -1090,6 +1096,7 @@ function preventTabMiddleButtonDefault(event: ReactMouseEvent) {
 // Stable handlers and per-tab values let the compiler reuse tabs across parent renders.
 function RightPanelTab(
   props: RightPanelTabHandlers & {
+    additionalIcon?: ReactNode;
     surface: RightPanelSurface;
     dragDisabled: boolean;
     active: boolean;
@@ -1167,6 +1174,7 @@ function RightPanelTab(
     <>
       <PanelTabCloseButton label={gt`Close ${{ title }}`} onClick={() => onClose(surface)}>
         <SurfaceIcon
+          additionalIcon={props.additionalIcon}
           surface={surface}
           previewUrl={props.previewUrl}
           previewCapturedUrl={props.previewCapturedUrl}
@@ -1398,7 +1406,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     });
   };
 
-  const pluginActions = usePluginSurfaceActions(props.onAddPlugin);
   const addSurfaceActions = [
     {
       label: msg("Browser"),
@@ -1485,7 +1492,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       : []),
   ] as const;
   const canAddSurface =
-    pluginActions.length > 0 || addSurfaceActions.some((action) => action.available);
+    !!props.additionalSurfaces?.menu || addSurfaceActions.some((action) => action.available);
 
   if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
 
@@ -1756,6 +1763,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                 props.previewSessions,
                 props.terminalLabelsById,
                 messages,
+                props.additionalSurfaces,
               ),
             }}`
           : gt`Workspace panel`
@@ -1839,11 +1847,17 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                       selected={selectedIds.includes(surface.id)}
                       tabListRef={tabListRef}
                       pending={props.pendingSurfaceIds.has(surface.id)}
+                      additionalIcon={
+                        surface.kind === "plugin"
+                          ? props.additionalSurfaces?.icon(surface.id)
+                          : undefined
+                      }
                       title={surfaceTitle(
                         surface,
                         props.previewSessions,
                         props.terminalLabelsById,
                         messages,
+                        props.additionalSurfaces,
                       )}
                       audio={tabAudioState(
                         previewTabId ? (props.desktopByTabId[previewTabId] ?? null) : null,
@@ -1904,6 +1918,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                     onKeyDownCapture={handleAddSurfaceMenuKeyDown}
                   >
                     {addSurfaceActions.map((action) => {
+                      const Icon = action.icon;
                       if (action.label === "Browser" && action.available) {
                         return (
                           <MenuSub key={action.label}>
@@ -1922,7 +1937,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                                 action.onClick();
                               }}
                             >
-                              <action.icon />
+                              <Icon />
                               {messages(action.label)}
                               <MenuShortcut>{action.shortcut}</MenuShortcut>
                             </MenuSubTrigger>
@@ -1953,16 +1968,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                           {...("onPreload" in action ? { onPreload: action.onPreload } : {})}
                           onClick={action.onClick}
                         >
-                          <action.icon />
+                          <Icon />
                           {messages(action.label)}
                         </SurfaceMenuItem>
                       );
                     })}
-                    {pluginActions.length > 0 && (
-                      <ManagerPart>
-                        {(ui) => <ui.PanelItems place="menu" items={pluginActions} />}
-                      </ManagerPart>
-                    )}
+                    {props.additionalSurfaces?.menu}
                   </MenuPopup>
                 </Menu>
               ) : null}
@@ -2032,6 +2043,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       <div className="relative flex min-h-0 flex-1 flex-col" data-right-panel-surface-content>
         {props.activeSurfaceId === null ? (
           <RightPanelEmptyState
+            additionalRows={props.additionalSurfaces?.launcher}
             open={props.open ?? true}
             onAddBrowser={props.onAddBrowser}
             onAddBrowserInProfile={props.onAddBrowserInProfile}
@@ -2041,7 +2053,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddFiles={props.onAddFiles}
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
-            onAddPlugin={props.onAddPlugin}
             onAddDevice={props.onAddDevice}
             onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}

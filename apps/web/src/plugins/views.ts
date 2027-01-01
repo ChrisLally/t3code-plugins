@@ -143,11 +143,6 @@ export function pluginSurfaceActions(
   );
 }
 
-export function usePluginSurfaceActions(open?: (id: PluginSurfaceId) => void) {
-  const [choices] = useViewChoices();
-  return pluginSurfaceActions(usePlugins(), choices, open);
-}
-
 export function watchPluginTabs(
   store: typeof useRightPanelStore,
   withoutSurfaces: (
