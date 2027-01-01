@@ -9,7 +9,7 @@ seo:
 
 The frontend reads an [Agent Plugins 1.1.0 manifest](https://agent-plugins.org/schemas/1.1.0/plugin.schema.json) and loads only the `com.christopherlally.t3code-plugins` extension. Installing a UI does not install skills, MCP servers or hooks.
 
-Keep `plugin.json` and the optional review guide `README.md` at the package root. Set `$schema` to the linked schema URL and use a unique lowercase hyphenated `name` of up to 64 characters as the plugin ID. Set `license` to an identifier such as `MIT` to show it on the plugin overview. Link the full license in your README using an absolute HTTPS URL. The preview leaves relative links and embedded images inactive.
+Keep `plugin.json` and the optional review guide `README.md` at the package root. Set `$schema` to the linked schema URL and use a unique lowercase hyphenated `name` of up to 64 characters as the plugin ID. The frontend reserves `plugin-manager` for its built-in manager. Set `license` to an identifier such as `MIT` to show it on the plugin overview. Link the full license in your README using an absolute HTTPS URL. The preview leaves relative links and embedded images inactive.
 
 Optional metadata includes `displayName`, `description`, [`keywords`](./plugins-catalog.md#choose-search-keywords), `version`, an `https://` `repository` URL for linking to source code, and an author object such as `{"name":"Ada"}`.
 

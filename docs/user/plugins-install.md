@@ -9,8 +9,6 @@ Open **Settings → Plugins → Install plugin** and choose a source.
 
 If a plugin needs a newer frontend, update it in **Settings → About** first. For a stored plugin from before the switch to views, choose **Install plugin** and review the updated copy with the same ID. You can replace it without uninstalling. Save any local code edits before replacing it.
 
-Under **Settings → Plugins → your plugin → Settings → Views**, choose which views appear in the right panel menu and sidebar. A sidebar shortcut can open a panel tab even if it’s hidden from the menu. Removing both ways to open a tab closes it across chats. Right-click the sidebar row to hide a shortcut. It stays in the checklist so you can turn it back on. Choose **Manage plugin views…** to add other views. Restoring default navigation entries clears remembered shortcuts.
-
 | Source           | What to select                                        |
 | ---------------- | ----------------------------------------------------- |
 | **Browse**       | A plugin from a [saved catalog](./plugins-catalog.md) |
@@ -20,9 +18,24 @@ Under **Settings → Plugins → your plugin → Settings → Views**, choose wh
 
 Review the source, files and [permissions](./plugins-security.md). Choose **Install plugin** only if you trust the code. JavaScript plugins run with your Desktop frontend’s access, even when the source is remote.
 
+## Choose where views open
+
+Open **Settings → Plugins → your plugin → Settings → Views**.
+
+- **Right panel tab** adds the view to the right panel’s **+** menu.
+- **Left sidebar shortcut** adds a button to the sidebar. If the view supports both locations, use **Opens in** to choose **Right panel** or **Dialog**.
+
+A shortcut can open a tab even when the view is hidden from the **+** menu. Removing the last way to open a tab closes it across chats. This also happens if you change the only shortcut from **Right panel** to **Dialog**.
+
+Right-click the sidebar row to hide a shortcut. It stays in the checklist so you can turn it back on. Choose **Manage plugin views…** to add other views. Restoring default navigation entries clears remembered shortcuts.
+
 ## Update Plugin Manager
 
-Plugin Manager is the first row under **Settings → Plugins → Installed plugins**. It is always enabled. The **Built-in** badge identifies the copy included with the frontend. Open the row to see its version and source. To update it, choose **Check for updates**, review the changes, then select **Trust and update** and **Reload to apply update**. Cancel to keep the current version. If an update needs a newer frontend, update in **Settings → About** first.
+Plugin Manager is the first row under **Settings → Plugins → Installed plugins**. It is always enabled. The **Built-in** badge identifies the copy included with the frontend. Open the row to see its version and source. Its **Settings** tab lets you [choose a default catalog](./plugins-catalog.md#choose-the-default-catalog) and [schedule update checks](#check-for-updates-automatically).
+
+To update Plugin Manager, choose **Check for updates** beside its name. If the row already says **Review update**, open it to see the downloaded changes. Choose **Trust and update**, then **Reload to apply update**. Choose **Cancel** to keep the current version and return to the manager’s settings tabs.
+
+If Plugin Manager requires a newer frontend, check **Settings → About → Frontend**. The frontend release may still be pending.
 
 ## Install from a connected environment
 
@@ -56,13 +69,13 @@ Opening the confirmation dialog uses the updates already found. It doesn’t sta
 
 **Update available** marks an update that can be included. **Review update** means you need to review it separately. Plugin Manager always requires separate review. Changes to the source, ownership, format or declared access also require individual review. Applying one of these changes clears the opt-in. Turn it back on if you trust future updates under the new conditions.
 
-Select a row marked **Review update** or **Update available** to inspect the changes already downloaded. Use the check button to fetch the latest copy instead. If Plugin Manager needs a newer frontend, check **Settings → About**. The frontend release may still be pending.
-
 If some plugins fail to update, the others are still attempted. You’ll see what succeeded and what failed before you decide whether to continue with the remaining updates. Canceling leaves the saved plugin updates in place.
 
 ## Update or remove
 
-Use the button beside the plugin’s switch.
+Choose **Review plugin updates** in the sidebar or open **Settings → Plugins**. Select a row marked **Review update** or **Update available** to inspect the changes already downloaded. Choose **Cancel** to return to the plugin’s details without applying the update.
+
+To fetch a fresh copy, use the button beside the plugin’s switch.
 
 - **Check for updates** reads the saved GitHub branch or environment folder.
 - **Update from folder…** lets you select the local folder again.
