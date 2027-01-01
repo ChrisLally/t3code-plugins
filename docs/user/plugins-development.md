@@ -65,6 +65,22 @@ Save the PNG or WebP files under `com.christopherlally.t3code-plugins/` and decl
 ]
 ```
 
+#### Toasts, settings and other UI
+
+The preview mounts only `contribute.surface`. For a plugin that adds a toast, dialog, Settings control or header item, point `preview.entry` at a separate sample file:
+
+```ts
+t3Plugin({ entry: "src/entry.tsx", preview: { entry: "src/preview.tsx" } });
+```
+
+Export a factory from that file whose `contribute.surface.Component` draws the UI where it appears in T3 Code. Reuse your plugin’s own components where they don’t need T3 modules. Leave out `frame` unless the UI belongs in the right panel. The sample file stays out of your production build.
+
+- Keep labels and wording identical to the real plugin.
+- Use made-up names, files and `example.com` addresses. Start the alt text with “Sample” so people know it isn’t live data.
+- Capture both themes at the same size.
+
+You can also capture the installed plugin in Desktop. Check the image for private project names, conversations and account details before sharing it.
+
 ## Development mode
 
 Install through **Environment** on a connected local computer or VM. Open **Settings → Plugins**, select the installed plugin, open **Settings** and turn on **Development mode**. This is optional and off by default. A catalog is optional too.
