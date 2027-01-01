@@ -157,14 +157,23 @@ export function moveThreadDetailsBlock(
   order: ReadonlyArray<ThreadDetailsBlockId>,
   id: ThreadDetailsBlockId,
   target: ThreadDetailsBlockId,
+  defaultExtras?: readonly ExtraDetailId[],
 ): ClientSettings["threadDetailsOrder"] {
   if (!order.includes(id) || !order.includes(target)) return [...order];
   const next = arrayMove([...order], order.indexOf(id), order.indexOf(target));
-  return isDefaultThreadDetailsOrder(next) ? [] : next;
+  return isDefaultThreadDetailsOrder(next, defaultExtras) ? [] : next;
 }
 
-export function isDefaultThreadDetailsOrder(order: ReadonlyArray<ThreadDetailsBlockId>) {
-  return order.join() === DEFAULT_BLOCK_ORDER.join();
+export function isDefaultThreadDetailsOrder(
+  order: ReadonlyArray<ThreadDetailsBlockId>,
+  defaultExtras?: readonly ExtraDetailId[],
+) {
+  if (!DEFAULT_BLOCK_ORDER.every((id, index) => order[index] === id)) return false;
+  const tail = order.slice(DEFAULT_BLOCK_ORDER.length);
+  // A single trailing plugin is always in its default position. For multiple plugins,
+  // only discard the order when we know it matches registration order, including hidden views.
+  if (tail.length <= 1) return tail.every(isExtraDetail);
+  return defaultExtras?.length === tail.length && tail.every((id, i) => id === defaultExtras[i]);
 }
 
 /** Also clears the retired Labs flag, so Usage and Context return to off. */

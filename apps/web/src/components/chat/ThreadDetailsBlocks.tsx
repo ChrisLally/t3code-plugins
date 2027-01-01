@@ -48,7 +48,7 @@ function sameIdsAsBefore(ids: string[]) {
 
 /** Renders the card's blocks in the saved order; each one drags by the grip in its left gutter. */
 export function ThreadDetailsBlocks(props: {
-  readonly extraBlocks: readonly { id: ExtraDetailId; title: string; group: null }[];
+  readonly extraBlocks?: readonly { id: ExtraDetailId; title: string; group: null }[];
   readonly order: ReadonlyArray<ThreadDetailsBlockId>;
   readonly blocks: Readonly<Record<ThreadDetailsBlockId, ReactNode>>;
 }) {
@@ -62,7 +62,8 @@ export function ThreadDetailsBlocks(props: {
   const listRef = useRef<HTMLDivElement>(null);
   const [hiddenWhileDragging, setHiddenWhileDragging] = useState<ReadonlySet<string>>(new Set());
   const [dragged, setDragged] = useState<Block | null>(null);
-  const definitions = [...THREAD_DETAILS_BLOCKS, ...props.extraBlocks];
+  const extraBlocks = props.extraBlocks ?? [];
+  const definitions = [...THREAD_DETAILS_BLOCKS, ...extraBlocks];
   const shown = props.order
     .filter((id) => props.blocks[id] != null)
     .map((id) => definitions.find((block) => block.id === id)!);
@@ -95,6 +96,7 @@ export function ThreadDetailsBlocks(props: {
         props.order,
         event.active.id as ThreadDetailsBlockId,
         event.over.id as ThreadDetailsBlockId,
+        extraBlocks.map((block) => block.id),
       ),
     });
   };
