@@ -10,6 +10,20 @@ import { normalizePath, searchForWorkspaceRoot, type Plugin } from "vite-plus";
 
 export const pluginHostImports = new Map<string, string[]>([
   ["~/plugins/registry", ["usePluginState"]],
+  ["~/components/settings/themeEditorStore", ["useThemeEditorStore"]],
+  [
+    // Removing and replacing saved themes stays with T3's own settings.
+    "~/themePalette",
+    [
+      "applyThemeColorPreview",
+      "getCustomThemes",
+      "getThemeColorsForMode",
+      "getThemeModes",
+      "installCustomTheme",
+      "parseThemeFile",
+      "subscribeToCustomThemes",
+    ],
+  ],
   ["@base-ui/react/menu", ["Menu"]],
   ["@base-ui/react/radio", ["Radio"]],
   ["@base-ui/react/tabs", ["Tabs"]],

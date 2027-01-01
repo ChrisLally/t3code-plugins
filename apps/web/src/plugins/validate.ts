@@ -115,7 +115,7 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
       throw Error(`Invalid views in "${plugin.id}".`);
     for (const view of views ?? []) {
       claimContribution("views", plugin.id, view?.id);
-      const { places, defaults, icon } = view;
+      const { places, defaults, icon, dialogSize } = view;
       if (
         typeof view.title !== "string" ||
         !view.title.trim() ||
@@ -128,6 +128,7 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
         !places.length ||
         new Set(places).size !== places.length ||
         places.some((place: string) => place !== "panel" && place !== "dialog") ||
+        (dialogSize !== undefined && (dialogSize !== "wide" || !places.includes("dialog"))) ||
         (defaults !== undefined &&
           (!defaults ||
             typeof defaults !== "object" ||
@@ -140,7 +141,9 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
             (defaults.panel && !places.includes("panel")) ||
             (defaults.sidebarOpens !== undefined && !places.includes(defaults.sidebarOpens))))
       )
-        throw Error(`Invalid view "${view.id}" in "${plugin.id}". Check places and defaults.`);
+        throw Error(
+          `Invalid view "${view.id}" in "${plugin.id}". Check places, dialogSize and defaults.`,
+        );
     }
 
     const toggles = plugin.contribute?.appearanceToggles ?? [];

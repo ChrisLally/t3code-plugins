@@ -154,6 +154,8 @@ export interface PluginView {
   readonly Component: ComponentType<PluginViewProps>;
   readonly places: readonly ViewPlace[];
   readonly needsChat: boolean;
+  /** Opens the dialog at the larger size HTML plugins use. Needs "dialog" in `places`. */
+  readonly dialogSize?: "wide";
   readonly defaults?: {
     readonly panel?: boolean;
     readonly sidebar?: boolean;

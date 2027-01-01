@@ -109,6 +109,8 @@ export default function activate({ React }) {
 
 Use a stable lowercase ID with digits or hyphens. A view can supply an `icon` component or inherit the plugin logo. List each supported container once in `places`. Panel support puts a view in the add menu by default. Dialog-only views start in the sidebar. Set individual `defaults` to override these choices. A sidebar shortcut opens the panel when supported unless you specify `sidebarOpens`. It can open a tab even when the view is hidden from the add menu.
 
+Set `dialogSize: "wide"` on a view that supports `"dialog"` when it needs more room, such as an image gallery. The wide dialog has a fixed height, so let your content scroll inside it.
+
 See `PluginViewProps` in `t3code-plugins-sdk/types`. Use `active` to pause background work. Only dialogs receive `close`. Every panel requires a chat. A dialog with `needsChat: true` closes when its chat changes. Otherwise `chat` can be null.
 
 Use `chat.environmentId` together with `chat.workspaceRoot`, which can be a worktree or unavailable. Active views can call `chat.openWorkspaceFile?.("src/app.ts")` when available. Pass a workspace-relative path with forward slashes. The host rejects absolute paths, home paths and traversal.

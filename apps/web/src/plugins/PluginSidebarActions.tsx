@@ -23,7 +23,12 @@ function ViewDialog({ item, close }: { item: SidebarAction; close: () => void })
   return (
     <ManagerPart>
       {(ui) => (
-        <ui.ViewDialog title={item.view.title} html={"html" in item.view} close={close}>
+        <ui.ViewDialog
+          title={item.view.title}
+          // Plugin Manager draws its larger dialog for HTML views.
+          html={"html" in item.view || item.view.dialogSize === "wide"}
+          close={close}
+        >
           <ViewContent id={item.id} surface={item.view} active chat={chat} close={close} />
         </ui.ViewDialog>
       )}

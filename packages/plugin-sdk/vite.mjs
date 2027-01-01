@@ -481,7 +481,7 @@ function render(){
  if(view.needsChat && !chat) return root.render("This view requires a preview chat.");
  if(place==="panel") return root.render(React.createElement(view.Component,props));
  const close=()=>root.render(React.createElement("button",{onClick:render},"Reopen dialog"));
- root.render(React.createElement("dialog",{open:true,style:{position:"fixed",inset:0,margin:"auto",width:"min(90vw, 40rem)",maxHeight:"80vh",overflow:"auto",background:"var(--background)",color:"inherit",border:"1px solid var(--border)"}},
+ root.render(React.createElement("dialog",{open:true,style:{position:"fixed",inset:0,margin:"auto",width:view.dialogSize==="wide"?"min(90vw, 56rem)":"min(90vw, 40rem)",maxHeight:"80vh",overflow:"auto",background:"var(--background)",color:"inherit",border:"1px solid var(--border)"}},
  React.createElement("button",{onClick:close},"Close"),React.createElement(view.Component,{...props,close})));
 }
 picker.onchange=render;

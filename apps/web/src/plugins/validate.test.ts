@@ -102,12 +102,15 @@ it("rejects unsupported placements and obsolete contributions", () => {
   const check = (contribute: unknown) =>
     validatePlugins([{ id: "one", contribute: contribute as never }]);
   check({ views: [view] });
+  check({ views: [{ ...view, dialogSize: "wide" }] });
   for (const invalid of [
     { places: [] },
     { places: ["panel", "panel"] },
     { defaults: { panel: true } },
     { defaults: { sidebarOpens: "panel" } },
     { needsChat: 1 },
+    { dialogSize: "huge" },
+    { places: ["panel"], dialogSize: "wide" },
   ])
     expect(() => check({ views: [{ ...view, ...invalid }] })).toThrow(/view/i);
   expect(() => check({ views: [view, view] })).toThrow(/twice/);
