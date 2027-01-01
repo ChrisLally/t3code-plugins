@@ -22,7 +22,7 @@ export function composerProps(
     readSelectedText: () => current()?.readSelectedText() ?? null,
     insertTextAtEnd: (text) => current()?.insertTextAtEnd(text) ?? false,
     focus: () => current()?.focusWhereLeft(),
-    attachFiles: (files) => current()?.addDroppedFiles(files),
+    attachFiles: (files) => current()?.addDroppedFiles(files) ?? Promise.resolve(false),
   };
 }
 

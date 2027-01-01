@@ -129,8 +129,8 @@ export interface PluginComposerProps {
   readonly readSelectedText: () => string | null;
   readonly insertTextAtEnd: (text: string) => boolean;
   readonly focus: () => void;
-  /** Stage files through the same intake as drag and drop. */
-  readonly attachFiles: (files: File[]) => void;
+  /** Resolves true if the draft staged at least one file. */
+  readonly attachFiles: (files: File[]) => Promise<boolean>;
 }
 
 export interface PluginChatHeaderProps {

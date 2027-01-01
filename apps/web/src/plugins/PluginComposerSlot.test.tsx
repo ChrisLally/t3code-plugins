@@ -57,12 +57,12 @@ it.each(["composerActions", "composerBanners"] as const)("validates %s entries",
   ).toThrow(slot);
 });
 
-it("retires selection, insertion, focus and file access when the composer ref is reused", () => {
+it("retires selection, insertion, focus and file access when the composer ref is reused", async () => {
   const handle = () => ({
     insertTextAtEnd: vi.fn(() => true),
     readSelectedText: vi.fn(() => "text"),
     focusWhereLeft: vi.fn(),
-    addDroppedFiles: vi.fn(),
+    addDroppedFiles: vi.fn().mockResolvedValue(true),
   });
   const composerRef = { current: handle() };
   let mounted = true;
@@ -71,14 +71,16 @@ it("retires selection, insertion, focus and file access when the composer ref is
   expect(api.insertTextAtEnd("a")).toBe(true);
   expect(composerRef.current.insertTextAtEnd).toHaveBeenCalledWith("a");
   api.focus();
-  api.attachFiles([]);
+  await expect(api.attachFiles([])).resolves.toBe(true);
   expect(composerRef.current.focusWhereLeft).toHaveBeenCalledOnce();
   expect(composerRef.current.addDroppedFiles).toHaveBeenCalledOnce();
+  composerRef.current.addDroppedFiles.mockResolvedValueOnce(false);
+  await expect(api.attachFiles([])).resolves.toBe(false);
   mounted = false;
   composerRef.current = handle();
   expect(api.readSelectedText()).toBeNull();
   expect(api.insertTextAtEnd("late")).toBe(false);
   api.focus();
-  api.attachFiles([]);
+  await expect(api.attachFiles([])).resolves.toBe(false);
   for (const method of Object.values(composerRef.current)) expect(method).not.toHaveBeenCalled();
 });

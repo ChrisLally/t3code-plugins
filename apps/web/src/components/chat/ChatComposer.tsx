@@ -446,7 +446,7 @@ export interface ChatComposerHandle {
   focusWhereLeft: () => void;
   readSelectedText: () => string;
   focusAt: (cursor: number) => void;
-  addDroppedFiles: (files: File[]) => void;
+  addDroppedFiles: (files: File[]) => Promise<boolean>;
   readonly acceptsNewAttachments: boolean;
   /**
    * Stages files only when this composer belongs to `threadRef`: null for another thread, else
@@ -4059,15 +4059,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       insertLocalFileFallbackPaths: insertLocalFileFallbackPathsStable,
     });
 
-  const addComposerAttachmentsAndFocus = (files: File[]) => {
-    if (speechInput.freezesEditor) return;
+  const addComposerAttachmentsAndFocus = async (files: File[]) => {
+    if (speechInput.freezesEditor) return false;
     const draftKey = attachmentTargetKeyRef.current;
-    // Inserting a chip refocuses the editor after the draft renders. Intake can finish after a
-    // switch to another chat; leave that chat's focus alone.
-    void addComposerAttachments(files).then((inserted) => {
-      const sameDraft = composerMountedRef.current && attachmentTargetKeyRef.current === draftKey;
-      if (!inserted && sameDraft) focusComposer();
-    });
+    const { inserted, staged } = await stageComposerAttachments(files);
+    // A file can be staged without inserting a chip. Only refocus the original draft.
+    const sameDraft = composerMountedRef.current && attachmentTargetKeyRef.current === draftKey;
+    if (!inserted && sameDraft) focusComposer();
+    return staged > 0;
   };
 
   const onComposerCommandKeyStable = useStableCallback(onComposerCommandKey);
@@ -5054,7 +5053,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     [
       activeThread,
       activeThreadId,
-      addComposerAttachments,
       stageComposerAttachments,
       fileStagingLimit,
       indirectUploadRoute,
