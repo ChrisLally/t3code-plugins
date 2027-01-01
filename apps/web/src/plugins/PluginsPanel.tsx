@@ -1106,10 +1106,10 @@ export function PluginsPanel() {
                           )}
                           {Boolean(active.contribute?.surfaces?.length) && (
                             <section className="space-y-3 rounded-lg border p-4">
-                              <h3 className="text-sm font-medium">Tabs</h3>
+                              <h3 className="text-sm font-medium">Surfaces</h3>
                               <p className="text-xs text-muted-foreground">
-                                Checked tabs appear in the right panel’s add menu. Unchecking one
-                                closes it.
+                                Checked surfaces appear in the right panel’s add menu. Unchecking
+                                one closes it.
                               </p>
                               <PluginSurfaceRows plugin={active} />
                             </section>

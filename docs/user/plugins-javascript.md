@@ -91,7 +91,7 @@ export default function activate({ React }) {
 }
 ```
 
-To let users choose between several tabs, return `contribute.surfaces` with an `id`, `title` and `Component` for each. Set `defaultOn: true` to offer a tab until the user decides. The host adds the checkboxes to the plugin’s settings, saves the choices on this device and closes a tab when it is unchecked. Tab IDs are `plugin:<plugin-id>/<surface-id>`.
+To let users choose between several surfaces, return `contribute.surfaces` with an `id`, `title` and `Component` for each. Set `defaultOn: true` to offer a surface until the user decides. The host adds the checkboxes to the plugin’s settings, saves the choices on this device and closes a surface when it is unchecked. Surface IDs are `plugin:<plugin-id>/<surface-id>`.
 
 See `PluginSurfaceProps` in `t3code-plugins-sdk/types` for the thread and project fields. Use the supplied environment ID and workspace root together for file operations. The root may be a worktree or unavailable. Check file permissions before editing. HTML plugins continue to use their sandboxed frame.
 

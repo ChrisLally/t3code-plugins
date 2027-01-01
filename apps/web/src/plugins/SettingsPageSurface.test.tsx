@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vite-plus/test";
 import { type SettingsPageId, SettingsPageSurface } from "./SettingsPageSurface";
 
-it("mounts a known page only in a visible tab that Settings does not cover", async () => {
+it("mounts a known page only in a visible surface that Settings does not cover", async () => {
   const root = createRootRoute();
   const router = createRouter({
     routeTree: root.addChildren(
@@ -28,7 +28,7 @@ it("mounts a known page only in a visible tab that Settings does not cover", asy
     );
   expect(read(true)).not.toBe("");
   expect(read(false)).toBe("");
-  expect(() => read(true, "toString" as SettingsPageId)).toThrow("cannot open in a tab");
+  expect(() => read(true, "toString" as SettingsPageId)).toThrow("cannot open as a surface");
   await router.navigate({ href: "/settings/plugins" });
   expect(read(true)).toBe("");
 });

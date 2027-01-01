@@ -53,7 +53,7 @@ it("restores only well-formed plugin IDs and discards any stored page data", () 
         activeSurfaceId: id,
         surfaces: [
           { kind: "plugin", id, html: "stale" },
-          { kind: "plugin", id: "plugin:settings-tabs/archived" },
+          { kind: "plugin", id: "plugin:settings-surfaces/archived" },
           { kind: "plugin", id: "plugin:../unknown" },
           { kind: "plugin", id: "plugin:counter/../unknown" },
         ],
@@ -62,12 +62,12 @@ it("restores only well-formed plugin IDs and discards any stored page data", () 
   });
   expect(state.byThreadKey.thread?.surfaces).toEqual([
     { kind: "plugin", id },
-    { kind: "plugin", id: "plugin:settings-tabs/archived" },
+    { kind: "plugin", id: "plugin:settings-surfaces/archived" },
   ]);
   expect(state.byThreadKey.thread?.activeSurfaceId).toBe(id);
 });
 
-it("offers only the tabs a user has turned on, using defaults until they choose", () => {
+it("offers only the surfaces a user has turned on, using defaults until they choose", () => {
   const Component = () => null;
   const plugin = {
     id: "tabs",

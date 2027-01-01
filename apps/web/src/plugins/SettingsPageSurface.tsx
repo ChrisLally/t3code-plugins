@@ -103,7 +103,7 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-/** Shows a Settings page in a plugin's tab, with its own environment and project selection. */
+/** Shows a Settings page in a plugin's surface, with its own environment and project selection. */
 export function SettingsPageSurface({ page, active }: { page: SettingsPageId; active: boolean }) {
   const [search, setSearch] = useState<SettingsScopeSearch>({});
   // Two copies would both answer Settings search targets and plugin update reviews.
@@ -111,7 +111,9 @@ export function SettingsPageSurface({ page, active }: { page: SettingsPageId; ac
     select: ({ matches }) => matches.some((match) => isAppModalPage(match.pathname)),
   });
   if (!Object.hasOwn(pages, page)) {
-    throw new Error(`Settings page "${page}" cannot open in a tab. Update the plugins frontend.`);
+    throw new Error(
+      `Settings page "${page}" cannot open as a surface. Update the plugins frontend.`,
+    );
   }
   if (!active || covered) return null;
   const { Component, deviceOnly = false }: Page = pages[page];
