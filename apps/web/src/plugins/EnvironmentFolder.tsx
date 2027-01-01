@@ -1,7 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isAbsolutePath } from "@t3tools/shared/path";
 import { FolderOpenIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { useConnectedEnvironmentIds, useEnvironmentLabel } from "~/state/environments";
@@ -17,7 +17,9 @@ export function EnvironmentFolder({
   disabled,
   inspect,
   action = "Inspect folder",
+  children,
 }: {
+  children?: (id: EnvironmentId, label: string) => ReactNode;
   disabled: boolean;
   action?: string;
   inspect: (origin: EnvironmentOrigin) => void;
@@ -151,6 +153,7 @@ export function EnvironmentFolder({
                 </div>
               )
             ))}
+          {children?.(target, label ?? target)}
         </>
       )}
     </div>

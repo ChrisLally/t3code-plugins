@@ -8,7 +8,7 @@ import {
   libraryId,
 } from "./savedSources";
 import { EnvironmentFolder } from "./EnvironmentFolder";
-import { environmentSource } from "./environmentSource";
+import { discoverEnvironmentPlugins, environmentSource, pluginHome } from "./environmentSource";
 import { ToolDetailPopup } from "./ToolDetailDialog";
 import { DialogNavItem, DialogSidebar } from "./DialogSidebar";
 import {
@@ -61,6 +61,7 @@ import {
   folderSource,
   githubSource,
   type Choice,
+  type EnvironmentOrigin,
   type Prepared,
   type Source,
 } from "./installSource";
@@ -86,8 +87,7 @@ const sourceTabs: Record<
   },
   Environment: {
     icon: ServerIcon,
-    description:
-      "Install a copy from a connected environment. Check for updates when the original files change.",
+    description: `Choose an environment to discover plugins in ${pluginHome} or inspect another folder. Review each plugin before installing.`,
   },
   "Local folder": {
     icon: FolderOpenIcon,
@@ -272,6 +272,69 @@ function CatalogCardGrid({
   );
 }
 
+function EnvironmentPlugins({
+  environmentId,
+  label,
+  onRefresh,
+  installedIds,
+  disabled,
+  onSelect,
+}: { onRefresh: () => void } & Pick<EnvironmentOrigin, "environmentId" | "label"> &
+  Pick<Parameters<typeof CatalogCardGrid>[0], "installedIds" | "disabled" | "onSelect">) {
+  const [result, setResult] = useState<Awaited<ReturnType<typeof discoverEnvironmentPlugins>>>();
+  const [filter, setFilter] = useState("");
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- release remote reads when the user leaves this environment
+  useEffect(() => {
+    const request = new AbortController();
+    void discoverEnvironmentPlugins({ environmentId, label }, request.signal).then(
+      (value) => {
+        if (!request.signal.aborted) setResult(value);
+      },
+      (cause: unknown) => {
+        if (!request.signal.aborted) setResult({ entries: [], errors: [String(cause)] });
+      },
+    );
+    return () => request.abort();
+  }, [environmentId, label]);
+  return (
+    <section className="space-y-3 border-t pt-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-medium">{pluginHome}</h3>
+        <Button size="sm" variant="outline" disabled={disabled || !result} onClick={onRefresh}>
+          Refresh
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Add a plugin folder here, or save other locations in Browse → Manage → Add catalog.
+      </p>
+      {!result && <p role="status">Looking for plugins…</p>}
+      {result?.errors.map((message) => (
+        <p key={message} role="alert" className="text-destructive wrap-anywhere">
+          {message}
+        </p>
+      ))}
+      {result && (result.entries.length > 0 || !result.errors.length) && (
+        <CatalogCardGrid
+          entries={result.entries.map((entry) => ({
+            ...entry,
+            library:
+              entry.source.origin?.kind === "environment"
+                ? entry.source.origin.path
+                : entry.source.label,
+          }))}
+          filter={filter}
+          onFilterChange={setFilter}
+          installedIds={installedIds}
+          disabled={disabled}
+          empty="No plugins found here. Add a folder containing plugin.json, then refresh."
+          onSelect={onSelect}
+        />
+      )}
+    </section>
+  );
+}
+
 function libraryList(installation?: string) {
   try {
     return { items: installation ? readLibraries(installation) : [], error: "" };
@@ -282,6 +345,7 @@ function libraryList(installation?: string) {
 
 export function InstallPluginDialog({ onClose }: { readonly onClose: () => void }) {
   const { catalog, rows, busy } = usePluginState();
+  const [scan, setScan] = useState(0);
   const [tab, setTab] = useState<SourceTab>("Browse");
   const [url, setUrl] = useState("");
   const [libraries, setLibraries] = useState(() => libraryList(catalog?.installation));
@@ -798,7 +862,19 @@ export function InstallPluginDialog({ onClose }: { readonly onClose: () => void 
                     inspect={(origin) => {
                       void openSource((signal) => environmentSource(origin, signal));
                     }}
-                  />
+                  >
+                    {(environmentId, label) => (
+                      <EnvironmentPlugins
+                        key={JSON.stringify([environmentId, scan])}
+                        onRefresh={() => setScan((n) => n + 1)}
+                        environmentId={environmentId}
+                        label={label}
+                        installedIds={installedIds}
+                        disabled={disabled}
+                        onSelect={(entry) => void openSource(() => entry.source)}
+                      />
+                    )}
+                  </EnvironmentFolder>
                 ) : tab === "GitHub" ? (
                   <form
                     className="max-w-xl space-y-4"

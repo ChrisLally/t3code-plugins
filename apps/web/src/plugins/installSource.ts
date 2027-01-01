@@ -396,7 +396,12 @@ export function marketplaceEntries(source: Source, text: string): Choice[] {
   return entries;
 }
 
-export async function discoverCatalog(source: Source, directories?: () => Promise<string[]>) {
+export async function discoverCatalog(
+  source: Source,
+  directories?: () => Promise<string[]>,
+  // The environment's plugin directory may also contain independent catalog checkouts.
+  openCatalogFolder?: (path: string) => Source,
+) {
   const text = await source.read("marketplace.json");
   if (text !== undefined)
     return { entries: marketplaceEntries(source, text), errors: [] as string[] };
@@ -422,17 +427,23 @@ export async function discoverCatalog(source: Source, directories?: () => Promis
   for (let i = 0; i < folders.length; i += 4) {
     const batch = await Promise.allSettled(
       folders.slice(i, i + 4).map(async (path) => {
-        const child = childSource(source, path);
+        const child = openCatalogFolder ? openCatalogFolder(path) : childSource(source, path);
         const manifest = await child.read("plugin.json");
-        if (manifest === undefined) return;
+        if (manifest === undefined) {
+          if (!openCatalogFolder) return [];
+          const catalog = await child.read("marketplace.json");
+          return catalog === undefined ? [] : marketplaceEntries(child, catalog);
+        }
         const meta = pluginMetadata(manifest);
         if (meta.description !== undefined && typeof meta.description !== "string")
           throw Error("Expected a text description.");
-        return {
-          name: meta.id,
-          ...(meta.description ? { description: meta.description } : {}),
-          source: child,
-        };
+        return [
+          {
+            name: meta.id,
+            ...(meta.description ? { description: meta.description } : {}),
+            source: { ...child, expectedName: meta.id },
+          },
+        ];
       }),
     );
     for (const [offset, result] of batch.entries()) {
@@ -440,7 +451,7 @@ export async function discoverCatalog(source: Source, directories?: () => Promis
         if (result.reason instanceof DOMException && result.reason.name === "AbortError")
           throw result.reason;
         errors.push(folders[i + offset] + ": " + String(result.reason));
-      } else if (result.value) entries.push(result.value);
+      } else entries.push(...result.value);
     }
   }
   return { entries, errors };

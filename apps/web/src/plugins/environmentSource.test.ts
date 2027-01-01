@@ -3,7 +3,13 @@ import { fixtureManifest } from "../../scripts/pluginFixtures";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 import { completePluginFile, environmentSource } from "./environmentSource";
-import { inspectSource, prepareSnapshot, environmentDirectory } from "./installSource";
+import {
+  discoverCatalog,
+  type Source,
+  inspectSource,
+  prepareSnapshot,
+  environmentDirectory,
+} from "./installSource";
 
 const origin = {
   kind: "environment",
@@ -67,4 +73,55 @@ it("checks the length and prefix of files beyond the RPC read limit", async () =
   expect(await read("abcd")).toEqual(new TextEncoder().encode("abcd"));
   await expect(read("abc")).rejects.toThrow("changed");
   await expect(read("xyzd")).rejects.toThrow("changed");
+});
+
+it("discovers standalone plugins and linked catalogs without loading code or descending into other folders", async () => {
+  const reads: string[] = [];
+  const files: Record<string, string> = {
+    "local/plugin.json": JSON.stringify(
+      fixtureManifest({ id: "demo", apiVersion: 1, format: "html", title: "Demo" }),
+    ),
+    "community/marketplace.json": JSON.stringify({
+      plugins: [{ name: "other", source: "./plugins/other" }],
+    }),
+    "broken/marketplace.json": "{",
+    "nested/deeper/plugin.json": "{}",
+  };
+  function open(name: string): Source {
+    const prefix = name ? name + "/" : "";
+    return {
+      label: name,
+      origin: { ...origin, path: "/home/chris/.t3/plugins" + (name ? "/" + name : "") },
+      read: async (path) => {
+        reads.push(prefix + path);
+        return files[prefix + path];
+      },
+    };
+  }
+  const { entries, errors } = await discoverCatalog(
+    open(""),
+    async () => ["local", "community", "broken", "nested", ".hidden", "node_modules"],
+    open,
+  );
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toContain("broken");
+  expect(entries.map((entry) => entry.source.origin)).toEqual([
+    { ...origin, path: "/home/chris/.t3/plugins/local" },
+    { ...origin, path: "/home/chris/.t3/plugins/community", entry: "plugins/other" },
+  ]);
+  expect(reads.sort()).toEqual(
+    [
+      "marketplace.json",
+      "plugin.json",
+      "local/plugin.json",
+      ...["community", "broken", "nested"].flatMap((name) => [
+        name + "/plugin.json",
+        name + "/marketplace.json",
+      ]),
+    ].sort(),
+  );
+  files["local/plugin.json"] = JSON.stringify(
+    fixtureManifest({ id: "replacement", apiVersion: 1, format: "html", title: "Replacement" }),
+  );
+  await expect(inspectSource(entries[0]!.source)).rejects.toThrow("replacement");
 });

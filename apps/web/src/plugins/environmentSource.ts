@@ -4,10 +4,14 @@ import { resolveAssetUrl } from "~/assets/assetUrls";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { assetEnvironment } from "~/state/assets";
 import { readEnvironment } from "~/state/environments";
+import { filesystemEnvironment } from "~/state/filesystem";
 import { projectEnvironment } from "~/state/projects";
 import { readPreparedConnection } from "~/state/session";
 import {
   base64ToBytes,
+  discoverCatalog,
+  environmentDirectory,
+  verifyOrigin,
   downloadBytes,
   validPath,
   type EnvironmentOrigin,
@@ -96,4 +100,40 @@ export async function completePluginFile(
   )
     throw Error("File changed while reading. Inspect the plugin again.");
   return bytes;
+}
+
+export const pluginHome = "~/.t3/plugins/";
+
+export async function discoverEnvironmentPlugins(
+  target: Pick<EnvironmentOrigin, "environmentId" | "label">,
+  signal: AbortSignal,
+) {
+  const result = await executeAtomQuery(
+    appAtomRegistry,
+    filesystemEnvironment.browse({
+      environmentId: target.environmentId,
+      input: { partialPath: pluginHome },
+    }),
+    { refresh: true, reportFailure: false, label: "Find environment plugins" },
+  );
+  signal.throwIfAborted();
+  if (result._tag === "Failure") {
+    const error = squashAtomCommandFailure(result);
+    if (error && typeof error === "object" && "pathMissing" in error && error.pathMissing === true)
+      return { entries: [], errors: [] };
+    throw error;
+  }
+  const root: EnvironmentOrigin = {
+    kind: "environment",
+    environmentId: target.environmentId,
+    label: target.label,
+    path: result.value.parentPath,
+  };
+  verifyOrigin(root);
+  return discoverCatalog(
+    environmentSource(root, signal),
+    async () => result.value.entries.map((entry) => entry.name),
+    (entry) =>
+      environmentSource({ ...root, path: environmentDirectory({ ...root, entry }) }, signal),
+  );
 }
