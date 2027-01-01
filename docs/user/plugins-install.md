@@ -52,7 +52,13 @@ To find new plugins, open [Browse](./plugins-catalog.md). It reads your visible 
 
 For a trusted plugin installed from GitHub or a connected environment, open **Settings → Plugins → your plugin → Settings** and turn on **Include in Update everything**. This choice is separate from automatic checks. When you confirm **Update everything** in the sidebar, the listed plugins update without a separate review of each diff. [Consider the risks for JavaScript plugins](./plugins-security.md#before-you-install).
 
+Opening the confirmation dialog uses the updates already found. It doesn’t start a plugin check or wait for one to finish. A Desktop update on its own keeps its usual download and restart buttons.
+
 **Update available** marks an update that can be included. **Review update** means you need to review it separately. Plugin Manager always requires separate review. Changes to the source, ownership, format or declared access also require individual review. Applying one of these changes clears the opt-in. Turn it back on if you trust future updates under the new conditions.
+
+Select a row marked **Review update** or **Update available** to inspect the changes already downloaded. Use the check button to fetch the latest copy instead. If Plugin Manager needs a newer frontend, check **Settings → About**. The frontend release may still be pending.
+
+If some plugins fail to update, the others are still attempted. You’ll see what succeeded and what failed before you decide whether to continue with the remaining updates. Canceling leaves the saved plugin updates in place.
 
 ## Update or remove
 
