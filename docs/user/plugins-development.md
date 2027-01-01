@@ -94,6 +94,8 @@ Checks pause while the plugin is disabled or disconnected. If the package fails 
 
 ## Checkout installations
 
+Building the frontend requires the [plugin catalog checkout](https://github.com/ChrisLally/t3code-plugins#try-the-github-checkout) for the bundled Plugin Manager. If it is outside the default sibling directory, set `T3_PLUGIN_CATALOG` to its absolute path.
+
 Set `VITE_PLUGINS_RELEASE` to the frontend release you are testing in the shell used to install and run local builds. The installer rejects an unknown version.
 
 For a checkout-wide install, use `plugins install` with local directories or GitHub URLs. The commands below run from the repository root. Relative paths resolve from `apps/web`. Neither sample needs a build.

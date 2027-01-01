@@ -17,6 +17,12 @@ A pack groups related plugins on the [catalog website](https://plugins.christoph
 
 Each plugin has its own installation, settings, updates and removal. Changing a pack leaves your installed plugins alone.
 
+## Choose the default catalog
+
+Open **Settings → Plugins → Plugin Manager → Settings**. Choose **All catalogs** or one visible catalog under **Default catalog**. This sets the initial filter for **Install plugin → Browse** on this device. Changing the filter in Browse only affects the open installer. Hiding or removing the default resets it to **All catalogs**.
+
+You can manage catalogs here or use **Manage** in Browse. Both places edit the same list.
+
 ## Save a catalog
 
 1. In **Browse**, choose **Manage → Add catalog** and enter a name.

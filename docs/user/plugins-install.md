@@ -22,7 +22,7 @@ Review the source, files and [permissions](./plugins-security.md). Choose **Inst
 
 ## Update Plugin Manager
 
-The **Built-in** badge identifies the copy included with the frontend. Plugin Manager is required and cannot be disabled or uninstalled. To update its interface, choose **Check for updates** beside its version, review the changes, then select **Trust and update** and **Reload to apply update**. Cancel to keep the current version. If an update needs a newer frontend, update in **Settings → About** first.
+Plugin Manager is the first row under **Settings → Plugins → Installed plugins**. It is always enabled. The **Built-in** badge identifies the copy included with the frontend. Open the row to see its version and source. To update it, choose **Check for updates**, review the changes, then select **Trust and update** and **Reload to apply update**. Cancel to keep the current version. If an update needs a newer frontend, update in **Settings → About** first.
 
 ## Install from a connected environment
 
@@ -37,6 +37,22 @@ The installed copy works after you disconnect. Reconnect to check for changes, o
 ## Enable or disable
 
 Use the switch beside the plugin. Changes take effect immediately.
+
+## Check for updates automatically
+
+Open **Settings → Plugins → Plugin Manager → Settings** and turn on **Check for plugin updates automatically**. This is off by default. It checks Plugin Manager and installed plugins from GitHub or connected environments shortly after startup and then hourly. Disabled plugins are included. If a scheduled check fails, the frontend retries once after two minutes. Checks never install changes on their own.
+
+Even with automatic checks off, you can use the sidebar update button or Desktop’s **Check for updates** in **Settings → About** to check installed plugins. The separate **Frontend** button checks only the frontend. Open **Settings → Plugins** to see available updates and any failed checks.
+
+Checks skip disconnected environments and plugins waiting for a reload. Local folders and copies edited on this device need [manual updates](#update-or-remove). [Development mode](./plugins-development.md#development-mode) has its own checks.
+
+To find new plugins, open [Browse](./plugins-catalog.md). It reads your visible catalogs when you open the installer. The default catalog only controls the initial filter.
+
+## Include a plugin in Update everything
+
+For a trusted plugin installed from GitHub or a connected environment, open **Settings → Plugins → your plugin → Settings** and turn on **Include in Update everything**. This choice is separate from automatic checks. When you confirm **Update everything** in the sidebar, the listed plugins update without a separate review of each diff. [Consider the risks for JavaScript plugins](./plugins-security.md#before-you-install).
+
+**Update available** marks an update that can be included. **Review update** means you need to review it separately. Plugin Manager always requires separate review. Changes to the source, ownership, format or declared access also require individual review. Applying one of these changes clears the opt-in. Turn it back on if you trust future updates under the new conditions.
 
 ## Update or remove
 

@@ -13,7 +13,7 @@ If the frontend won't load, choose **View → Restore Bundled Frontend**. Then [
 
 ## Update manually
 
-If **Update Everything** asks you to update separately, finish the T3 Code updates and return to **Settings → About → Frontend**.
+If **Update everything** asks you to update separately, finish the T3 Code updates and return to **Settings → About → Frontend**.
 
 - **No Update button or local terminal?** Run `npx t3code-plugins@latest` on the computer running Desktop. On Windows, use PowerShell outside WSL. If you switched from a ZIP, select the new folder once in **View → Use Custom Frontend…**.
 - **Still seeing the old version?** Reload the window and check **Settings → About**. The frontend, npm installer and Desktop have separate versions. Use the sidebar to finish any remaining Desktop update.
@@ -29,12 +29,16 @@ If the update fails, quit Desktop and put the previous folder back.
 
 ## Plugin Manager fails to open
 
-In **Settings → Plugins**, choose **Restore built-in Plugin Manager**. The frontend removes the downloaded manager and reloads its bundled copy, even offline. Your other plugins, approval choices, sources and settings stay in place. If an update fails to load or render, the frontend records the failure and stops retrying that copy. A frontend upgrade that includes the same or a newer manager uses the bundled version.
+If an update fails to load or render, the frontend stops retrying that copy. Open **Settings → Plugins** and choose **Restore built-in Plugin Manager**. If the manager is still running, open its row first to find the restore button. Restoring removes the downloaded manager and reloads the bundled copy, even offline. Your other plugins, approval choices, sources and settings stay in place.
+
+If the built-in copy fails, choose **Reload frontend**. A frontend upgrade that includes the same or a newer manager uses the bundled version.
 
 ## Plugin problems
 
 - **Missing plugins?** Check your Desktop profile and selected frontend. Source checkouts and releases have separate installations. Clearing site data removes installed copies.
 - **No changes after refreshing?** **Refresh plugins** reloads the list. Use [Check for updates](./plugins-install.md#update-or-remove) beside the plugin instead.
+- **Missing the Include in Update everything switch?** It appears for plugins installed from GitHub or a connected environment. Editing the installed copy or enabling development mode clears the opt-in and hides the switch. After leaving development mode, [opt in again](./plugins-install.md#include-a-plugin-in-update-everything) if you want to resume combined updates.
+- **Update controls disabled?** If your organization has turned off updates, plugin checks and combined updates are unavailable. If a plugin is waiting for a reload, reload the frontend first.
 - **Warning beside a plugin?** Open **Overview** to see what failed. Reload to retry, or disable the plugin.
 - **No editor button?** The installed copy has no filesystem path. Opening the original requires a connected environment that can verify the manifest and selected file. Use the pencil to edit the installed copy.
 - **Can't uninstall a checkout plugin?** Manage it in the [frontend checkout](./plugins-development.md#checkout-installations).

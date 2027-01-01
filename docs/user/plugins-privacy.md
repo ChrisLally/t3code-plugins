@@ -17,7 +17,9 @@ Cloudflare hosts the public site and may process request data such as your IP ad
 
 ## Installation and updates
 
-Running the installer contacts npm for the installer package and GitHub for frontend releases. The frontend checks GitHub for updates. Browsing GitHub catalogs and installing or updating GitHub plugins also sends requests to GitHub.
+Running the installer contacts npm for the installer package and GitHub for frontend releases. The frontend checks GitHub for updates. Opening Browse requests visible GitHub catalogs, even when a default filter is selected. Installing or checking GitHub plugins also contacts GitHub.
+
+A manual update check from the sidebar or Desktop’s About page contacts GitHub for Plugin Manager and installed GitHub plugins. It also reads saved plugin folders in connected environments. [Automatic plugin checks](./plugins-install.md#check-for-updates-automatically) make the same requests periodically. Disabling a plugin leaves it in these checks. Hiding or removing a catalog leaves installed plugins’ update sources intact.
 
 See the privacy policies for [npm](https://docs.npmjs.com/policies/privacy) and [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 

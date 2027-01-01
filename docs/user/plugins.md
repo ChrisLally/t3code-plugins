@@ -31,7 +31,9 @@ npx t3code-plugins@latest
 
 ## Update the frontend
 
-Click the sidebar update button. Review the changes and confirm. Desktop may reload.
+The custom frontend checks GitHub for new releases shortly after Desktop starts and then hourly, unless your organization disables updates. Click the sidebar update button, review the changes and confirm. Desktop may reload.
+
+Desktop, the custom frontend and installed plugins have separate versions. [Automatic plugin checks](./plugins-install.md#check-for-updates-automatically) are optional. Turning them off leaves frontend checks running.
 
 To check manually, open **Settings → About → Frontend**. [Update issues or ZIP installation?](./plugins-troubleshooting.md#update-manually)
 

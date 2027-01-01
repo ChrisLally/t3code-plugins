@@ -15,6 +15,8 @@ JavaScript plugins can also save data on your device, such as in `localStorage` 
 
 **What this plugin uses** lists what the author says the plugin touches, such as conversations, files or device storage. T3 Code doesn’t enforce or verify it for JavaScript plugins. Treat it as a guide for your review, not a limit.
 
+With [Include in Update everything](./plugins-install.md#include-a-plugin-in-update-everything), one confirmation authorizes the listed updates without showing each diff. Even if the author declares the same access, new JavaScript can change what the plugin does. Leave this option off if you want to inspect every change.
+
 ## Plugin Manager updates
 
 Plugin Manager updates run with full frontend access. The frontend checks the official release source and shows the exact commit and changes for review. Only approve code you trust. A folder or catalog package cannot replace Plugin Manager. The frontend keeps control of approvals and recovery.
