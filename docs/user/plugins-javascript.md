@@ -54,7 +54,11 @@ The host calls `run` with `environmentId`, `threadId`, `messageId`, `role` and `
 
 ## Composer
 
-Register compact buttons in `contribute.composerActions` and notices in `contribute.composerBanners`. Both lists take `{ id, value }` entries in registration order. Actions appear beside the attachment button in the expanded footer. Banners appear above the editor. Both are hidden during question responses, queued message edits and dictation that locks the editor.
+Register compact buttons in `contribute.composerActions` and notices in `contribute.composerBanners`. Both lists take `{ id, value }` entries in registration order. Actions appear beside the attachment button in the expanded footer. An action’s dialog stays open when the mobile footer collapses. Banners appear above the editor in a native frame. Return `null` to hide a banner.
+
+Try both placements in the [standalone SDK preview](./plugins-sdk.md#preview-and-build).
+
+Opening Settings or Usage unmounts composer actions and banners. They mount again with fresh local state when you return to the chat. Save any state you need to keep outside the component. Controls also unmount during question responses, queued message edits and dictation that locks the editor.
 
 ```tsx
 import type { PluginComposerProps } from "t3code-plugins-sdk/types";
@@ -72,7 +76,7 @@ export default function activate() {
 }
 ```
 
-Each component receives `environmentId` and either a saved `threadId` or an unsent `draftId`. The other ID is null. Call `readSelectedText()` on demand, `focus()` to return to the editor, or `attachFiles(files)` to stage browser files like a drop. `insertTextAtEnd(text)` appends without sending and returns whether the insertion succeeded. Once the control unmounts, selection reads return null, insertion returns false and the other calls do nothing. Use `type="button"` inside the composer form.
+Each component receives `environmentId` and either a saved `threadId` or an unsent `draftId`. The other ID is null. Call `readSelectedText()` on demand, `focus()` to return to the editor, or `await attachFiles(files)` to stage browser files like a drop. It returns true if the draft accepted at least one file. `insertTextAtEnd(text)` appends without sending and returns whether the insertion succeeded. Once the control unmounts, selection reads return null, insertion and attachment return false, and focus does nothing. Use `type="button"` inside the composer form.
 
 ## Chat header
 

@@ -57,7 +57,11 @@ To check against unreleased source, install the frontend checkout’s workspace 
 
 ## Preview and build
 
-Run `pnpm exec vite` to preview a React view in its supported containers. The preview has no Desktop session, workspace services, or host UI modules. If your entry depends on them, [use a preview entry with test data](./plugins-development.md#use-test-data).
+Run `pnpm exec vite` to preview a React view or [composer controls](./plugins-javascript.md#composer). The preview has no Desktop session, workspace services, or host UI modules. If your entry depends on them, [use a preview entry with test data](./plugins-development.md#use-test-data).
+
+Plugins with `composerActions` or `composerBanners` can preview both together without declaring a view. Choose **Composer · Chat** for a saved thread or **Composer · Draft** for an unsent draft. Setting `preview.context` to `null` leaves only the draft option for the composer. Switching modes clears the editor and attachments.
+
+Type and select text to try your controls. The preview editor never sends messages. Its `attachFiles` lists file names locally and accepts any nonempty list while mounted. Verify upload limits, rich text and mobile layout in Desktop.
 
 Run `pnpm exec vite build` to bundle the production entry. Keep the JavaScript self-contained. Import CSS with `?inline` and apply it inside your plugin. The SDK rejects extra output assets.
 

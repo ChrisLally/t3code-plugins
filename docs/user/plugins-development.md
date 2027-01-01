@@ -20,7 +20,7 @@ After editing the source, rebuild if needed. In **Settings → Plugins**, use th
 
 ## Preview a React surface in T3 Browser
 
-For a JavaScript plugin that contributes `contribute.views`, run Vite in the plugin project. You can edit the surface without installing it or reloading Desktop. The preview uses your own code and dependencies. It has a separate React state and no T3 session.
+For JavaScript plugins with React views or [composer controls](./plugins-sdk.md#preview-and-build), run Vite in the plugin project. You can edit the surface without installing it or reloading Desktop. The preview uses your own code and dependencies. It has a separate React state and no T3 session.
 
 [Set up the Plugin SDK](./plugins-sdk.md) first. Run `pnpm exec vite`, or `pnpm dev` if your dev script runs Vite. Open the reported port in T3 Browser on the environment running Vite. Ask your agent to inspect the preview, try interactions and recheck after edits. Keep the surface component in its own file for Fast Refresh. Some edits reload the preview page.
 

@@ -12,6 +12,8 @@ Import `t3Plugin` from `t3code-plugins-sdk/vite`, plugin types from `t3code-plug
 
 Declare React views in `contribute.views` using `PluginViewProps`. Set `minFrontendVersion` in your manifest extension to the earliest frontend release your plugin needs. The preview lets you choose a view and container. Views with a `ThreadDetails` component also offer **Thread details**, which shows the compact component in a narrow card using the preview chat. If you use a separate preview entry, include the component there too. Set `preview.context` to `null` to test without a chat.
 
+[Composer actions and banners](https://github.com/ChrisLally/t3code-plugins/blob/main/docs/user/plugins-javascript.md#composer) can run in the standalone preview without a view. Choose **Composer · Chat** or **Composer · Draft** to try text selection, insertion, focus and simulated attachments.
+
 Start with the [React surface template](https://github.com/ChrisLally/t3code-plugin-catalog/tree/main/templates/react-surface). Set `hostModules: true` in your manifest’s T3 extension when importing React or shared UI. The SDK forwards top-level `~/components/ui/*` imports automatically. Use `extraHostModules` for other shared paths.
 
 The host types cover all top-level UI modules as of the SDK build. Only the documented subset is supported. The SDK and frontend ship independently. [Check the frontend inventory](https://plugins.christopherlally.com/plugins-sdk#check-frontend-compatibility) for available exports. The frontend checks static named imports before activation, but changes to props or behavior still need testing in Desktop. Standalone previews have no T3 host modules.
