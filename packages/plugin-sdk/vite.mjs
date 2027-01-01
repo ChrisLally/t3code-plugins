@@ -270,6 +270,22 @@ const previewPage = `<!doctype html>
       box-shadow: 0 1px 3px rgb(0 0 0 / 6%);
     }
     :root.dark .__t3_composer { box-shadow: none; }
+    .__t3_draft { width: min(100%, 48rem); margin: auto; padding: 16px; }
+    .__t3_notice:not(:empty) {
+      margin: 0 16px; padding: 9px 12px; overflow-wrap: anywhere;
+      background: var(--card); border: 1px solid var(--border); border-bottom: 0;
+      border-radius: 12px 12px 0 0; font-size: 12px;
+    }
+    .__t3_draft textarea {
+      resize: vertical; background: transparent; color: inherit; border: 0;
+      min-height: 4rem; font: inherit; line-height: 1.5;
+    }
+    .__t3_draft .__t3_composer_left { overflow-x: auto; }
+    .__t3_draft .__t3_composer_left > * { flex-shrink: 0; }
+    .__t3_draft .__t3_composer_chip { max-width: 100%; cursor: pointer; border: none; }
+    .__t3_files { display: flex; flex-wrap: wrap; gap: 4px; }
+    .__t3_files:empty { display: none; }
+    .__t3_file_name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .__t3_composer_input {
       font-size: 13px;
       color: var(--muted-foreground);
@@ -463,8 +479,9 @@ import { createRoot } from "react-dom/client";
 import activate from ${JSON.stringify("./" + relative.split(NodePath.sep).join("/"))};
 
 const plugin = activate({React});
-const views = plugin?.contribute?.views;
-if (!views?.length) throw Error("Preview requires at least one React view.");
+const views = plugin?.contribute?.views ?? [];
+const actions = plugin?.contribute?.composerActions ?? [];
+const banners = plugin?.contribute?.composerBanners ?? [];
 const tab = document.getElementById("__t3_tab_title");
 const project = document.getElementById("__t3_project_title");
 const chat = ${JSON.stringify(context)};
@@ -478,15 +495,60 @@ const options = views.flatMap(view => {
  if(view.ThreadDetails) places.push("Thread details");
  return places.map(place=>({view,place}));
 });
-for(const {view,place} of options) picker.add(new Option(view.title+" · "+place));
+if(actions.length || banners.length){
+ if(chat) options.push({place:"Chat"});
+ options.push({place:"Draft"});
+}
+if(!options.length) throw Error("Preview requires a React view, composer action or composer banner.");
+for(const {view,place} of options) picker.add(new Option((view?.title ?? "Composer")+" · "+place));
 if(options.length>1){
  container.before(picker);
  picker.style.cssText="align-self:flex-start;color:inherit;background:var(--background);padding:4px";
 }
+function ComposerPreview({draft}){
+ const h=React.createElement;
+ const editor=React.useRef(null);
+ const [files,setFiles]=React.useState([]);
+ const props={
+   environmentId:chat?.environmentId ?? "preview",
+   threadId:draft ? null : chat.threadId,
+   draftId:draft ? "preview-draft" : null,
+   readSelectedText(){
+     const input=editor.current;
+     return input ? input.value.slice(input.selectionStart,input.selectionEnd) : null;
+   },
+   insertTextAtEnd(text){
+     const input=editor.current;
+     if(!input || !text) return false;
+     input.setRangeText(text,input.value.length,input.value.length,"end");
+     input.focus();
+     input.scrollTop=input.scrollHeight;
+     return true;
+   },
+   focus(){ editor.current?.focus(); },
+   async attachFiles(added){
+     if(!editor.current || !added.length) return false;
+     const names=added.map(file=>file.name);
+     setFiles(previous=>previous.concat(names));
+     return true;
+   }
+ };
+ return h("section",{className:"__t3_draft","aria-label":"Composer preview"},
+   banners.map(({id,value})=>h("div",{key:id,className:"__t3_notice"},h(value,props))),
+   h("div",{className:"__t3_composer"},
+     h("div",{className:"__t3_files"},files.map((name,index)=>
+       h("button",{type:"button",className:"__t3_composer_chip",key:index,"aria-label":"Remove "+name,
+         onClick:()=>setFiles(current=>current.filter((_,i)=>i!==index))},
+         h("span",{className:"__t3_file_name"},name),"×"))),
+     h("textarea",{ref:editor,"aria-label":"Message",placeholder:"Type or select text to try your plugin…"}),
+     h("div",{className:"__t3_composer_left"},actions.map(({id,value})=>h(value,{...props,key:id})))),
+   h("p",{className:"__t3_composer_foot"},"Preview only · Messages stay here and files are listed by name."));
+}
 function render(){
  const {view,place}=options[picker.selectedIndex];
- tab.textContent=view.title;
- document.title=view.title+" · Plugin preview";
+ tab.textContent=view?.title ?? "Composer";
+ document.title=tab.textContent+" · Plugin preview";
+ if(!view) return root.render(React.createElement(ComposerPreview,{draft:place==="Draft",key:place}));
  const props={chat,place,active:true,key:view.id+place};
  if((view.needsChat || place==="Thread details") && !chat) return root.render("This view requires a preview chat.");
  if(place==="Thread details"){

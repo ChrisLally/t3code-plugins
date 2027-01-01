@@ -169,56 +169,93 @@ NodeTest.test("preview entry and fixture data stay out of the installable plugin
   NodeAssert.equal(prod.resolveId("react").external, true);
 });
 
+function preview(contribute, context) {
+  const dev = t3Plugin({ preview: { context } });
+  dev.config({}, { command: "serve" });
+  dev.configResolved({ root: import.meta.dirname });
+  dev.configureServer({});
+  const source = dev.load(dev.resolveId("/__t3_surface.js"));
+  const labels = [];
+  const picker = {
+    setAttribute() {},
+    selectedIndex: 0,
+    style: {},
+    add: (option) => labels.push(option.label),
+  };
+  let rendered;
+  // Run the generated entry with a minimal picker and inspect the elements passed to React.
+  NodeVM.runInNewContext(
+    source.slice(source.indexOf("const plugin ="), source.indexOf("if (import.meta.hot)")),
+    {
+      activate: () => ({ contribute }),
+      document: { getElementById: () => ({ before() {} }), createElement: () => picker },
+      Option: function Option(label) {
+        return { label };
+      },
+      React: { createElement: (type, props, ...children) => ({ type, props, children }) },
+      createRoot: () => ({
+        render(element) {
+          rendered = element;
+        },
+      }),
+    },
+  );
+  return {
+    labels,
+    get rendered() {
+      return rendered;
+    },
+    select(index) {
+      picker.selectedIndex = index;
+      picker.onchange();
+      return rendered;
+    },
+  };
+}
+
 NodeTest.test(
   "Thread details previews only compact views and needs a chat even for a global view",
   () => {
-    function preview(context) {
-      const dev = t3Plugin({ preview: { context } });
-      dev.config({}, { command: "serve" });
-      dev.configResolved({ root: import.meta.dirname });
-      dev.configureServer({});
-      const source = dev.load(dev.resolveId("/__t3_surface.js"));
-      const labels = [];
-      const picker = {
-        setAttribute() {},
-        selectedIndex: 0,
-        style: {},
-        add: (option) => labels.push(option.label),
-      };
-      const views = [
-        { id: "first", title: "First", places: ["panel"], Component: "full" },
-        { id: "second", title: "Second", places: ["dialog"], ThreadDetails: "compact" },
-      ];
-      let rendered;
-      // Run the generated entry with a minimal picker and inspect the elements passed to React.
-      NodeVM.runInNewContext(
-        source.slice(source.indexOf("const plugin ="), source.indexOf("if (import.meta.hot)")),
-        {
-          activate: () => ({ contribute: { views } }),
-          document: { getElementById: () => ({ before() {} }), createElement: () => picker },
-          Option: function Option(label) {
-            return { label };
-          },
-          React: { createElement: (type, props, ...children) => ({ type, props, children }) },
-          createRoot: () => ({
-            render(element) {
-              rendered = element;
-            },
-          }),
-        },
-      );
-      NodeAssert.deepEqual(labels, ["First · panel", "Second · dialog", "Second · Thread details"]);
-      NodeAssert.equal(rendered.type, "full");
-      picker.selectedIndex = 2;
-      picker.onchange();
-      return rendered;
-    }
+    const views = [
+      { id: "first", title: "First", places: ["panel"], Component: "full" },
+      { id: "second", title: "Second", places: ["dialog"], ThreadDetails: "compact" },
+    ];
     const chat = { environmentId: "local", threadId: "thread", workspaceRoot: "/work" };
-    const card = preview(chat);
+    const page = preview({ views }, chat);
+    NodeAssert.deepEqual(page.labels, [
+      "First · panel",
+      "Second · dialog",
+      "Second · Thread details",
+    ]);
+    NodeAssert.equal(page.rendered.type, "full");
+    const card = page.select(2);
     NodeAssert.equal(card.type, "section");
     NodeAssert.equal(card.children[0].children[0], "Second");
     NodeAssert.equal(card.children[1].type, "compact");
     NodeAssert.deepEqual({ ...card.children[1].props }, chat);
-    NodeAssert.equal(preview(null), "This view requires a preview chat.");
+    NodeAssert.equal(preview({ views }, null).select(2), "This view requires a preview chat.");
+  },
+);
+
+NodeTest.test(
+  "composer controls can preview alone or alongside views, with or without a chat",
+  () => {
+    const composerActions = [{ id: "add", value: "action" }];
+    const composerBanners = [{ id: "hint", value: "banner" }];
+    const page = preview({ composerActions });
+    NodeAssert.deepEqual(page.labels, ["Composer · Chat", "Composer · Draft"]);
+    NodeAssert.equal(page.rendered.props.draft, false);
+    NodeAssert.equal(page.select(1).props.draft, true);
+    const draft = preview({ composerBanners }, null);
+    NodeAssert.deepEqual(draft.labels, ["Composer · Draft"]);
+    NodeAssert.equal(draft.rendered.props.draft, true);
+    const views = [{ id: "first", title: "First", places: ["panel"], Component: "full" }];
+    const mixed = preview({ views, composerActions, composerBanners });
+    NodeAssert.deepEqual(mixed.labels, ["First · panel", "Composer · Chat", "Composer · Draft"]);
+    NodeAssert.equal(mixed.rendered.type, "full");
+    NodeAssert.throws(
+      () => preview({}),
+      /requires a React view, composer action or composer banner/,
+    );
   },
 );
