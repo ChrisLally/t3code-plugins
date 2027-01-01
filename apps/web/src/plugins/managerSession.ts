@@ -29,6 +29,7 @@ export type ManagerInfo = {
   task: "checking" | "restoring" | "approving" | undefined;
   staged: boolean;
   check: () => void;
+  reviewChecked: () => void;
   dismiss: () => void;
   notice: string;
   error: string;

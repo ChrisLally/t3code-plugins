@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { prepareSnapshot, type Prepared } from "./installSource";
-import { usePluginUpdatesOff } from "./automaticUpdates";
+import { clearPluginUpdate, usePluginUpdatesOff } from "./automaticUpdates";
 import {
   setIncludeInUpdates,
   pluginManagement as requests,
@@ -29,10 +29,11 @@ export const pluginManagement = {
   proposeEdit: requests.proposeEdit,
 
   refresh: requests.refresh,
-  remove(id: string, current: Row | undefined) {
+  async remove(id: string, current: Row | undefined) {
     if (pluginSnapshot().rows.find((row) => row.id === id) !== current)
       throw Error("Plugin changed. Review removal again.");
-    return requests.remove(id);
+    await requests.remove(id);
+    clearPluginUpdate(id);
   },
   toggle(row: Row) {
     if (!row.enabled) throw Error("Review this plugin before enabling it.");
@@ -95,6 +96,7 @@ export function ApproveInstall({
     )
       throw Error("Plugin or destination changed. Review the package again.");
     await requests.install(checked, baseRevision);
+    clearPluginUpdate(checked.item.id);
   };
   return (
     <>

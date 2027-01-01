@@ -114,7 +114,12 @@ it("reviews a pinned release, survives offline restart, quarantines failures and
     return new Response(null, { status: 404 });
   });
   const b = await releases.check(a, new AbortController().signal);
-  if (!b) throw Error("Missing update");
+  if (!b || "notice" in b) throw Error("Missing update");
+  const older = managerReleases("older", a, modules, "0.0.0-20270101.25");
+  await expect(older.check(a, new AbortController().signal)).resolves.toMatchObject({
+    notice: expect.stringContaining(frontend),
+  });
+  await expect(older.approve(b, undefined)).rejects.toThrow("Requires frontend");
   expect(saved).toBeUndefined();
   vi.stubGlobal("fetch", () => {
     throw Error("Offline");

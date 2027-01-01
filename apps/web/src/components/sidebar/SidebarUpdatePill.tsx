@@ -10,7 +10,7 @@ import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { desktopDownloadPage } from "@t3tools/shared/cliRelease";
 import * as Schema from "effect/Schema";
-import { ArrowUpCircleIcon, TriangleAlertIcon } from "lucide-react";
+import { BlocksIcon, ArrowUpCircleIcon, TriangleAlertIcon } from "lucide-react";
 import { getMessages, msg, T, useGT, useMessages } from "gt-react";
 import { type ComponentProps, type ReactNode, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -65,6 +65,7 @@ import type { UpdateEverythingRun, UpdateRunLocalState } from "./updateEverythin
 import {
   clearSavedUpdateEverythingResult,
   saveUpdateEverythingResult,
+  showUpdateEverythingResult,
   useUpdateEverythingRun,
 } from "./updateEverythingRun";
 import { type ReportLocalUpdateError, useUpdateEverything } from "./useUpdateEverything";
@@ -298,7 +299,6 @@ export function SidebarUpdatePill() {
 function SidebarUpdateControl() {
   const state = useDesktopUpdateState();
   const navigate = useNavigate();
-  const plugins = useSidebarPluginUpdates();
   const gt = useGT();
   const messages = useMessages();
   // The desktop updates this machine, whose policy the primary environment reports.
@@ -350,20 +350,13 @@ function SidebarUpdateControl() {
       : null;
   const checkProviderUpdates = useCheckProviderUpdates();
   const providerCheckFailed = useAtomValue(providerUpdateCheckFailedAtom);
-  // With nothing else to update, the button still opens the dialog that says why a server is behind.
+  const plugins = useSidebarPluginUpdates(
+    everything.hasUpdates || localUpdateVersion !== null ? everything.summary : null,
+    everything.hasUpdates,
+  );
   const showsRefusalOnly =
-    everything.hasRefusedServer &&
-    !everything.hasUpdates &&
-    action === "none" &&
-    !plugins.available;
-  const runsEverything =
-    (everything.hasUpdates ||
-      showsRefusalOnly ||
-      plugins.included ||
-      ((plugins.available || plugins.hasOptIns) && localUpdateVersion !== null)) &&
-    !isDownloading;
-  const reviewOnly =
-    plugins.available && !runsEverything && !frontend && !isDownloading && action === "none";
+    everything.hasRefusedServer && !everything.hasUpdates && action === "none" && !plugins.included;
+  const runsEverything = (plugins.combined || showsRefusalOnly) && !isDownloading;
   // Use the combined confirmation when Desktop will leave another update pending.
   const confirmsEverything =
     runsEverything ||
@@ -382,7 +375,7 @@ function SidebarUpdateControl() {
   });
   const { iconStatus, showUpdateDetails, showUpdateIconState } = resolveSidebarUpdatePresentation({
     action: frontendOnly || progress ? "download" : action,
-    showsEverything: runsEverything || reviewOnly,
+    showsEverything: runsEverything,
     run,
     isDownloading: isDownloading || !!progress,
     showCheckIcon,
@@ -395,24 +388,20 @@ function SidebarUpdateControl() {
     progress ??
     (frontendOnly && !showCheckIcon
       ? `Update plugins frontend to ${frontend}`
-      : reviewOnly
-        ? plugins.reviewLabel
-        : runsEverything
-          ? plugins.available
-            ? plugins.summary
-            : showsRefusalOnly
-              ? gt`Update available`
-              : everything.summary
-          : showUpdateDetails
-            ? state
-              ? getDesktopUpdateButtonTooltip(state, messages)
-              : gt`Update available`
-            : showCheckIcon
-              ? gt`Checking for updates…`
-              : (idleTooltip?.title ?? gt`Check for updates`));
+      : runsEverything
+        ? showsRefusalOnly
+          ? gt`Update available`
+          : plugins.summary
+        : showUpdateDetails
+          ? state
+            ? getDesktopUpdateButtonTooltip(state, messages)
+            : gt`Update available`
+          : showCheckIcon
+            ? gt`Checking for updates…`
+            : (idleTooltip?.title ?? gt`Check for updates`));
   const disabled = showCheckIcon
     ? true
-    : runsEverything || frontendOnly || reviewOnly
+    : runsEverything || frontendOnly
       ? false
       : showUpdateDetails
         ? isDesktopUpdateButtonDisabled(state)
@@ -438,11 +427,6 @@ function SidebarUpdateControl() {
     const bridge = window.desktopBridge;
     if (isInteractionDisabled) return;
 
-    if (reviewOnly) {
-      setReleaseNotesOpen(false);
-      await navigate({ to: "/settings/plugins" });
-      return;
-    }
     if (frontendOnly) {
       setReleaseNotesOpen(false);
       void startInstaller();
@@ -460,11 +444,9 @@ function SidebarUpdateControl() {
         bridge && action === "none" && canCheckForUpdate(state)
           ? bridge.checkForUpdate()
           : undefined;
-      void Promise.allSettled([
-        appCheck,
-        checkProviderUpdates({ quiet: true }),
-        !plugins.available && !updatesDenial ? checkPluginUpdates() : undefined,
-      ]).then(() => setProviderCheck(null));
+      void Promise.allSettled([appCheck, checkProviderUpdates({ quiet: true })]).then(() =>
+        setProviderCheck(null),
+      );
       return;
     }
 
@@ -522,20 +504,37 @@ function SidebarUpdateControl() {
   };
 
   const runEverything = async () => {
-    if (plugins.included && (plugins.checking || updatesDenial)) return;
+    if (plugins.included && updatesDenial) return;
     if (!everything.hasUpdates && localUpdateVersion === null && !plugins.included) return;
     const bridge = window.desktopBridge;
     setIsConfirmingEverything(false);
     setIsActionPending(true);
-    if (plugins.included) {
-      await plugins.apply();
-      if (!everything.hasUpdates && localUpdateVersion === null && !combined) {
+    const pluginResult = plugins.included ? await plugins.apply() : undefined;
+    if (pluginResult) {
+      const standalone = !everything.hasUpdates && localUpdateVersion === null && !combined;
+      if (
+        standalone ||
+        (pluginResult.failures.length && !(await requestConfirmDialog(pluginResult.prompt)))
+      ) {
+        showUpdateEverythingResult(
+          {
+            localVersion: null,
+            updatedServers: 0,
+            updatedProviders: 0,
+            restarting: [],
+            failures: pluginResult.failures,
+            pluginSummary: pluginResult.summary,
+            pluginReload: pluginResult.reload,
+          },
+          messages,
+        );
         setIsActionPending(false);
         return;
       }
     }
     const result = await settlePromise(() =>
       everything.run({
+        pluginResult,
         ...(combined ? { frontend: combined } : {}),
         ...(bridge && action === "download"
           ? {
@@ -637,7 +636,12 @@ function SidebarUpdateControl() {
     getDesktopUpdateDisabledReason(state, updatesDenial, messages) === null;
 
   let control: ReactNode = null;
-  if (canRetryUpdateCheck || showUpdateDetails || showCheckIcon) {
+  if (
+    canRetryUpdateCheck ||
+    showUpdateDetails ||
+    showCheckIcon ||
+    (plugins.separateReview && canCheckForUpdate(state))
+  ) {
     const statusIcon = (
       <DesktopUpdateStatusIcon
         key={showCheckIcon ? checkAnimationKey : iconStatus}
@@ -814,6 +818,9 @@ function SidebarUpdateControl() {
                 side="top"
                 tooltipStyle
               >
+                {plugins.available && runsEverything && (
+                  <p className="whitespace-pre-line">{tooltip}</p>
+                )}
                 {frontendOnly && frontend ? (
                   <FrontendReleaseNotes version={frontend} notes={frontendNotes} />
                 ) : state ? (
@@ -832,6 +839,25 @@ function SidebarUpdateControl() {
       {manualVersion && state && !run ? (
         <ManualUpdateNotice version={manualVersion} channel={state.channel} />
       ) : null}
+      {plugins.review && !confirmsEverything && !run && !progress && (
+        <SidebarMenuItem data-sidebar-update="" className="ms-auto shrink-0">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="outline"
+                  size="icon-sm-pill"
+                  aria-label={plugins.reviewLabel}
+                  onClick={() => void navigate({ to: "/settings/plugins" })}
+                />
+              }
+            >
+              <BlocksIcon />
+            </TooltipTrigger>
+            <TooltipPopup side="top">{plugins.reviewLabel}</TooltipPopup>
+          </Tooltip>
+        </SidebarMenuItem>
+      )}
       {control}
       {confirmDialog}
     </>

@@ -5,6 +5,8 @@ import { SettingsPageContainer } from "~/components/settings/settingsLayout";
 import { Button } from "~/components/ui/button";
 import { toastManager } from "~/components/ui/toast";
 import {
+  checkedUpdate,
+  resetPluginChecks,
   clearPluginUpdate,
   startPluginChecks,
   useAutomaticChecks,
@@ -85,6 +87,10 @@ export function AutomaticUpdates({ installation }: { installation: string }) {
   const session = useManager(installation);
   const { active, failure } = useStore(session.store);
   const [automatic] = useAutomaticChecks(installation);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- discard snapshots only when leaving the installation or manager
+  useEffect(() => {
+    if (active && !failure) return resetPluginChecks;
+  }, [active, failure]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- own the update timer and cancel pending source reads when checks stop
   useEffect(() => {
     if (!active || failure) return;
@@ -158,11 +164,10 @@ function Manager({ installation }: { installation: string }) {
       const next = await withTimeout("Plugin Manager update", (signal) =>
         session.check(active, signal),
       );
-      if (next) setReview(next);
-      else {
-        clearPluginUpdate(managerId);
-        setNotice("Plugin Manager is up to date.");
-      }
+      const notice = next && "notice" in next ? next.notice : undefined;
+      clearPluginUpdate(managerId, notice);
+      if (next && "item" in next) setReview(next);
+      else setNotice(notice ?? "Plugin Manager is up to date.");
     });
   const approval = review && (
     <section className="space-y-3 rounded-lg border p-4">
@@ -207,6 +212,7 @@ function Manager({ installation }: { installation: string }) {
           task,
           staged: !!staged,
           check,
+          reviewChecked: () => setReview(checkedUpdate(managerId, "")),
           dismiss: () => {
             setReview(undefined);
             setNotice("");

@@ -8,10 +8,10 @@ import {
   type Snapshot,
 } from "./installSource";
 import { managerId, managerSource, managerVersion } from "./managerIdentity";
-import { compatibilityError } from "./releaseVersion";
+import { compatibilityError, versionPattern } from "./releaseVersion";
 import { clientStore, type ClientRecord } from "./clientStore";
 
-export async function verifyManager(
+async function inspectManager(
   snapshot: Snapshot,
   modules: Record<string, unknown>,
   frontend: string | undefined,
@@ -30,10 +30,23 @@ export async function verifyManager(
   )
     throw Error("Expected the official Plugin Manager release source.");
   const issue = compatibilityError(prepared.item.minFrontendVersion, frontend);
-  if (issue) throw Error(issue);
+  if (issue) {
+    if (frontend && versionPattern.test(frontend)) return { notice: issue };
+    throw Error(issue);
+  }
   if (!checkImports(prepared.item, snapshot.code, modules))
     throw Error("Missing Plugin Manager import metadata.");
   return prepared;
+}
+
+export async function verifyManager(
+  snapshot: Snapshot,
+  modules: Record<string, unknown>,
+  frontend: string | undefined,
+) {
+  const result = await inspectManager(snapshot, modules, frontend);
+  if ("notice" in result) throw Error(result.notice);
+  return result;
 }
 
 export function managerReleases(
@@ -60,10 +73,16 @@ export function managerReleases(
     },
     async check(active: Prepared, signal: AbortSignal, batch?: GithubBatch) {
       const source = await githubSource(managerSource, signal, batch);
+      const key = JSON.stringify([active.item.revision, source.origin, source.label]);
+      if (batch?.unchanged.get(managerId) === key) return;
       const result = await inspectSource(source, signal);
       if (Array.isArray(result)) throw Error("Expected a single Plugin Manager release.");
-      const next = await verify(result.snapshot);
-      if (managerVersion(next) <= managerVersion(active)) return;
+      const next = await inspectManager(result.snapshot, modules, frontend);
+      if ("notice" in next) return next;
+      if (managerVersion(next) <= managerVersion(active)) {
+        batch?.unchanged.set(managerId, key);
+        return;
+      }
       return next;
     },
     async approve(review: Prepared, expected: ClientRecord | undefined) {

@@ -1,11 +1,21 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { checkForUpdates } from "./automaticUpdates";
+import {
+  applyPluginUpdates,
+  checkForUpdates,
+  checkPluginUpdates,
+  checkedUpdate,
+  clearPluginUpdate,
+  resetPluginChecks,
+  startPluginChecks,
+} from "./automaticUpdates";
 import { scheduleUpdateChecks } from "./updateSchedule";
 import * as registry from "./registry";
 import * as source from "./installSource";
+import { pluginUpdatePresentation } from "./sidebarPluginUpdates";
 import { defaultLibrary } from "./savedSources";
 
 afterEach(() => {
+  resetPluginChecks();
   vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -41,7 +51,9 @@ it("reports saved-source changes without installing or prompting for local files
   });
   const result = await checkForUpdates(new AbortController().signal, async () => undefined);
   expect(result.offers.map((o) => o.name)).toEqual(["Remote"]);
-  expect(result.failures).toEqual(["Broken: unavailable"]);
+  expect(result.failures).toEqual([
+    { id: "broken", revision: "before", message: "Broken: unavailable" },
+  ]);
   expect(checks.mock.calls.map(([row]) => row.id)).toEqual(["remote", "broken"]);
   expect(install).not.toHaveBeenCalled();
 });
@@ -70,4 +82,85 @@ it("shares the frontend cadence and keeps manual checks available when schedulin
   await manual.check();
   expect(run).toHaveBeenCalledTimes(4);
   manual.stop();
+});
+
+it("preserves checked snapshots across timer changes and rechecks approval for each partial install", async () => {
+  vi.stubGlobal("window", new EventTarget());
+  const rows = ["one", "revoked", "broken", "last", "unreachable"].map((id) => ({
+    id,
+    revision: "installed",
+    enabled: true,
+    clientInstalled: true,
+    files: [],
+    minFrontendVersion: "0.0.0-20270101.27",
+    includeInUpdates: true as const,
+  }));
+  vi.spyOn(registry, "pluginSnapshot").mockReturnValue({ rows, busy: false });
+  vi.spyOn(registry.pluginManagement, "installedCopy").mockImplementation((id) => ({
+    code: id,
+    source: "GitHub",
+    manifest: "",
+    origin: defaultLibrary.origin,
+  }));
+  const prepared = (snapshot: source.Snapshot) => ({
+    snapshot,
+    item: { ...rows[0]!, id: snapshot.code, revision: "new" },
+  });
+  vi.spyOn(source, "checkPluginUpdate").mockImplementation(async (row, snapshot) => {
+    if (row.id === "unreachable") throw Error("offline");
+    return { status: "available", prepared: prepared(snapshot) };
+  });
+  vi.spyOn(source, "prepareSnapshot").mockImplementation(async (snapshot) => prepared(snapshot));
+  vi.spyOn(registry, "canIncludeUpdate").mockImplementation((row) => row.id !== "revoked");
+  const install = vi
+    .spyOn(registry.pluginManagement, "install")
+    .mockImplementation(async (next) => {
+      if (next.item.id === "broken") throw Error("write failed");
+    });
+  const checkManager = async () => ({ notice: "Update the frontend first." });
+  const stop = startPluginChecks(false, checkManager);
+  const report = await checkPluginUpdates();
+  expect(report.managerNotice).toBe("Update the frontend first.");
+  expect(report.failures.map((f) => f.id)).toEqual(["unreachable"]);
+  expect(install).not.toHaveBeenCalled();
+  stop();
+  clearPluginUpdate("unreachable");
+  expect((await checkPluginUpdates()).failures).toEqual([]);
+  const stopAgain = startPluginChecks(true, checkManager);
+  try {
+    const review = checkedUpdate("one", "installed");
+    expect(review).toEqual(report.offers[0]?.next);
+    expect(review).not.toBe(report.offers[0]?.next);
+    const result = await applyPluginUpdates(report.offers);
+    expect(result.saved).toEqual(["One", "Last"]);
+    expect(result.failures).toEqual([expect.stringContaining("Revoked:"), "Broken: write failed"]);
+    expect(install.mock.calls.map(([next, revision]) => [next.item.id, revision])).toEqual([
+      ["one", "installed"],
+      ["broken", "installed"],
+      ["last", "installed"],
+    ]);
+    expect(checkedUpdate("one", "installed")).toBeUndefined();
+    expect(checkedUpdate("broken", "installed")).toBeDefined();
+    expect((await applyPluginUpdates(report.offers.slice(0, 1))).saved).toEqual([]);
+  } finally {
+    stopAgain();
+  }
+});
+
+it("keeps native Desktop and manual check actions until a combined update is available", () => {
+  expect(pluginUpdatePresentation([], false, "Update Desktop", false).combined).toBe(false);
+  expect(pluginUpdatePresentation(["Manager"], false, null, false)).toMatchObject({
+    combined: false,
+    separateReview: true,
+  });
+  expect(pluginUpdatePresentation(["Manager"], false, "Update Desktop", false).combined).toBe(
+    false,
+  );
+  expect(
+    pluginUpdatePresentation(["Manager"], false, "Update Desktop and providers", true),
+  ).toMatchObject({
+    combined: true,
+    summary: "Update Desktop and providers\nPlugin updates: Manager",
+  });
+  expect(pluginUpdatePresentation(["Counter"], true, null, false).combined).toBe(true);
 });
