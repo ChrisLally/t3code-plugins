@@ -142,17 +142,21 @@ export function useUpdateEverything(
     restarts,
     uncheckedProvidersNote: channelSwitch ? null : uncheckedProvidersNote,
     run: async ({
+      pluginResult,
       downloadLocal,
       resolveInstallVersion,
       frontend,
       installLocal,
     }: {
+      pluginResult?:
+        | { summary: string | undefined; reload: string | undefined; failures: string[] }
+        | undefined;
       downloadLocal?: (reportError: ReportLocalUpdateError) => Promise<string | null>;
       frontend?: NonNullable<ReturnType<typeof combinedFrontend>>;
       resolveInstallVersion?: (reportError: ReportLocalUpdateError) => Promise<string | null>;
       installLocal?: (reportError: ReportLocalUpdateError, version: string) => Promise<boolean>;
     }) => {
-      const localFailures: Array<string> = [];
+      const localFailures: Array<string> = [...(pluginResult?.failures ?? [])];
       const reportLocalError: ReportLocalUpdateError = (title, description) => {
         localFailures.push(`${title}: ${description}`);
       };
@@ -285,6 +289,8 @@ export function useUpdateEverything(
           collectUpdateEverythingResult(
             {
               localVersion: null,
+              pluginSummary: pluginResult?.summary,
+              pluginReload: pluginResult?.reload,
               localFailures,
               servers: finished,
               providers: outcome.providers,
