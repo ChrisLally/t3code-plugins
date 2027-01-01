@@ -902,3 +902,56 @@ it("pins one commit per repository and ref for the manager and installed catalog
   await githubSource(url + "/tree/main/plugins/one", signal, githubBatch());
   expect(fetch).toHaveBeenCalledTimes(5);
 });
+
+it("remembers unchanged package bytes across passes but rechecks the owner and commit", async () => {
+  const url = "https://github.com/team/catalog";
+  const current = await prepareSnapshot({
+    source: url + "/tree/" + "a".repeat(40),
+    origin: { kind: "github", url, repositoryId: 42, ownerLogin: "team", ownerId: 7 },
+    manifest: JSON.stringify(
+      fixtureManifest({
+        id: "counter",
+        title: "Counter",
+        format: "html",
+        minFrontendVersion: "0.0.0-20270101.25",
+      }),
+    ),
+    code: "<p>Counter</p>",
+  });
+  let owner = 7;
+  let commit = "b".repeat(40);
+  let downloads = 0;
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.endsWith("/repositories/42"))
+      return Response.json({
+        id: 42,
+        full_name: "team/catalog",
+        owner: { login: "team", id: owner },
+      });
+    if (url.endsWith("/commits/HEAD")) return new Response(commit);
+    if (url.endsWith("/plugin.json")) {
+      downloads++;
+      return new Response(current.snapshot.manifest);
+    }
+    if (url.endsWith("/" + htmlEntry)) return new Response(current.snapshot.code);
+    return new Response(null, { status: 404 });
+  });
+  const unchanged = new Map<string, string>();
+  const check = () =>
+    checkPluginUpdate(
+      current.item,
+      current.snapshot,
+      new AbortController().signal,
+      undefined,
+      githubBatch(unchanged),
+    );
+  expect((await check()).status).toBe("up-to-date");
+  await check();
+  expect(downloads).toBe(1);
+  commit = "c".repeat(40);
+  await check();
+  expect(downloads).toBe(2);
+  owner = 8;
+  await check();
+  expect(downloads).toBe(3);
+});

@@ -567,8 +567,9 @@ type Repository = {
   owner: { id: number; login: string };
   default_branch?: string;
 };
-export function githubBatch() {
+export function githubBatch(unchanged = new Map<string, string>()) {
   return {
+    unchanged,
     repositories: new Map<string, Promise<Repository>>(),
     commits: new Map<string, Promise<string>>(),
   };
@@ -737,6 +738,7 @@ export async function checkPluginUpdate(
     throw Error(
       "This installation has no saved update source. Reinstall it once to enable updates.",
     );
+  let unchangedKey: string | undefined;
   let source: Source;
   if (origin.kind === "folder") {
     if (!files?.length) throw Error("Select the local folder again to check for updates.");
@@ -748,8 +750,11 @@ export async function checkPluginUpdate(
     const root = await githubSource(origin, signal, batch);
     source = origin.entry ? childSource(root, origin.entry) : root;
     // A saved GitHub label pins the package path and commit. Still check ownership above.
-    if (batch && source.label === current.source && !ownerChange(origin, root.origin))
-      return { status: "up-to-date" };
+    if (batch && !ownerChange(origin, root.origin)) {
+      unchangedKey = JSON.stringify([installed.revision, origin, source.label]);
+      if (source.label === current.source || batch.unchanged.get(installed.id) === unchangedKey)
+        return { status: "up-to-date" };
+    }
   }
   let result = await inspectSource(source, signal);
   if (origin.kind === "folder" && Array.isArray(result)) {
@@ -763,7 +768,10 @@ export async function checkPluginUpdate(
     throw Error(
       `Source returned plugin "${result.item.id}" instead of "${installed.id}". Update cancelled.`,
     );
-  if (installed.revision === result.item.revision) return { status: "up-to-date" };
+  if (installed.revision === result.item.revision) {
+    if (unchangedKey) batch?.unchanged.set(installed.id, unchangedKey);
+    return { status: "up-to-date" };
+  }
   return { status: "available", prepared: result };
 }
 
