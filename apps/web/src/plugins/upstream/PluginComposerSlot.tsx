@@ -1,14 +1,13 @@
 import {
   memo,
   useRef,
-  useState,
-  useLayoutEffect,
   type ComponentType,
   type KeyboardEvent,
   type MouseEvent,
   type SyntheticEvent,
   type RefObject,
 } from "react";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { ComposerBanner } from "~/components/chat/ComposerBanner";
 import type { ChatComposerHandle } from "~/components/chat/ChatComposer";
@@ -16,16 +15,19 @@ import { PluginBoundary } from "../PluginBoundary";
 import type { FrontendPlugin, PluginComposerProps } from "../types";
 
 type Target = Pick<PluginComposerProps, "environmentId" | "threadId" | "draftId"> & {
+  /** A draft already has the thread ID it will be saved under, so this identifies drafts too. */
+  readonly threadRef: ScopedThreadRef;
   readonly composerRef: RefObject<Pick<
     ChatComposerHandle,
-    "readSelectedText" | "insertTextAtEnd" | "focusWhereLeft" | "addDroppedFiles"
+    "readSelectedText" | "insertTextAtEnd" | "focusWhereLeft" | "attachFilesToThread"
   > | null>;
 };
 
 // ChatView reuses its ref across threads. Retire callbacks with the individual control.
 export function composerProps(
-  { composerRef, ...target }: Target,
+  { composerRef, ...target }: Omit<Target, "threadRef">,
   isMounted: () => boolean,
+  threadRef: () => ScopedThreadRef,
 ): PluginComposerProps {
   const current = () => (isMounted() ? composerRef.current : null);
   return {
@@ -33,7 +35,8 @@ export function composerProps(
     readSelectedText: () => current()?.readSelectedText() ?? null,
     insertTextAtEnd: (text) => current()?.insertTextAtEnd(text) ?? false,
     focus: () => current()?.focusWhereLeft(),
-    attachFiles: (files) => current()?.addDroppedFiles(files) ?? Promise.resolve(false),
+    attachFiles: (files) =>
+      current()?.attachFilesToThread(threadRef(), files) ?? Promise.resolve(false),
   };
 }
 
@@ -75,38 +78,25 @@ const composerEvents = {
 function ComposerControl({
   Component,
   banner,
+  threadRef,
   ...target
 }: Target & { Component: ComponentType<PluginComposerProps>; banner: boolean }) {
   const mount = useRef<HTMLDivElement>(null);
   const isMounted = useStableCallback(() => mount.current?.isConnected === true);
-  // The shell and scroll measurements both use the surface marker, even on hidden elements.
-  const [empty, setEmpty] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a plugin can independently switch between a notice and null
-  useLayoutEffect(() => {
-    const root = mount.current;
-    if (!banner || !root) return;
-    const measure = () => setEmpty(!root.hasChildNodes());
-    measure();
-    const observer = new MutationObserver(measure);
-    observer.observe(root, { childList: true });
-    return () => observer.disconnect();
-  }, [banner]);
-  const content = <Component {...composerProps(target, isMounted)} />;
+  // A failed first send can give the same draft a new thread ID while a plugin awaits files.
+  const latestThreadRef = useStableCallback(() => threadRef);
+  const content = <Component {...composerProps(target, isMounted, latestThreadRef)} />;
   if (banner) {
     return (
-      <ComposerBanner.Attachment
-        hidden={empty}
-        data-slot={empty ? undefined : "composer-banner-attachment"}
+      <ComposerBanner.Root
+        detached
+        data-plugin-composer-banner
+        ref={mount}
+        {...composerEvents}
+        className="mx-2 mt-2 px-3 before:rounded-xl before:shadow-none empty:hidden dark:before:shadow-none"
       >
-        <ComposerBanner.Root
-          ref={mount}
-          {...composerEvents}
-          className="px-3"
-          data-composer-banner-surface={empty ? undefined : "attached"}
-        >
-          {content}
-        </ComposerBanner.Root>
-      </ComposerBanner.Attachment>
+        {content}
+      </ComposerBanner.Root>
     );
   }
   return (
