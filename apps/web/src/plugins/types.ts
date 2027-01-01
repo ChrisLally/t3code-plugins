@@ -8,6 +8,7 @@ export type {
   EligibilityComponent,
   PluginActivateContext,
   PluginChatHeaderProps,
+  PluginComposerProps,
   PluginMessageContext,
   PluginMessageAction,
   PluginContribution,

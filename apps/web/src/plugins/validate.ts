@@ -8,6 +8,8 @@ const contributions = new Set(
     messageActions: true,
     selectionMenu: true,
     chatHeader: true,
+    composerActions: true,
+    composerBanners: true,
     sidebarFooter: true,
     projectSettings: true,
     projectMenu: true,
@@ -190,12 +192,14 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
         claimContribution(slot, plugin.id, action.id);
       }
     }
-    const header = plugin.contribute?.chatHeader ?? [];
-    if (!Array.isArray(header)) throw Error(`Invalid chatHeader in "${plugin.id}".`);
-    for (const item of header) {
-      if (typeof item?.id !== "string" || typeof item.value !== "function")
-        throw Error(`Invalid chatHeader contribution in "${plugin.id}".`);
-      claimContribution("chatHeader", plugin.id, item.id);
+    for (const slot of ["chatHeader", "composerActions", "composerBanners"] as const) {
+      const items = plugin.contribute?.[slot] ?? [];
+      if (!Array.isArray(items)) throw Error(`Invalid ${slot} in "${plugin.id}".`);
+      for (const item of items) {
+        if (typeof item?.id !== "string" || typeof item.value !== "function")
+          throw Error(`Invalid ${slot} contribution in "${plugin.id}".`);
+        claimContribution(slot, plugin.id, item.id);
+      }
     }
     for (const item of plugin.contribute?.sidebarFooter ?? []) {
       claimContribution("sidebarFooter", plugin.id, item.id);

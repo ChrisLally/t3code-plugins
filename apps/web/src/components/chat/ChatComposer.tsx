@@ -444,6 +444,7 @@ function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
 export interface ChatComposerHandle {
   focusAtEnd: () => void;
   focusWhereLeft: () => void;
+  readSelectedText: () => string;
   focusAt: (cursor: number) => void;
   addDroppedFiles: (files: File[]) => void;
   readonly acceptsNewAttachments: boolean;
@@ -535,6 +536,8 @@ export interface ChatComposerHandle {
 }
 
 export interface ChatComposerProps {
+  extraActions?: React.ReactNode;
+  extraBanners?: React.ReactNode;
   /** Shown as a side chat or workflow thread in another thread's panel. */
   embedded: boolean;
   /** Runs on each edit of the message, but not of an answer to a question. */
@@ -3746,6 +3749,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     return { start: cursor, end: cursor };
   };
 
+  const readSelectedText = useStableCallback(() => {
+    const { start, end } = readLiveComposerSelection();
+    return promptRef.current.slice(start, end);
+  });
+
   const insertComposerText = (
     text: string,
     /** A number is an expanded prompt offset. */
@@ -4787,6 +4795,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       hasPendingAttachments: () =>
         countPreparingComposerImages(attachmentTargetKey) > 0 ||
         pendingDraftWork.has(attachmentTargetKey),
+      readSelectedText,
       insertTextAtEnd: insertComposerTextAtEndStable,
       pasteTextAtEnd: (clipboardData, options) => {
         if (!canInsertComposerText) return false;
@@ -5085,6 +5094,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       modelPickerOpen,
       openModelPickerStable,
       readComposerSnapshotStable,
+      readSelectedText,
       resetComposerTrigger,
       clearComposerHighlight,
       setComposerTrigger,
@@ -5105,6 +5115,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       routeComposerPasteStable,
     ],
   );
+
+  const showExtras =
+    canInsertComposerText &&
+    !hasBlockingComposerTopDrawer &&
+    !isEditingQueuedMessage &&
+    !hiddenThread;
 
   // Built outside the form's JSX so typing, which rebuilds that JSX, leaves them cached.
   const composerAttachmentMediaRow =
@@ -5253,6 +5269,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       <ComposerBanner.Dock>
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
+          {showExtras && props.extraBanners}
           <ReadAloudBar />
           {showComposerTopDrawer ? (
             <ComposerBanner.Attachment>
@@ -5658,6 +5675,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 )}
               >
                 {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
+                {showExtras && props.extraActions}
                 {keys.length > 0 ? (
                   <Button
                     type="button"

@@ -373,7 +373,8 @@ import {
   useThreadCheckpointSummaries,
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
-import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
+import type { ChatComposerHandle } from "./chat/ChatComposer";
+import { ChatComposerWithPlugins } from "~/plugins/ChatComposerWithPlugins";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -4597,7 +4598,7 @@ export default function ChatView(props: ChatViewProps) {
                               />
                             ) : null}
                             {!composerMounted ? null : (
-                              <ChatComposer
+                              <ChatComposerWithPlugins
                                 embedded={embedded}
                                 onPromptEdit={prepareWorktreeOnEdit}
                                 canOperateThread={canOperateThread}

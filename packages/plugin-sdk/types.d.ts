@@ -121,6 +121,18 @@ export interface PluginMessageAction {
   readonly run: (context: PluginMessageContext) => void | Promise<void>;
 }
 
+export interface PluginComposerProps {
+  readonly environmentId: string;
+  readonly threadId: string | null;
+  readonly draftId: string | null;
+  /** Read the current selection on demand. Null once the control has unmounted. */
+  readonly readSelectedText: () => string | null;
+  readonly insertTextAtEnd: (text: string) => boolean;
+  readonly focus: () => void;
+  /** Stage files through the same intake as drag and drop. */
+  readonly attachFiles: (files: File[]) => void;
+}
+
 export interface PluginChatHeaderProps {
   readonly environmentId: string;
   readonly threadId: string;
@@ -180,6 +192,8 @@ export interface FrontendPlugin<Host extends HostTypes = HostTypes> {
     readonly messageActions?: readonly PluginMessageAction[];
     readonly selectionMenu?: readonly PluginMessageAction[];
     readonly chatHeader?: readonly PluginContribution<ComponentType<PluginChatHeaderProps>>[];
+    readonly composerActions?: readonly PluginContribution<ComponentType<PluginComposerProps>>[];
+    readonly composerBanners?: readonly PluginContribution<ComponentType<PluginComposerProps>>[];
     readonly sidebarFooter?: readonly PluginContribution<ComponentType>[];
     readonly projectSettings?: readonly PluginContribution<
       ComponentType<{ readonly group: Host["project"] }>
