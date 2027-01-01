@@ -68,7 +68,24 @@ export function readLibraries(installation: string): Library[] {
   }
   return [saved.defaultRemoved ? { ...defaultLibrary, hidden: true } : defaultLibrary, ...list];
 }
+function defaultKey(installation: string) {
+  return storageKey(installation) + ":default";
+}
+export function defaultCatalog(installation: string, libraries: Library[]) {
+  const id = localStorage.getItem(defaultKey(installation));
+  return id && libraries.some((item) => !item.hidden && libraryId(item) === id) ? id : "";
+}
+export function setDefaultCatalog(installation: string, id: string) {
+  if (!id) {
+    localStorage.removeItem(defaultKey(installation));
+    return;
+  }
+  if (!readLibraries(installation).some((item) => !item.hidden && libraryId(item) === id))
+    throw Error("Choose a visible catalog.");
+  localStorage.setItem(defaultKey(installation), id);
+}
 export function resetLibraries(installation: string) {
+  setDefaultCatalog(installation, "");
   localStorage.removeItem(storageKey(installation));
   return [defaultLibrary];
 }
@@ -95,6 +112,8 @@ export function changeLibraries(installation: string, library: Library, action: 
   return current;
 }
 function writeLibraries(installation: string, current: Library[]) {
+  if (localStorage.getItem(defaultKey(installation)) && !defaultCatalog(installation, current))
+    setDefaultCatalog(installation, "");
   localStorage.setItem(
     storageKey(installation),
     JSON.stringify({

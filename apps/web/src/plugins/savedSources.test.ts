@@ -10,6 +10,8 @@ import {
   samePluginOrigin,
   changeLibraries,
   defaultLibrary,
+  defaultCatalog,
+  setDefaultCatalog,
   readLibraries,
   resetLibraries,
 } from "./savedSources";
@@ -28,6 +30,7 @@ it("persists catalogs per installation and allows hiding and showing the communi
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
   });
   expect(readLibraries("a")).toEqual([defaultLibrary]);
   changeLibraries("a", library, "add");
@@ -41,8 +44,12 @@ it("persists catalogs per installation and allows hiding and showing the communi
     changeLibraries("a", { name: library.name, origin: { ...origin, path: "/different" } }, "add"),
   ).toThrow("different catalog name");
   expect(() => changeLibraries("a", defaultLibrary, "remove")).toThrow("only be hidden");
+  setDefaultCatalog("a", libraryId(library));
+  expect(defaultCatalog("b", readLibraries("a"))).toBe("");
   changeLibraries("a", defaultLibrary, "hide");
+  expect(defaultCatalog("a", readLibraries("a"))).toBe(libraryId(library));
   changeLibraries("a", library, "hide");
+  expect(() => setDefaultCatalog("a", libraryId(library))).toThrow("visible");
   expect(readLibraries("a")).toEqual([
     { ...defaultLibrary, hidden: true },
     { ...library, hidden: true },
@@ -51,7 +58,10 @@ it("persists catalogs per installation and allows hiding and showing the communi
   expect(readLibraries("a")).toEqual([defaultLibrary, { ...library, hidden: true }]);
   changeLibraries("a", library, "show");
   expect(readLibraries("a")[1]?.hidden).toBe(false);
+  expect(defaultCatalog("a", readLibraries("a"))).toBe("");
+  setDefaultCatalog("a", libraryId(library));
   changeLibraries("a", library, "remove");
+  expect(defaultCatalog("a", readLibraries("a"))).toBe("");
   expect(readLibraries("a")).toEqual([defaultLibrary]);
   expect(readLibraries("b")).toEqual([defaultLibrary]);
 });
