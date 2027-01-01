@@ -17,7 +17,7 @@ import {
   type EnvironmentOrigin,
   type Source,
 } from "./installSource";
-import { imageLimit, jsLimit, limit } from "./package";
+import { imageLimit, jsLimit, limit } from "../package";
 
 export function environmentSource(origin: EnvironmentOrigin, lifetime: AbortSignal): Source {
   const { environmentId, path: cwd } = origin;

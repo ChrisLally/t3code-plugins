@@ -1,8 +1,8 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { RenderErrorBoundary } from "~/components/RenderErrorBoundary";
 
-import { usePluginUpdatesOff } from "./automaticUpdates";
-import { usePluginState } from "./registry";
+import { usePluginUpdatesOff } from "../automaticUpdates";
+import { usePluginState } from "../registry";
 import type { ManagerUI } from "./managerSession";
 
 const Content = lazy(async () => ({ default: (await import("./PluginsPanel")).ManagerContent }));

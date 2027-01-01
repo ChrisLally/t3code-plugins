@@ -1,4 +1,4 @@
-import { checkImports } from "./hostImports";
+import { checkImports } from "../hostImports";
 import {
   githubSource,
   type GithubBatch,
@@ -6,10 +6,10 @@ import {
   prepareSnapshot,
   type Prepared,
   type Snapshot,
-} from "./installSource";
+} from "../installation/installSource";
 import { managerId, managerSource, managerVersion } from "./managerIdentity";
-import { compatibilityError, versionPattern } from "./releaseVersion";
-import { clientStore, type ClientRecord } from "./clientStore";
+import { compatibilityError, versionPattern } from "../releaseVersion";
+import { clientStore, type ClientRecord } from "../clientStore";
 
 async function inspectManager(
   snapshot: Snapshot,

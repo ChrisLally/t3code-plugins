@@ -1,4 +1,4 @@
-import { managerId } from "./managerIdentity";
+import { managerId } from "../manager/managerIdentity";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isAbsolutePath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import {
@@ -12,7 +12,7 @@ import {
   limit,
   packageFiles,
   pluginMetadata,
-} from "./package";
+} from "../package";
 import {
   jsEntry,
   htmlEntry,
@@ -23,7 +23,7 @@ import {
   type PluginIcon,
   type PluginScreenshot,
   type Installed,
-} from "./catalog";
+} from "../catalog";
 
 export const validPath = /^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/;
 

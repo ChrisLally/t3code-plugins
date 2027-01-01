@@ -2,7 +2,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import { compatibilityError } from "../src/plugins/releaseVersion.ts";
 import { jsEntry, parsePacks } from "../src/plugins/catalog.ts";
-import { managerId, managerVersion } from "../src/plugins/managerIdentity.ts";
+import { managerId, managerVersion } from "../src/plugins/manager/managerIdentity.ts";
 import { checkImports } from "../src/plugins/hostImports.ts";
 import { pluginMetadata, jsLimit } from "../src/plugins/package.ts";
 

@@ -1,9 +1,9 @@
-import { fixtureManifest } from "../../scripts/pluginFixtures";
+import { fixtureManifest } from "../../../scripts/pluginFixtures";
 import { expect, it, vi } from "vite-plus/test";
 vi.stubEnv("VITE_PLUGINS_RELEASE", "0.0.0-20270101.25");
-import { pluginSnapshot, refreshPlugins, getRegisteredPlugins, togglePlugin } from "./registry";
-import { load } from "./loader";
-import { parseCatalog } from "./catalog";
+import { pluginSnapshot, refreshPlugins, getRegisteredPlugins, togglePlugin } from "../registry";
+import { load } from "../loader";
+import { parseCatalog } from "../catalog";
 
 async function hash(text: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));

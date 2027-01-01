@@ -4,7 +4,7 @@ import * as NodePath from "node:path";
 import { jsEntry } from "../src/plugins/catalog.ts";
 import { pluginMetadata, jsLimit } from "../src/plugins/package.ts";
 import { importsPrefix } from "../src/plugins/hostImports.ts";
-import { managerId, managerVersion } from "../src/plugins/managerIdentity.ts";
+import { managerId, managerVersion } from "../src/plugins/manager/managerIdentity.ts";
 import { compatibilityError } from "../src/plugins/releaseVersion.ts";
 import { normalizePath, searchForWorkspaceRoot, type Plugin } from "vite-plus";
 

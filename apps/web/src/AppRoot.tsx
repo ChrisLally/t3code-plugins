@@ -19,7 +19,7 @@ import { appAtomRegistry } from "./rpc/atomRegistry";
 
 import { ElectronBrowserHost } from "./browser/ElectronBrowserHost";
 import { RuntimeHost } from "./plugins/RuntimeHost";
-import { PluginDevelopment } from "./plugins/PluginDevelopment";
+import { PluginDevelopment } from "./plugins/manager/PluginDevelopment";
 import { QuitHoldOverlay } from "./components/QuitHoldOverlay";
 import { Alert, AlertTitle } from "./components/ui/alert";
 import { Kbd } from "./components/ui/kbd";

@@ -1,5 +1,10 @@
-import { jsEntry, htmlEntry } from "./catalog";
-import type { Prepared, Snapshot, SnapshotScreenshot, ScreenshotImage } from "./installSource";
+import { jsEntry, htmlEntry } from "../catalog";
+import type {
+  Prepared,
+  Snapshot,
+  SnapshotScreenshot,
+  ScreenshotImage,
+} from "../installation/installSource";
 
 export type InspectableFile = { readonly path: string } & (
   | { readonly contents: string }

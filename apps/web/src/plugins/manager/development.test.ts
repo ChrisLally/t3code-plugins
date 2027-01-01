@@ -1,5 +1,5 @@
 import { EnvironmentId, ProjectId, ThreadId, RunId } from "@t3tools/contracts/baseSchemas";
-import { pluginManagement } from "./registry";
+import { pluginManagement } from "../registry";
 import { expect, it, vi } from "vite-plus/test";
 import { relevantCompletion, scheduleChecks, saveDevelopmentUpdate } from "./development";
 

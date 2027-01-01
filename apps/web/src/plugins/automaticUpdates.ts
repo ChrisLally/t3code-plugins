@@ -11,8 +11,8 @@ import {
   prepareSnapshot,
   type GithubBatch,
   type Prepared,
-} from "./installSource";
-import { managerId } from "./managerIdentity";
+} from "./installation/installSource";
+import { managerId } from "./manager/managerIdentity";
 import {
   canIncludeUpdate,
   pluginManagement,

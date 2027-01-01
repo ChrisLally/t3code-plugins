@@ -2,7 +2,7 @@ import * as loader from "./loader";
 import { jsEntry } from "./catalog";
 import { fixtureManifest } from "../../scripts/pluginFixtures";
 import { clientStore, type ClientRecord } from "./clientStore";
-import { prepareSnapshot } from "./installSource";
+import { prepareSnapshot } from "./installation/installSource";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   setIncludeInUpdates,

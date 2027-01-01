@@ -1,4 +1,4 @@
-import { ManagerPart } from "~/plugins/ManagerPart";
+import { ManagerPart } from "~/plugins/manager/ManagerPart";
 import type { CSSProperties } from "react";
 import { useState } from "react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";

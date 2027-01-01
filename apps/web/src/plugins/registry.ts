@@ -1,4 +1,4 @@
-import { assertOrdinary, managerId } from "./managerIdentity";
+import { assertOrdinary, managerId } from "./manager/managerIdentity";
 import { compatibilityError } from "./releaseVersion";
 import { clientStore, type ClientRecord } from "./clientStore";
 import {
@@ -9,14 +9,14 @@ import {
   inspectSource,
   type Prepared,
   type Snapshot,
-} from "./installSource";
+} from "./installation/installSource";
 import { activateSnapshot, load, read } from "./loader";
 import {
   imageFiles,
   snapshotToPackage,
   type InspectableFile,
   type InspectablePackage,
-} from "./inspectablePackage";
+} from "./source-browser/inspectablePackage";
 import * as React from "react";
 import type { FrontendPlugin } from "./types";
 import { validatePlugins } from "./validate";

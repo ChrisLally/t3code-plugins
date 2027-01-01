@@ -9,7 +9,7 @@ import {
 } from "~/pierre-tree-theme";
 import { useState, useEffect, lazy, Suspense, type ReactNode } from "react";
 import { PencilIcon } from "lucide-react";
-import { pluginReadmeUrl } from "./catalog";
+import { pluginReadmeUrl } from "../catalog";
 import { SourceFileHeader, type SourceLocation } from "./SourceFileHeader";
 import { revealSourceFolder } from "./sourceTree";
 import { SourceTreeContext } from "./sourceTreeContext";

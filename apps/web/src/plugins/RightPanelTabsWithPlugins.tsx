@@ -1,7 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { RightPanelTabs, type RightPanelTabsProps } from "../components/RightPanelTabs";
 import { useRightPanelStore } from "../rightPanelStore";
-import { ManagerPart } from "./ManagerPart";
+import { ManagerPart } from "./manager/ManagerPart";
 import { usePlugins } from "./registry";
 import { type PluginSurfaceId, pluginSurface, pluginSurfaceActions, useViewChoices } from "./views";
 

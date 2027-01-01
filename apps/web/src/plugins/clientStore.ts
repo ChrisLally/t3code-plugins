@@ -1,4 +1,4 @@
-import type { Snapshot } from "./installSource";
+import type { Snapshot } from "./installation/installSource";
 
 export interface ClientRecord {
   id: string;

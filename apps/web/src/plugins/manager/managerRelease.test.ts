@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { clientStore, type ClientRecord } from "./clientStore";
-import { discoverCatalog, prepareSnapshot } from "./installSource";
+import { clientStore, type ClientRecord } from "../clientStore";
+import { discoverCatalog, prepareSnapshot } from "../installation/installSource";
 import { managerId, managerSource } from "./managerIdentity";
 import { managerReleases, verifyManager } from "./managerRelease";
-import { pluginManagement, togglePlugin } from "./registry";
-import { pluginNamespace } from "./catalog";
+import { pluginManagement, togglePlugin } from "../registry";
+import { pluginNamespace } from "../catalog";
 
 const frontend = "0.0.0-20270101.26";
 const manifest = {
@@ -151,7 +151,7 @@ it("keeps a broken update out of both mounts and starts the bundled copy after r
   const build = { bundled: a.snapshot, modules };
   try {
     const { managerSession } = await import("./managerSession");
-    const loader = await import("./loader");
+    const loader = await import("../loader");
     const read = vi
       .spyOn(loader, "readFactory")
       .mockRejectedValueOnce(Error("Import failed"))

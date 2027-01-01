@@ -3,8 +3,12 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import { environmentDirectory, type EnvironmentOrigin, type Prepared } from "./installSource";
-import { developmentScope, pluginManagement, type Row } from "./registry";
+import {
+  environmentDirectory,
+  type EnvironmentOrigin,
+  type Prepared,
+} from "../installation/installSource";
+import { developmentScope, pluginManagement, type Row } from "../registry";
 
 export function developmentAction(row: Row, next: Prepared) {
   if (!row.development || developmentScope(next) !== row.development) return "review";

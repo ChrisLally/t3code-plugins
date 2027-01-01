@@ -1,5 +1,5 @@
-import { catalogSearchText } from "./catalog";
-import { fixtureManifest } from "../../scripts/pluginFixtures";
+import { catalogSearchText } from "../catalog";
+import { fixtureManifest } from "../../../scripts/pluginFixtures";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { discoverCatalog, inspectSource, type Source } from "./installSource";

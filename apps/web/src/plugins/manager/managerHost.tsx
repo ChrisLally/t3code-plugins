@@ -4,21 +4,21 @@ import { Switch } from "~/components/ui/switch";
 import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
-import { prepareSnapshot, type Prepared } from "./installSource";
-import { clearPluginUpdate, usePluginUpdatesOff } from "./automaticUpdates";
+import { prepareSnapshot, type Prepared } from "../installation/installSource";
+import { clearPluginUpdate, usePluginUpdatesOff } from "../automaticUpdates";
 import {
   setIncludeInUpdates,
   pluginManagement as requests,
   pluginSnapshot,
   type Row,
-} from "./registry";
+} from "../registry";
 export {
   pluginIconUrl,
   pluginCompatibilityError,
   runningPlugin,
   usePlugins,
   usePluginState,
-} from "./registry";
+} from "../registry";
 
 // Only host controls can request a new approval. This is an API boundary,
 // not isolation from arbitrary JavaScript running on the same page.

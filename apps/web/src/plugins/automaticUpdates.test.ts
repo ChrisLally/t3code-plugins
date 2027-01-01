@@ -12,9 +12,9 @@ import {
 } from "./automaticUpdates";
 import { scheduleUpdateChecks } from "./updateSchedule";
 import * as registry from "./registry";
-import * as source from "./installSource";
+import * as source from "./installation/installSource";
 import { pluginUpdatePresentation } from "./sidebarPluginUpdates";
-import { defaultLibrary } from "./savedSources";
+import { defaultLibrary } from "./installation/savedSources";
 
 afterEach(() => {
   resetPluginChecks();

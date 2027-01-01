@@ -1,13 +1,13 @@
 import { createStore } from "zustand/vanilla";
-import type { PluginSurfaceId } from "./views";
+import type { PluginSurfaceId } from "../views";
 import type { ComponentType, ReactNode } from "react";
-import { prepareSnapshot, type Prepared } from "./installSource";
-import { checkImports } from "./hostImports";
-import { readFactory } from "./loader";
-import { withTimeout } from "./registry";
+import { prepareSnapshot, type Prepared } from "../installation/installSource";
+import { checkImports } from "../hostImports";
+import { readFactory } from "../loader";
+import { withTimeout } from "../registry";
 import { managerVersion } from "./managerIdentity";
 import { managerReleases } from "./managerRelease";
-import type { ClientRecord } from "./clientStore";
+import type { ClientRecord } from "../clientStore";
 
 type ManagerBuild = typeof import("virtual:plugin-manager");
 

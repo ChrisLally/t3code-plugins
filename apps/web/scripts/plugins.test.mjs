@@ -125,7 +125,7 @@ NodeTest.test(
       "src/plugins/catalog.ts",
       "src/plugins/package.ts",
       "src/plugins/releaseVersion.ts",
-      "src/plugins/managerIdentity.ts",
+      "src/plugins/manager/managerIdentity.ts",
     ]) {
       NodeFS.cpSync(new URL("../" + file, import.meta.url), NodePath.join(web, file));
     }

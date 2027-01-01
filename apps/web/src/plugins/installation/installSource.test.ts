@@ -1,9 +1,9 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { developmentAction } from "./development";
-import { jsEntry, htmlEntry, pluginNamespace } from "./catalog";
-import { fixtureManifest, temporaryCatalog } from "../../scripts/pluginFixtures";
-import { preparedToPackage } from "./inspectablePackage";
-import { activateSnapshot } from "./loader";
+import { developmentAction } from "../manager/development";
+import { jsEntry, htmlEntry, pluginNamespace } from "../catalog";
+import { fixtureManifest, temporaryCatalog } from "../../../scripts/pluginFixtures";
+import { preparedToPackage } from "../source-browser/inspectablePackage";
+import { activateSnapshot } from "../loader";
 import { expect, it, vi, afterEach, onTestFinished } from "vite-plus/test";
 vi.stubEnv("VITE_PLUGINS_RELEASE", "0.0.0-20270101.25");
 import {
@@ -21,13 +21,13 @@ import {
   presentationChanged,
   pluginSourceDirectory,
 } from "./installSource";
-import { clientStore, type ClientRecord } from "./clientStore";
+import { clientStore, type ClientRecord } from "../clientStore";
 import {
   developmentScope,
   pluginSnapshot,
   pluginManagement,
   getRegisteredPlugins,
-} from "./registry";
+} from "../registry";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -94,7 +94,7 @@ it("loads a catalog logo without downloading the plugin code or screenshots", as
 it("matches checkout revisions for the same HTML and JavaScript packages", async () => {
   const { inspect } = await vi.importActual<{
     inspect: (dir: string) => Promise<{ revision: string; files: string[] }>;
-  }>("../../scripts/plugins.mjs");
+  }>("../../../scripts/plugins.mjs");
   const { pluginDir, source } = testCatalog();
   const choices = await inspectSource(await source);
   if (!Array.isArray(choices)) throw Error("Expected a catalog");

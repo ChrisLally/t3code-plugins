@@ -1,4 +1,4 @@
-import { environmentSource } from "./environmentSource";
+import { environmentSource } from "../installation/environmentSource";
 import { useEffect, useState } from "react";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import { resolveWorkspaceFilePath, workspaceRelativeFilePath } from "@t3tools/shared/path";
@@ -13,7 +13,7 @@ import {
   pluginSourceDirectory,
   type InstallOrigin,
   type Snapshot,
-} from "./installSource";
+} from "../installation/installSource";
 
 export function usePluginFolderLocation(origin: InstallOrigin | undefined):
   | {

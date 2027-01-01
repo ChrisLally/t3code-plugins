@@ -12,11 +12,11 @@ import {
   startPluginChecks,
   useAutomaticChecks,
   usePluginUpdatesOff,
-} from "./automaticUpdates";
+} from "../automaticUpdates";
 import { managerId, managerSource } from "./managerIdentity";
-import { usePluginState, withTimeout } from "./registry";
+import { usePluginState, withTimeout } from "../registry";
 import { managerSession, message, type ManagerInfo, type ManagerUI } from "./managerSession";
-import type { Prepared } from "./installSource";
+import type { Prepared } from "../installation/installSource";
 
 class ManagerBoundary extends Component<
   { children: ReactNode; onFailure?: (reason: string) => void },

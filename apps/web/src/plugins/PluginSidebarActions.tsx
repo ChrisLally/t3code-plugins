@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useSidebarMobile } from "~/components/ui/sidebar";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { ManagerPart } from "./ManagerPart";
+import { ManagerPart } from "./manager/ManagerPart";
 import { ViewContent } from "./PluginSurface";
 import { useQuietThreadShell, useProject } from "~/state/entities";
 import { useSidebarActions, type SidebarAction } from "./views";

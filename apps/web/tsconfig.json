@@ -15,6 +15,18 @@
       "DOM.Iterable"
     ],
     "paths": {
+      // Host module IDs are part of the catalog bundle format. Vite and catalog type checks use these paths.
+      "~/plugins/SourceFileBrowser": ["./src/plugins/source-browser/SourceFileBrowser"],
+      "~/plugins/SourceFileHeader": ["./src/plugins/source-browser/SourceFileHeader"],
+      "~/plugins/managerDiff": ["./src/plugins/manager/managerDiff"],
+      "~/plugins/managerHost": ["./src/plugins/manager/managerHost"],
+      "~/plugins/managerSession": ["./src/plugins/manager/managerSession"],
+      "~/plugins/PluginDevelopment": ["./src/plugins/manager/PluginDevelopment"],
+      "~/plugins/installSource": ["./src/plugins/installation/installSource"],
+      "~/plugins/environmentSource": ["./src/plugins/installation/environmentSource"],
+      "~/plugins/savedSources": ["./src/plugins/installation/savedSources"],
+      "~/plugins/inspectablePackage": ["./src/plugins/source-browser/inspectablePackage"],
+      "~/plugins/usePluginSourceLocation": ["./src/plugins/source-browser/usePluginSourceLocation"],
       "~/*": ["./src/*"],
       // Words' entry compiles its WebAssembly on import; these reach its parts without doing so.
       "@pierre/words/core": ["./node_modules/@pierre/words/dist/core"],

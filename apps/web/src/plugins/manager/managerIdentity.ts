@@ -1,5 +1,5 @@
-import type { Installed } from "./catalog.ts";
-import { versionKey } from "./releaseVersion.ts";
+import type { Installed } from "../catalog.ts";
+import { versionKey } from "../releaseVersion.ts";
 
 export const managerId = "plugin-manager";
 export const managerSource =

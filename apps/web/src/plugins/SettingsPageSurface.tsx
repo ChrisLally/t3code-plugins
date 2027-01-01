@@ -20,7 +20,9 @@ interface Page {
 const pages = {
   plugins: {
     deviceOnly: true,
-    Component: lazy(() => import("./PluginsPanel").then((m) => ({ default: m.PluginsPanel }))),
+    Component: lazy(() =>
+      import("./manager/PluginsPanel").then((m) => ({ default: m.PluginsPanel })),
+    ),
   },
   appearance: {
     deviceOnly: true,

@@ -1,5 +1,5 @@
-import { jsEntry } from "./catalog";
-import { fixtureManifest } from "../../scripts/pluginFixtures";
+import { jsEntry } from "../catalog";
+import { fixtureManifest } from "../../../scripts/pluginFixtures";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 import { completePluginFile, environmentSource } from "./environmentSource";

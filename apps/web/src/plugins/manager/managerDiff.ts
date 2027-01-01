@@ -1,6 +1,6 @@
-import { jsEntry, htmlEntry } from "./catalog";
+import { jsEntry, htmlEntry } from "../catalog";
 import { parseDiffFromFile } from "@pierre/diffs";
-import { presentationChanged, type Prepared, type Snapshot } from "./installSource";
+import { presentationChanged, type Prepared, type Snapshot } from "../installation/installSource";
 export function prepareDiff(current: Snapshot, next: Prepared, currentFormat?: "html") {
   const entryPath = next.item.format === "html" || currentFormat === "html" ? htmlEntry : jsEntry;
 

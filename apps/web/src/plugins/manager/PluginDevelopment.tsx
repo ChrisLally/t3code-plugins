@@ -5,9 +5,13 @@ import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { useEnvironmentConnectedWithConfig } from "~/state/environments";
 import { ManagerPart, PluginUpdateChecks } from "./ManagerPart";
 import type { DevelopmentNotice } from "./managerSession";
-import { pluginDisplayName } from "./catalog";
-import { checkPluginUpdate, type EnvironmentOrigin, type Prepared } from "./installSource";
-import { pluginManagement, pluginSnapshot, usePluginState, type Row } from "./registry";
+import { pluginDisplayName } from "../catalog";
+import {
+  checkPluginUpdate,
+  type EnvironmentOrigin,
+  type Prepared,
+} from "../installation/installSource";
+import { pluginManagement, pluginSnapshot, usePluginState, type Row } from "../registry";
 import {
   developmentAction,
   relevantCompletion,

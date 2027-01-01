@@ -124,7 +124,7 @@ url="https://github.com/$repo"
 {
   echo "## What's changed"
   echo
-  if ! git grep -q 'readonly repositoryId: number' "$previous" -- apps/web/src/plugins/installSource.ts; then
+  if ! git grep -q 'readonly repositoryId: number' "$previous" -- ':(glob)apps/web/src/plugins/**/installSource.ts'; then
     echo '- Save client-only edits before updating. Reinstall older GitHub plugins and record custom GitHub catalog URLs before resetting and re-adding them.'
   fi
   git log --first-parent --format='- %s' "$previous..$sha"
