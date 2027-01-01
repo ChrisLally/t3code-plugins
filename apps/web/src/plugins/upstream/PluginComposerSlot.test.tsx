@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";
 import { composerProps, PluginComposerSlot } from "./PluginComposerSlot";
-import type { FrontendPlugin, PluginComposerProps } from "./types";
-import { validatePlugins } from "./validate";
+import type { FrontendPlugin, PluginComposerProps } from "../types";
+import { validatePlugins } from "../validate";
 
 const draft = { environmentId: "local", draftId: "draft", threadId: null };
 const plugins: FrontendPlugin[] = ["first", "second"].map((id) => ({

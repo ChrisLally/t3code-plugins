@@ -1,5 +1,5 @@
 import { MenuCheckboxItem, MenuGroup, MenuGroupLabel } from "~/components/ui/menu";
-import { useThreadDetailViews, setThreadDetail } from "./threadDetails";
+import { useThreadDetailViews, setThreadDetail } from "../threadDetails";
 export function PluginThreadDetailsMenu() {
   const views = useThreadDetailViews();
   if (!views.length) return null;

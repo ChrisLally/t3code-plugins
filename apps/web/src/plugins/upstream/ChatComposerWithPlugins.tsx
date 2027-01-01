@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { ChatComposer, type ChatComposerProps } from "~/components/chat/ChatComposer";
 import { PluginComposerSlot } from "./PluginComposerSlot";
-import { usePlugins } from "./registry";
+import { usePlugins } from "../registry";
 
 export const ChatComposerWithPlugins = memo(function ChatComposerWithPlugins(
   props: Omit<ChatComposerProps, "extraActions" | "extraBanners">,

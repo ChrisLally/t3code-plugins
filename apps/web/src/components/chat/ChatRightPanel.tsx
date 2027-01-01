@@ -5,7 +5,7 @@ import { RightPanelSheet } from "../RightPanelSheet";
 import {
   RightPanelTabsWithPlugins,
   type RightPanelTabsWithPluginsProps,
-} from "~/plugins/RightPanelTabsWithPlugins";
+} from "~/plugins/upstream/RightPanelTabsWithPlugins";
 
 type ChatRightPanelProps = Omit<
   RightPanelTabsWithPluginsProps,

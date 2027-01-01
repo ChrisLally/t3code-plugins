@@ -12,8 +12,8 @@ import {
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { ComposerBanner } from "~/components/chat/ComposerBanner";
 import type { ChatComposerHandle } from "~/components/chat/ChatComposer";
-import { PluginBoundary } from "./PluginBoundary";
-import type { FrontendPlugin, PluginComposerProps } from "./types";
+import { PluginBoundary } from "../PluginBoundary";
+import type { FrontendPlugin, PluginComposerProps } from "../types";
 
 type Target = Pick<PluginComposerProps, "environmentId" | "threadId" | "draftId"> & {
   readonly composerRef: RefObject<Pick<

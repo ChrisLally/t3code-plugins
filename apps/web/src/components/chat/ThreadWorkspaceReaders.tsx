@@ -9,7 +9,7 @@ import {
 import { FilePreviewDialogHost } from "../files/FilePreviewDialog";
 import { WorkspaceMutationIdContext } from "./ChatMarkdownMedia";
 import { RightPanelSurfaceContent } from "./RightPanelSurfaceContent";
-import { ThreadDetailsPanelWithPlugins } from "~/plugins/ThreadDetailsPanelWithPlugins";
+import { ThreadDetailsPanelWithPlugins } from "~/plugins/upstream/ThreadDetailsPanelWithPlugins";
 
 // Each finished tool changes the workspace mutation id. These read it themselves, so the change
 // renders the reader and not the chat view around it.

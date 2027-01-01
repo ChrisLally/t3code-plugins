@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react";
 import { ThreadDetailsPanel } from "~/components/chat/ThreadDetailsPanel";
 import { ThreadDetailsSection } from "~/components/chat/ThreadDetailsSection";
-import { PluginBoundary } from "./PluginBoundary";
-import { useThreadDetailViews } from "./threadDetails";
+import { PluginBoundary } from "../PluginBoundary";
+import { useThreadDetailViews } from "../threadDetails";
 
 export function ThreadDetailsPanelWithPlugins(
   props: Omit<ComponentProps<typeof ThreadDetailsPanel>, "extraBlocks">,

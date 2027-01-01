@@ -13,7 +13,7 @@ import {
 import { scheduleUpdateChecks } from "./updateSchedule";
 import * as registry from "./registry";
 import * as source from "./installation/installSource";
-import { pluginUpdatePresentation } from "./sidebarPluginUpdates";
+import { pluginUpdatePresentation } from "./upstream/sidebarPluginUpdates";
 import { defaultLibrary } from "./installation/savedSources";
 
 afterEach(() => {

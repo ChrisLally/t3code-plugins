@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
-import { SidebarNavigationSettings } from "../components/settings/SidebarNavigationSettings";
-import { ManagerPart } from "./manager/ManagerPart";
-import { useSidebarActions } from "./views";
+import { SidebarNavigationSettings } from "../../components/settings/SidebarNavigationSettings";
+import { ManagerPart } from "../manager/ManagerPart";
+import { useSidebarActions } from "../views";
 
 export function PluginNavigationItems() {
   const navigate = useNavigate();

@@ -49,13 +49,13 @@ import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
-import { SidebarUpdatePillWithPlugins } from "~/plugins/SidebarUpdatePillWithPlugins";
+import { SidebarUpdatePillWithPlugins } from "~/plugins/upstream/SidebarUpdatePillWithPlugins";
 import { SidebarUpdateArchitectureWarning } from "./SidebarUpdatePill";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { PluginSidebarFooter } from "~/plugins/host";
-import { PluginSidebarActions } from "~/plugins/PluginSidebarActions";
-import { SidebarEntriesMenu } from "~/plugins/SidebarEntriesMenu";
+import { PluginSidebarActions } from "~/plugins/upstream/PluginSidebarActions";
+import { SidebarEntriesMenu } from "~/plugins/upstream/SidebarEntriesMenu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({

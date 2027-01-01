@@ -1,5 +1,5 @@
-import { applyPluginUpdates, usePluginUpdates } from "./automaticUpdates";
-import { pluginSnapshot } from "./registry";
+import { applyPluginUpdates, usePluginUpdates } from "../automaticUpdates";
+import { pluginSnapshot } from "../registry";
 
 export function pluginUpdatePresentation(
   names: string[],

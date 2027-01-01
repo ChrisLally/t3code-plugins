@@ -2,17 +2,17 @@ import { useNavigate } from "@tanstack/react-router";
 import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { useMessages } from "gt-react";
 import { BlocksIcon } from "lucide-react";
-import type { useUpdateEverything } from "../components/sidebar/useUpdateEverything";
-import { SidebarUpdatePill } from "../components/sidebar/SidebarUpdatePill";
-import { showUpdateEverythingResult } from "../components/sidebar/updateEverythingRun";
-import { Button } from "../components/ui/button";
-import { SidebarMenuItem } from "../components/ui/sidebar";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
-import { requestConfirmDialog } from "../confirmDialog";
-import { checkPluginUpdates } from "./automaticUpdates";
-import { FrontendReleaseNotes } from "./frontend-updates/FrontendReleaseNotes";
-import { startInstaller, useInstall, combinedFrontend } from "./frontend-updates/frontendInstall";
-import { checkFrontendUpdate, useFrontendUpdate } from "./frontend-updates/frontendUpdates";
+import type { useUpdateEverything } from "../../components/sidebar/useUpdateEverything";
+import { SidebarUpdatePill } from "../../components/sidebar/SidebarUpdatePill";
+import { showUpdateEverythingResult } from "../../components/sidebar/updateEverythingRun";
+import { Button } from "../../components/ui/button";
+import { SidebarMenuItem } from "../../components/ui/sidebar";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
+import { requestConfirmDialog } from "../../confirmDialog";
+import { checkPluginUpdates } from "../automaticUpdates";
+import { FrontendReleaseNotes } from "../frontend-updates/FrontendReleaseNotes";
+import { startInstaller, useInstall, combinedFrontend } from "../frontend-updates/frontendInstall";
+import { checkFrontendUpdate, useFrontendUpdate } from "../frontend-updates/frontendUpdates";
 import { useSidebarPluginUpdates } from "./sidebarPluginUpdates";
 
 type UpdateContext = {

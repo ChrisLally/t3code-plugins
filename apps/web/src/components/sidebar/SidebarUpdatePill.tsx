@@ -1,4 +1,4 @@
-import type { SidebarUpdateExtension } from "~/plugins/SidebarUpdatePillWithPlugins";
+import type { SidebarUpdateExtension } from "~/plugins/upstream/SidebarUpdatePillWithPlugins";
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";

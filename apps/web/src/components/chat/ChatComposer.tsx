@@ -303,7 +303,7 @@ import {
   ComposerPrimaryActions,
   type ComposerStopHandle,
 } from "./ComposerPrimaryActions";
-import { ComposerFooter } from "~/plugins/ComposerFooter";
+import { ComposerFooter } from "~/plugins/upstream/ComposerFooter";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { FileLinkOpenerContext } from "../files/fileLinkOpener";
 import { openFileLinkFromChat } from "../files/FilePreviewDialog";

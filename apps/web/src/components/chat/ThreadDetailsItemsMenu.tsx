@@ -1,4 +1,4 @@
-import { PluginThreadDetailsMenu } from "~/plugins/PluginThreadDetailsMenu";
+import { PluginThreadDetailsMenu } from "~/plugins/upstream/PluginThreadDetailsMenu";
 import { T, useMessages } from "gt-react";
 import {
   getClientSettings,

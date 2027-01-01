@@ -2,11 +2,11 @@ import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useSidebarMobile } from "~/components/ui/sidebar";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { ManagerPart } from "./manager/ManagerPart";
-import { ViewContent } from "./PluginSurface";
+import { ManagerPart } from "../manager/ManagerPart";
+import { ViewContent } from "../PluginSurface";
 import { useQuietThreadShell, useProject } from "~/state/entities";
-import { useSidebarActions, type SidebarAction } from "./views";
-import { useActiveThread } from "./useActiveThread";
+import { useSidebarActions, type SidebarAction } from "../views";
+import { useActiveThread } from "../useActiveThread";
 
 function ViewDialog({ item, close }: { item: SidebarAction; close: () => void }) {
   const ref = useActiveThread(useRouter());
