@@ -7,6 +7,15 @@ seo:
 
 The development frontend uses the same plugin catalog and runs the same reviewed copies as the released frontend. To try an unpublished change, build the plugin in its own repository. Open **Settings → Plugins → Install plugin** and select **Environment** for a connected environment or **Local folder** for a folder on this device. Choose the folder containing `plugin.json`.
 
+For automatic discovery in **Environment**, put your built plugin at `~/.t3/plugins/my-plugin/plugin.json` with its package files alongside it. You can also link an existing plugin or catalog directory into `~/.t3/plugins/` on the environment. For example, on Linux or macOS run
+
+```sh
+mkdir -p ~/.t3/plugins
+ln -s /absolute/path/to/catalog ~/.t3/plugins/community
+```
+
+Keep the link in place for updates. The installer checks immediate subfolders for a plugin or a catalog with `marketplace.json`. A `marketplace.json` directly in `~/.t3/plugins/` takes precedence over scanning subfolders.
+
 After editing the source, rebuild if needed. In **Settings → Plugins**, use the [update button](./plugins-install.md#update-or-remove) beside the plugin’s switch to review the new package. Reload the frontend when prompted to switch to a new JavaScript revision.
 
 ## Preview a React surface in T3 Browser

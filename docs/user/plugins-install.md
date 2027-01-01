@@ -19,8 +19,10 @@ Review the source, files and [permissions](./plugins-security.md). Choose **Inst
 ## Install from a connected environment
 
 1. Choose **Environment** and select the environment holding the files.
-2. Paste the absolute path or choose **Browse folders**. Select the folder containing `plugin.json` or `marketplace.json`.
-3. Choose **Inspect source**. For a catalog, pick a plugin to review.
+2. Select a plugin from `~/.t3/plugins/` to review it. The folder belongs to the user running T3 on the selected environment. Choose **Refresh** to check again after adding files.
+3. For a different location, paste the absolute path or choose **Browse folders**, then **Inspect folder**. Select the folder containing `plugin.json` or `marketplace.json`. You can also [save a catalog](./plugins-catalog.md) in **Browse**.
+
+Discovery only lists plugins. It never installs or enables them. If the folder doesn't exist, you can still inspect another location.
 
 The installed copy works after you disconnect. Reconnect to check for changes, or enable [development mode](./plugins-development.md#development-mode) while building a plugin.
 
