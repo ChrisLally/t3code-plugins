@@ -840,7 +840,10 @@ function SidebarUpdateControl() {
         <ManualUpdateNotice version={manualVersion} channel={state.channel} />
       ) : null}
       {plugins.review && !confirmsEverything && !run && !progress && (
-        <SidebarMenuItem data-sidebar-update="" className="ms-auto shrink-0">
+        <SidebarMenuItem
+          data-sidebar-update=""
+          className="ms-auto shrink-0 [[data-sidebar-update]+&]:ms-0"
+        >
           <Tooltip>
             <TooltipTrigger
               render={
