@@ -4,9 +4,15 @@ import { Component, Suspense, use, useEffect, useState, type ReactNode } from "r
 import { SettingsPageContainer } from "~/components/settings/settingsLayout";
 import { Button } from "~/components/ui/button";
 import { toastManager } from "~/components/ui/toast";
-import { Badge } from "~/components/ui/badge";
+import {
+  clearPluginUpdate,
+  startPluginChecks,
+  useAutomaticChecks,
+  usePluginUpdatesOff,
+} from "./automaticUpdates";
+import { managerId, managerSource } from "./managerIdentity";
 import { usePluginState, withTimeout } from "./registry";
-import { managerSession, message, type ManagerUI } from "./managerSession";
+import { managerSession, message, type ManagerInfo, type ManagerUI } from "./managerSession";
 import type { Prepared } from "./installSource";
 
 class ManagerBoundary extends Component<
@@ -75,15 +81,33 @@ export function ManagerContent({
   );
 }
 
+export function AutomaticUpdates({ installation }: { installation: string }) {
+  const session = useManager(installation);
+  const { active, failure } = useStore(session.store);
+  const [automatic] = useAutomaticChecks(installation);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- own the update timer and cancel pending source reads when checks stop
+  useEffect(() => {
+    if (!active || failure) return;
+    return startPluginChecks(automatic, async (signal, batch) => {
+      if (session.store.getState().staged) return;
+      const next = await session.check(active, signal, batch);
+      if (!session.store.getState().staged) return next;
+    });
+  }, [active, automatic, failure, session]);
+  return null;
+}
+
 function Manager({ installation }: { installation: string }) {
   const session = useManager(installation);
   const { active, ui, builtIn, record, staged, failure } = useStore(session.store);
+  const updatesOff = usePluginUpdatesOff();
   const [review, setReview] = useState<Prepared>();
-  const [busy, setBusy] = useState(false);
+  const [task, setTask] = useState<ManagerInfo["task"]>();
+  const busy = !!task;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true);
+  const run = async (operation: NonNullable<ManagerInfo["task"]>, action: () => Promise<void>) => {
+    setTask(operation);
     setError("");
     setNotice("");
     try {
@@ -91,103 +115,110 @@ function Manager({ installation }: { installation: string }) {
     } catch (cause) {
       setError(message(cause));
     } finally {
-      setBusy(false);
+      setTask(undefined);
     }
   };
-  return (
+  const recovery = (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <span>Plugin Manager {active?.item.version}</span>
-        {builtIn && <Badge>Built-in</Badge>}
-        {active && !failure && !staged && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy || !!review}
-            onClick={() =>
-              void run(async () => {
-                const next = await withTimeout("Plugin Manager update", (signal) =>
-                  session.check(active, signal),
-                );
-                if (next) setReview(next);
-                else setNotice("Plugin Manager is up to date.");
-              })
-            }
-          >
-            Check for updates
-          </Button>
-        )}
-        {record && (!builtIn || failure || staged) && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                await session.restore(record);
-                window.location.reload();
-              })
-            }
-          >
-            Restore built-in Plugin Manager
-          </Button>
-        )}
-        {(staged || failure) && (
-          <Button size="sm" onClick={() => window.location.reload()}>
-            {staged ? "Reload to apply update" : "Reload frontend"}
-          </Button>
-        )}
-        {busy && <span role="status">Working…</span>}
-        {notice && <span role="status">{notice}</span>}
-      </div>
-      {(error || failure) && (
+      {record && (!builtIn || failure || staged) && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() =>
+            void run("restoring", async () => {
+              await session.restore(record);
+              window.location.reload();
+            })
+          }
+        >
+          {task === "restoring" ? "Restoring…" : "Restore built-in Plugin Manager"}
+        </Button>
+      )}
+      {(staged || failure) && (
+        <Button size="sm" disabled={busy} onClick={() => window.location.reload()}>
+          {staged ? "Reload to apply update" : "Reload frontend"}
+        </Button>
+      )}
+    </>
+  );
+  if (failure) {
+    return (
+      <div className="space-y-3">
         <p role="alert" className="text-sm text-destructive">
           {error || failure}
         </p>
-      )}
-      {review && active && ui && !failure && (
-        <section className="space-y-3 rounded-lg border p-4">
-          <h3>Review Plugin Manager {review.item.version}</h3>
-          <p className="text-xs wrap-anywhere">{review.snapshot.source}</p>
-          <ManagerBoundary
-            key={review.item.revision}
-            onFailure={(reason) => void session.failed(reason)}
-          >
-            <div className="flex h-96 overflow-auto">
-              <ui.DiffView current={active.snapshot} next={review} />
-            </div>
-            <p className="text-sm">
-              This code runs with full frontend access after reload. Review the changes before
-              trusting this release.
-            </p>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await session.approve(review, record);
-                    setReview(undefined);
-                  })
-                }
-              >
-                Trust and update
-              </Button>
-            </div>
-          </ManagerBoundary>
-          <div>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setReview(undefined)}>
-              Cancel
-            </Button>
-          </div>
-        </section>
-      )}
-      {ui && !failure && (
-        <ManagerBoundary onFailure={(reason) => void session.failed(reason)}>
-          <ui.Panel />
-        </ManagerBoundary>
-      )}
-    </>
+        <div className="flex flex-wrap gap-2">{recovery}</div>
+      </div>
+    );
+  }
+  if (!ui || !active) return <p role="status">Loading Plugin Manager…</p>;
+  const check = () =>
+    void run("checking", async () => {
+      const next = await withTimeout("Plugin Manager update", (signal) =>
+        session.check(active, signal),
+      );
+      if (next) setReview(next);
+      else {
+        clearPluginUpdate(managerId);
+        setNotice("Plugin Manager is up to date.");
+      }
+    });
+  const approval = review && (
+    <section className="space-y-3 rounded-lg border p-4">
+      <h3>Review Plugin Manager {review.item.version}</h3>
+      <p className="text-xs wrap-anywhere">{review.snapshot.source}</p>
+
+      <div className="flex h-96 overflow-auto">
+        <ui.DiffView current={active.snapshot} next={review} />
+      </div>
+      <p className="text-sm">
+        This code runs with full frontend access after reload. Review the changes before trusting
+        this release.
+      </p>
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          disabled={busy || updatesOff}
+          onClick={() =>
+            void run("approving", async () => {
+              await session.approve(review, record);
+              clearPluginUpdate(managerId);
+              setReview(undefined);
+            })
+          }
+        >
+          {task === "approving" ? "Updating…" : "Trust and update"}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setReview(undefined)}>
+          Cancel
+        </Button>
+      </div>
+    </section>
+  );
+  return (
+    <ManagerBoundary onFailure={(reason) => void session.failed(reason)}>
+      <ui.Panel
+        manager={{
+          version: active.item.version!,
+          description: active.item.description ?? "Manage plugins on this device.",
+          source: builtIn ? managerSource : active.snapshot.source,
+          builtIn: !!builtIn,
+          task,
+          staged: !!staged,
+          check,
+          dismiss: () => {
+            setReview(undefined);
+            setNotice("");
+            setError("");
+          },
+          notice,
+          error,
+          review: approval,
+          recovery,
+        }}
+      />
+    </ManagerBoundary>
   );
 }
 export function PluginsPanel() {

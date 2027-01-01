@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type { AppRouter } from "~/router";
 import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { useEnvironmentConnectedWithConfig } from "~/state/environments";
-import { ManagerPart } from "./ManagerPart";
+import { ManagerPart, PluginUpdateChecks } from "./ManagerPart";
 import type { DevelopmentNotice } from "./managerSession";
 import { pluginDisplayName } from "./catalog";
 import { checkPluginUpdate, type EnvironmentOrigin, type Prepared } from "./installSource";
@@ -66,19 +66,26 @@ function isCurrent(row: Row) {
 }
 
 export function PluginDevelopment({ router }: { router: AppRouter }) {
-  const { rows } = usePluginState();
-  return rows.map((row) => {
-    if (!row.development || !row.enabled || row.pending || row.error) return null;
-    const origin = pluginManagement.installedCopy(row.id)?.origin;
-    return origin?.kind === "environment" ? (
-      <Watch
-        key={row.id + row.revision + row.development}
-        row={row}
-        origin={origin}
-        router={router}
-      />
-    ) : null;
-  });
+  const { rows, catalog } = usePluginState();
+  return (
+    <>
+      {catalog && (
+        <PluginUpdateChecks key={catalog.installation} installation={catalog.installation} />
+      )}
+      {rows.map((row) => {
+        if (!row.development || !row.enabled || row.pending || row.error) return null;
+        const origin = pluginManagement.installedCopy(row.id)?.origin;
+        return origin?.kind === "environment" ? (
+          <Watch
+            key={row.id + row.revision + row.development}
+            row={row}
+            origin={origin}
+            router={router}
+          />
+        ) : null;
+      })}
+    </>
+  );
 }
 
 function Watch({

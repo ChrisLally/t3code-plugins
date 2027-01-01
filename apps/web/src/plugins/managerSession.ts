@@ -21,8 +21,22 @@ export type DevelopmentNotice = { name: string } & (
   | { error: string }
   | { review: () => void; reload?: (() => void) | undefined }
 );
+export type ManagerInfo = {
+  version: string;
+  description: string;
+  source: string;
+  builtIn: boolean;
+  task: "checking" | "restoring" | "approving" | undefined;
+  staged: boolean;
+  check: () => void;
+  dismiss: () => void;
+  notice: string;
+  error: string;
+  review: ReactNode;
+  recovery: ReactNode;
+};
 export type ManagerUI = {
-  Panel: ComponentType;
+  Panel: ComponentType<{ manager: ManagerInfo }>;
   SidebarItems: ComponentType<{ manage: () => void }>;
   ViewIcon: ComponentType<{ id: PluginSurfaceId; className?: string }>;
   ViewDialog: ComponentType<{
@@ -35,7 +49,9 @@ export type ManagerUI = {
   SidebarShortcuts: ComponentType<{ items: readonly Shortcut[] }>;
   PanelItems: ComponentType<{ items: readonly ViewAction[]; place: "menu" | "launcher" }>;
   Appearance: ComponentType;
-  Notification: ComponentType<{ notice: DevelopmentNotice }>;
+  Notification: ComponentType<{
+    notice: DevelopmentNotice;
+  }>;
 };
 const parts = [
   "Panel",

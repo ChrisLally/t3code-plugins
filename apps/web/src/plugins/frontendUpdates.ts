@@ -1,3 +1,4 @@
+import { scheduleUpdateChecks } from "./updateSchedule";
 import { versionKey, versionPattern } from "./releaseVersion";
 import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { create } from "zustand";
@@ -143,21 +144,18 @@ export const useFrontendUpdate = create<Update>(() => ({
   error: null,
 }));
 
-const hour = 3600000;
-let lastAttempt = 0;
-let timer: ReturnType<typeof setTimeout> | undefined;
-let active: AbortController | undefined;
+let active: ReturnType<typeof scheduleUpdateChecks> | undefined;
 
-export async function checkFrontendUpdate(automatic = false) {
-  if (!active || !runningVersion || useFrontendUpdate.getState().checking) return;
-  clearTimeout(timer);
-  lastAttempt = Date.now();
+export async function checkFrontendUpdate() {
+  await active?.check();
+}
+
+async function pollFrontend(owner: AbortSignal, automatic: boolean) {
+  if (!runningVersion) return true;
   useFrontendUpdate.setState({ checking: true, error: null });
-  const owner = active;
-  let retry = false;
   let verifiedKind: "managed" | "zip" | null = null;
   try {
-    const signal = AbortSignal.any([owner.signal, AbortSignal.timeout(15000)]);
+    const signal = AbortSignal.any([owner, AbortSignal.timeout(15000)]);
     verifiedKind = await installation(runningVersion, signal);
     const response = await fetch("https://api.github.com/repos/" + repo + "/releases/latest", {
       cache: "no-store",
@@ -175,15 +173,15 @@ export async function checkFrontendUpdate(automatic = false) {
     let notes = emptyNotes;
     if (available) {
       const history = await readHistory(signal).catch((error) => {
-        if (!owner.signal.aborted) console.warn("Could not load earlier frontend releases", error);
+        if (!owner.aborted) console.warn("Could not load earlier frontend releases", error);
         return [];
       });
       notes = frontendNotes(runningVersion, available, latest, history);
     }
-    if (active === owner)
+    if (!owner.aborted)
       useFrontendUpdate.setState({ kind: verifiedKind, available, notes, checked: true });
   } catch (error) {
-    if (active !== owner) return;
+    if (owner.aborted) return true;
     const message = error instanceof Error ? error.message : String(error);
     const existing = useFrontendUpdate.getState().available;
     if (verifiedKind && existing) {
@@ -197,32 +195,22 @@ export async function checkFrontendUpdate(automatic = false) {
         error: message,
       });
     }
-    retry = automatic;
+    return false;
   } finally {
-    if (active === owner) {
-      useFrontendUpdate.setState({ checking: false });
-      timer = setTimeout(() => void checkFrontendUpdate(!retry), retry ? 120000 : hour);
-    }
+    if (!owner.aborted) useFrontendUpdate.setState({ checking: false });
   }
+  return true;
 }
 
 export function startFrontendChecks() {
   if (import.meta.env.DEV || !runningVersion || !window.desktopBridge) return () => {};
-  active = new AbortController();
-  const resume = () => {
-    if (Date.now() - lastAttempt < hour || useFrontendUpdate.getState().checking) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => void checkFrontendUpdate(true), 15000);
-  };
-  timer = setTimeout(() => void checkFrontendUpdate(true), 15000);
-  window.addEventListener("focus", resume);
+  const schedule = scheduleUpdateChecks(true, pollFrontend);
+  active = schedule;
   return () => {
-    active?.abort();
+    schedule.stop();
+    if (active !== schedule) return;
     active = undefined;
-    lastAttempt = 0;
     useFrontendUpdate.setState(useFrontendUpdate.getInitialState());
-    clearTimeout(timer);
-    window.removeEventListener("focus", resume);
   };
 }
 

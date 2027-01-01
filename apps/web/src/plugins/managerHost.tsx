@@ -5,7 +5,13 @@ import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { prepareSnapshot, type Prepared } from "./installSource";
-import { pluginManagement as requests, pluginSnapshot, type Row } from "./registry";
+import { usePluginUpdatesOff } from "./automaticUpdates";
+import {
+  setIncludeInUpdates,
+  pluginManagement as requests,
+  pluginSnapshot,
+  type Row,
+} from "./registry";
 export {
   pluginIconUrl,
   pluginCompatibilityError,
@@ -107,6 +113,36 @@ export function ApproveInstall({
         {label}
       </Button>
     </>
+  );
+}
+
+export function IncludeInUpdates({
+  row,
+  disabled,
+  run,
+}: {
+  row: Row;
+  disabled: boolean;
+  run: Run;
+}) {
+  const off = usePluginUpdatesOff();
+  return (
+    <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
+      <div className="space-y-1">
+        <h3 className="font-medium">Include in Update everything</h3>
+        <p className="text-xs text-muted-foreground">
+          When you confirm, install changes from this source without reviewing each diff. Changes to
+          ownership or declared access still require review.
+          {!row.format && " JavaScript runs with full frontend access."}
+        </p>
+      </div>
+      <Switch
+        aria-label="Include in Update everything"
+        checked={!!row.includeInUpdates}
+        disabled={disabled || off || !!row.pending}
+        onCheckedChange={(enabled) => void run(() => setIncludeInUpdates(row, enabled))}
+      />
+    </div>
   );
 }
 
