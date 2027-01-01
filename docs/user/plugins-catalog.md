@@ -5,7 +5,7 @@ seo:
 
 # Plugin catalog
 
-Open **Settings → Plugins → Install plugin → Browse**. The [community catalog](https://github.com/ChrisLally/t3code-plugin-catalog) is included. Filter by catalog to check where a plugin comes from.
+Open **Settings → Plugins → Install plugin → Browse**. The [community catalog](https://github.com/ChrisLally/t3code-plugin-catalog) is included. Filter by catalog to check where a plugin comes from. Try searching for a task or a familiar term such as `tokens` or `bookmarks`. Search includes keywords even when they don’t appear on a card.
 
 [Browse community plugins](https://plugins.christopherlally.com/catalog) to see screenshots, permissions and source files. To install one, copy its installation URL and paste it into **Install plugin → GitHub**. The website refreshes in the background, so recent changes may take a few minutes to appear. Desktop fetches the latest files from the catalog’s main branch.
 
@@ -30,6 +30,25 @@ Reopen **Install plugin** to see new entries. [Update installed plugins](./plugi
 In **Manage**, turn off **Visible** or use the trash icon to remove a catalog you added. Installed plugins keep working and retain their update sources.
 
 [Missing entries or a catalog error?](./plugins-troubleshooting.md#catalog-problems)
+
+## Choose search keywords
+
+Think of someone who knows what they want to do but doesn’t know your plugin’s name. Choose up to five short, lowercase words or phrases they might type. Use fewer when the name and description already cover the obvious searches.
+
+- Start with the task or object, such as `file history` or `table of contents`.
+- Add a familiar alternative. Someone looking for Decisions might search for `bookmarks`.
+- Reuse the wording of similar plugins where it fits. Include a provider or service only when the plugin has a specific feature for it.
+- Skip filler like `plugin`, `t3` and `best`. Avoid repeating the same word in different forms.
+
+For example, Cache Clock includes this top-level field in `plugin.json`.
+
+```json
+{ "keywords": ["tokens", "context window", "prompt caching", "claude", "expiry"] }
+```
+
+Copy the same field into the plugin’s entry in `marketplace.json`. Desktop searches that index without downloading every manifest. Folder scans without an index and the community website read the manifest directly. Keywords are optional and don’t appear as tags.
+
+Try a keyword that isn’t in your description in **Install plugin → Browse**. Search ignores capitalization and matches phrases in the order typed.
 
 ## Share a plugin
 

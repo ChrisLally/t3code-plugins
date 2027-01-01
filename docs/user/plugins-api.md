@@ -11,7 +11,7 @@ The frontend reads an [Agent Plugins 1.1.0 manifest](https://agent-plugins.org/s
 
 Keep `plugin.json` and the optional review guide `README.md` at the package root. Set `$schema` to the linked schema URL and use a unique lowercase hyphenated `name` of up to 64 characters as the plugin ID. Set `license` to an identifier such as `MIT` to show it on the plugin overview. Link the full license in your README using an absolute HTTPS URL. The preview leaves relative links and embedded images inactive.
 
-Optional metadata includes `displayName`, `description`, `version`, an `https://` `repository` URL for linking to source code, and an author object such as `{"name":"Ada"}`.
+Optional metadata includes `displayName`, `description`, [`keywords`](./plugins-catalog.md#choose-search-keywords), `version`, an `https://` `repository` URL for linking to source code, and an author object such as `{"name":"Ada"}`.
 
 Set `apiVersion: 1` inside `extensions["com.christopherlally.t3code-plugins"]`. Put the entry file and custom artwork in the matching `com.christopherlally.t3code-plugins/` directory. Choose one entry file.
 
