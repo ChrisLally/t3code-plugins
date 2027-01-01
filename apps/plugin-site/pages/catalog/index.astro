@@ -48,7 +48,7 @@ import PluginMark from "../../PluginMark.astro";
       const filter = () => {
         const query = search.value.trim().toLowerCase();
         for (const card of cards) {
-          card.hidden = !(card.dataset.id + " " + card.dataset.id?.replaceAll("-", " ") + " " + card.textContent).toLowerCase().includes(query);
+          card.hidden = !card.dataset.search!.includes(query);
         }
         this.querySelector("p")!.hidden = cards.some(card => !card.hidden);
       };

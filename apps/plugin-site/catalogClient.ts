@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/global-fetch -- The standalone site uses native web APIs without an Effect runtime.
+import { catalogSearchText } from "../web/src/plugins/catalog";
 import type { Plugin, Listing } from "./catalog";
 
 export function mark(element: HTMLElement, plugin: Plugin) {
@@ -38,6 +39,10 @@ export async function populate(root: HTMLElement) {
         card.querySelector("[data-description]")!.textContent = pack.description;
         card.querySelector("small")!.textContent =
           pack.plugins.length + " " + (pack.plugins.length === 1 ? "plugin" : "plugins");
+        card.dataset.search = catalogSearchText(pack.id, pack.title, pack.description, [
+          "pack",
+          card.querySelector("small")!.textContent!,
+        ]);
         packs.before(card);
       }
       packs.remove();
@@ -65,6 +70,11 @@ export async function populate(root: HTMLElement) {
         const permissions = item.querySelector("[data-access]");
         if (permissions) permissions.textContent = plugin.access;
         item.dataset.id = plugin.id;
+        if (item.matches("a, .card"))
+          item.dataset.search = catalogSearchText(plugin.id, plugin.title, plugin.description, [
+            ...(plugin.keywords ?? []),
+            plugin.kind,
+          ]);
         const toggle = item.querySelector("input");
         if (toggle) {
           item.hidden = index >= 3;
