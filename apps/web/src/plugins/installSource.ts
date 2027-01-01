@@ -1,3 +1,4 @@
+import { managerId } from "./managerIdentity";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isAbsolutePath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import {
@@ -373,25 +374,27 @@ export function marketplaceEntries(source: Source, text: string): Choice[] {
   if (!Array.isArray(plugins) || !plugins.length || plugins.length > 1000)
     throw Error("Expected a catalog with 1–1,000 entries.");
   const names = new Set<string>();
-  return plugins.map((plugin) => {
-    const path = typeof plugin?.source === "string" ? plugin.source.replace(/^\.\//, "") : "";
-    if (
-      !validPath.test(path) ||
-      typeof plugin.name !== "string" ||
-      !plugin.name.trim() ||
-      names.has(plugin.name) ||
-      (plugin.description !== undefined && typeof plugin.description !== "string")
-    )
-      throw Error("Invalid or duplicate catalog entry.");
-    names.add(plugin.name);
-    const keywords = parseKeywords(plugin.keywords, `marketplace.json entry "${plugin.name}"`);
-    return {
-      name: plugin.name,
-      description: plugin.description,
-      ...(keywords ? { keywords } : {}),
-      source: { ...childSource(source, path), expectedName: plugin.name },
-    };
-  });
+  return plugins
+    .map((plugin) => {
+      const path = typeof plugin?.source === "string" ? plugin.source.replace(/^\.\//, "") : "";
+      if (
+        !validPath.test(path) ||
+        typeof plugin.name !== "string" ||
+        !plugin.name.trim() ||
+        names.has(plugin.name) ||
+        (plugin.description !== undefined && typeof plugin.description !== "string")
+      )
+        throw Error("Invalid or duplicate catalog entry.");
+      names.add(plugin.name);
+      const keywords = parseKeywords(plugin.keywords, `marketplace.json entry "${plugin.name}"`);
+      return {
+        name: plugin.name,
+        description: plugin.description,
+        ...(keywords ? { keywords } : {}),
+        source: { ...childSource(source, path), expectedName: plugin.name },
+      };
+    })
+    .filter((entry) => entry.name !== managerId);
 }
 
 export async function discoverCatalog(
@@ -433,6 +436,7 @@ export async function discoverCatalog(
           return catalog === undefined ? [] : marketplaceEntries(child, catalog);
         }
         const meta = pluginMetadata(manifest);
+        if (meta.id === managerId) return [];
         if (meta.description !== undefined && typeof meta.description !== "string")
           throw Error("Expected a text description.");
         return [

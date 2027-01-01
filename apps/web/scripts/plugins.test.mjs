@@ -13,6 +13,9 @@ NodeTest.test(
     const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "plugin-root-"));
     t.after(() => NodeFS.rmSync(dir, { recursive: true, force: true }));
     const root = NodePath.join(dir, "repo");
+    const reserved = NodePath.join(dir, "reserved");
+    writePluginFixture(reserved, "plugin-manager");
+    await NodeAssert.rejects(inspect(reserved), /reserved/);
     writePluginFixture(root);
 
     NodeFS.mkdirSync(NodePath.join(root, ".git"));
@@ -122,6 +125,7 @@ NodeTest.test(
       "src/plugins/catalog.ts",
       "src/plugins/package.ts",
       "src/plugins/releaseVersion.ts",
+      "src/plugins/managerIdentity.ts",
     ]) {
       NodeFS.cpSync(new URL("../" + file, import.meta.url), NodePath.join(web, file));
     }

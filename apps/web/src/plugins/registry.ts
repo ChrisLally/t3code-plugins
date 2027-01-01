@@ -1,3 +1,4 @@
+import { assertOrdinary, managerId } from "./managerIdentity";
 import { compatibilityError } from "./releaseVersion";
 import { clientStore, type ClientRecord } from "./clientStore";
 import {
@@ -140,7 +141,7 @@ function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
 }
 // A stalled fetch, module import or storage request must not hold the router indefinitely.
-async function withTimeout<T>(label: string, run: (signal: AbortSignal) => Promise<T>) {
+export async function withTimeout<T>(label: string, run: (signal: AbortSignal) => Promise<T>) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -181,6 +182,7 @@ export async function refreshPlugins() {
     const rejected = new Map<string, ClientRecord>();
     for (const record of records) {
       try {
+        assertOrdinary(record.id);
         const prepared = await prepareSnapshot(record.snapshot);
         if (prepared.item.revision !== record.revision || prepared.item.id !== record.id)
           throw Error("Stored files changed. Reinstall the plugin.");
@@ -190,11 +192,16 @@ export async function refreshPlugins() {
           development.set(record.id, record.development);
         local.set(record.id, prepared);
       } catch (e) {
-        rejected.set(record.id, record);
+        if (record.id !== managerId) rejected.set(record.id, record);
         errors.push(record.id + ": " + message(e));
       }
     }
-    const items = [...catalog.entries, ...Array.from(local.values(), (p) => p.item)];
+    const entries = catalog.entries.filter((entry) => entry.id !== managerId);
+    if (entries.length !== catalog.entries.length)
+      errors.push(
+        "The checkout contains a reserved plugin-manager ID. Rename the conflicting plugin.",
+      );
+    const items = [...entries, ...Array.from(local.values(), (p) => p.item)];
     const rows: Row[] = items.map((item) => {
       const client = local.get(item.id);
       const row = { ...item, clientInstalled: !!client };
@@ -276,6 +283,7 @@ function savedRecord(row: Row): ClientRecord {
 }
 
 async function setDevelopment(row: Row, enabled: boolean) {
+  assertOrdinary(row.id);
   const { catalog, busy, rows } = runtime.state;
   if (!catalog || busy || !rows.includes(row)) throw Error("Refresh plugins and try again.");
   const before = savedRecord(row);
@@ -298,6 +306,7 @@ async function installOnClient(
   const { catalog, rows, busy } = runtime.state;
   if (!catalog || busy) throw Error("Wait for the plugin list to refresh.");
   const { item, snapshot } = prepared;
+  assertOrdinary(item.id);
   const issue = pluginCompatibilityError(item);
   if (issue) throw Error(issue);
   if (rows.some((row) => row.id === item.id && !row.clientInstalled))
@@ -346,6 +355,7 @@ async function installOnClient(
 }
 
 async function removeFromClient(id: string) {
+  assertOrdinary(id);
   const { catalog, busy } = runtime.state;
   if (!catalog || busy) throw Error("Wait for the plugin list to refresh.");
   const current = runtime.state.rows.find((row) => row.id === id && row.clientInstalled);
@@ -357,6 +367,7 @@ async function removeFromClient(id: string) {
 }
 
 export async function togglePlugin(row: Row) {
+  assertOrdinary(row.id);
   if (!runtime.state.catalog || runtime.state.busy || !runtime.state.rows.includes(row)) return;
   const issue = pluginCompatibilityError(row);
   if (!row.enabled && issue) throw Error(issue);
@@ -383,8 +394,13 @@ function requireClientCopy(id: string, revision: string) {
 export const pluginManagement = {
   read: readPluginPackage,
   installedCopy: readClientSnapshot,
-  inspect: inspectSource,
+  async inspect(...args: Parameters<typeof inspectSource>) {
+    const result = await inspectSource(...args);
+    if (!Array.isArray(result)) assertOrdinary(result.item.id);
+    return result;
+  },
   async proposeEdit(id: string, revision: string, path: string, text: string) {
+    assertOrdinary(id);
     return prepareLocalEdit(requireClientCopy(id, revision), path, text);
   },
   setDevelopment,

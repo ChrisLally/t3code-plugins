@@ -85,6 +85,10 @@ export async function activateSnapshot(
     };
   const modules = item.hostModules ? await exposeHostModules() : {};
   checkImports(item, code, modules);
+  return activateFactory(await readFactory(code, signal), item);
+}
+
+export async function readFactory(code: string, signal: AbortSignal) {
   signal.throwIfAborted();
   const event = randomUUID();
   const script = document.createElement("script");
@@ -105,7 +109,7 @@ export async function activateSnapshot(
       document.head.append(script);
     });
     signal.throwIfAborted();
-    return activateFactory(factory, item);
+    return factory;
   } finally {
     controller.abort();
     script.remove();
