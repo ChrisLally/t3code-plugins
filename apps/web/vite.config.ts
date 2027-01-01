@@ -593,6 +593,7 @@ export default defineConfig(({ command, mode }) => {
       emptyOutDir: true,
       manifest: true,
       sourcemap: buildSourcemap,
+      reportCompressedSize: !process.env.VITE_PLUGINS_RELEASE,
       ...(builtDev ? { watch: { exclude: rolldownWatchExclude } } : {}),
       rolldownOptions: {
         input: ["index.html", "epub-preview.html"],
