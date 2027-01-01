@@ -10,6 +10,8 @@ import { installation, runningVersion } from "./frontendUpdates";
 const key = "t3code-plugins:restart";
 const maxAge = 5 * 60_000;
 
+type SavedRestart = { savedAt: number; localVersion: string | null; frontendVersion?: string };
+
 export type RestartTarget = Pick<DesktopUpdateState, "currentVersion" | "channel"> & {
   desktop: string;
   frontend: string;
@@ -29,7 +31,7 @@ export function cancelRestart() {
 export function takeRestart(
   storage: Pick<Storage, "getItem" | "removeItem">,
   now: number,
-  saved: { savedAt: number; localVersion: string | null; frontendVersion?: string } | null,
+  saved: SavedRestart | null,
   reload: boolean,
 ): RestartTarget | null {
   const raw = storage.getItem(key);
@@ -89,4 +91,52 @@ export async function resumeRestart(
     throw Error(
       getDesktopUpdateActionError(result, target.desktop) || "Desktop could not restart.",
     );
+}
+
+let resuming = false;
+
+// Defer T3's normal launch notice only while the approved Desktop restart is in flight.
+export function resumeFrontendRestart(
+  saved: SavedRestart | null,
+  report: (failure?: string) => void,
+) {
+  if (resuming) return;
+  let target;
+  try {
+    target =
+      window.sessionStorage &&
+      takeRestart(
+        window.sessionStorage,
+        Date.now(),
+        saved,
+        (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)
+          ?.type === "reload",
+      );
+  } catch {
+    return report(
+      saved?.frontendVersion
+        ? "Could not verify restart approval. Finish updating from the sidebar."
+        : undefined,
+    );
+  }
+  const bridge = window.desktopBridge;
+  if (!target || !bridge) return report();
+  // Leave T3's result intact for the native relaunch. Never replay approval.
+  resuming = true;
+  void resumeRestart(bridge, target).catch((error) => {
+    resuming = false;
+    report(
+      (error instanceof Error ? error.message : "Desktop restart failed.") +
+        " Check for updates again.",
+    );
+  });
+}
+
+export function restartFailures(saved: SavedRestart, appVersion: string, failure?: string) {
+  const failures = failure ? [failure] : [];
+  if (saved.frontendVersion && saved.frontendVersion !== runningVersion)
+    failures.push("The approved plugins frontend is not running. Check Settings → About.");
+  if (!failure && saved.frontendVersion && saved.localVersion && saved.localVersion !== appVersion)
+    failures.push("Desktop has not restarted on the approved release. Check Settings → About.");
+  return failures;
 }

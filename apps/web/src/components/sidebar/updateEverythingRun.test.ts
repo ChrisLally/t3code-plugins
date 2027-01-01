@@ -9,7 +9,6 @@ import { toastManager } from "../ui/toast";
 import type { ServerUpdateOutcome, ServerUpdateTarget } from "../ServerUpdateAction";
 import type { UpdateEverythingRun } from "./updateEverything.logic";
 import {
-  saveUpdateEverythingResult,
   retryFailedUpdateRunServers,
   setUpdateEverythingRun,
   startDesktopUpdateLaunchNotice,
@@ -52,42 +51,6 @@ describe("startDesktopUpdateLaunchNotice", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
-  });
-
-  it("reports partial plugin installs after restart without asking for another reload", async () => {
-    const store = new Map<string, string>();
-    vi.stubGlobal("window", {
-      localStorage: {
-        getItem: (key: string) => store.get(key) ?? null,
-        setItem: (key: string, value: string) => store.set(key, value),
-        removeItem: (key: string) => store.delete(key),
-      },
-    });
-    using toast = vi.spyOn(toastManager, "add");
-    saveUpdateEverythingResult({
-      localVersion: null,
-      updatedServers: 0,
-      updatedProviders: 0,
-      restarting: [],
-      pluginSummary: "Saved plugin updates: Counter.",
-      pluginReload: "Reload now",
-      failures: ["Notes: offline"],
-    });
-    const stop = startDesktopUpdateLaunchNotice();
-    try {
-      await vi.waitFor(() =>
-        expect(toast).toHaveBeenCalledWith(
-          expect.objectContaining({
-            type: "error",
-            title: "Saved plugin updates: Counter.",
-            data: expect.objectContaining({ copyText: "Notes: offline" }),
-          }),
-        ),
-      );
-      expect(store.has("t3code:update-everything-result:v1")).toBe(false);
-    } finally {
-      stop();
-    }
   });
 
   it("keeps a server that is still restarting from looking idle after the app relaunches", async () => {

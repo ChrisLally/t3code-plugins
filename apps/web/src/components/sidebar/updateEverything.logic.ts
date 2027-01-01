@@ -730,8 +730,6 @@ export const RUN_STATUS_LABELS: Record<UpdateRunMachineStatus, string> = {
 };
 
 export interface UpdateEverythingResult {
-  readonly pluginSummary?: string | undefined;
-  readonly pluginReload?: string | undefined;
   readonly localVersion: string | null;
   readonly updatedServers: number;
   readonly updatedProviders: number;
@@ -742,8 +740,6 @@ export interface UpdateEverythingResult {
 export function collectUpdateEverythingResult(
   input: {
     readonly localVersion: string | null;
-    readonly pluginSummary?: string | undefined;
-    readonly pluginReload?: string | undefined;
     readonly localFailures: ReadonlyArray<string>;
     readonly servers: ReadonlyArray<{
       readonly label: string;
@@ -754,8 +750,6 @@ export function collectUpdateEverythingResult(
   m: M,
 ): UpdateEverythingResult {
   return {
-    ...(input.pluginSummary ? { pluginSummary: input.pluginSummary } : {}),
-    ...(input.pluginReload ? { pluginReload: input.pluginReload } : {}),
     localVersion: input.localVersion,
     updatedServers: input.servers.filter(({ outcome }) => outcome.status === "updated").length,
     updatedProviders: countUpdatedProviders(input.providers),
@@ -803,25 +797,18 @@ export function getUpdateEverythingToastView(
             )}`,
           ),
         ];
-  const title = updated ?? result.pluginSummary;
-  const details = [
-    ...(updated && result.pluginSummary ? [result.pluginSummary] : []),
-    ...result.failures,
-    ...restarting,
-    ...(result.pluginReload ? [result.pluginReload] : []),
-  ];
   if (result.failures.length === 0) {
-    if (!title) return null;
+    if (updated === null) return null;
     return {
       type: "success",
-      title,
-      ...(details.length === 0 ? {} : { description: details.join("\n") }),
+      title: updated,
+      ...(restarting.length === 0 ? {} : { description: restarting.join("\n") }),
     };
   }
   return {
     type: "error",
-    title: title ?? m(msg("Update failed")),
-    description: details.join("\n"),
+    title: updated === null ? m(msg("Update failed")) : updated,
+    description: [...result.failures, ...restarting].join("\n"),
   };
 }
 

@@ -49,7 +49,8 @@ import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
-import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
+import { SidebarUpdatePillWithPlugins } from "~/plugins/SidebarUpdatePillWithPlugins";
+import { SidebarUpdateArchitectureWarning } from "./SidebarUpdatePill";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { PluginSidebarFooter } from "~/plugins/host";
@@ -374,7 +375,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       )}
       <SidebarThreadUndoNotice />
       <SidebarHostPressureWarning />
-      <SidebarUpdatePill />
+      <SidebarUpdatePillWithPlugins />
     </SidebarMenu>
   );
 });

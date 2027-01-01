@@ -15,7 +15,7 @@ export function pluginUpdatePresentation(
   };
 }
 
-export function useSidebarPluginUpdates(otherUpdates: string | null, hasOtherUpdates: boolean) {
+export function useSidebarPluginUpdates() {
   const { available, included, failures } = usePluginUpdates();
   const manual = available.filter((offer) => !included.includes(offer));
   const notes: string[] = [];
@@ -32,12 +32,13 @@ export function useSidebarPluginUpdates(otherUpdates: string | null, hasOtherUpd
   if (failures.length)
     notes.push("Could not check some plugins. See Settings → Plugins for details.");
   return {
-    ...pluginUpdatePresentation(
-      available.map((o) => o.name),
-      !!included.length,
-      otherUpdates,
-      hasOtherUpdates,
-    ),
+    presentation: (otherUpdates: string | null, hasOtherUpdates: boolean) =>
+      pluginUpdatePresentation(
+        available.map((o) => o.name),
+        !!included.length,
+        otherUpdates,
+        hasOtherUpdates,
+      ),
     available: available.length > 0,
     included: included.length > 0,
     review: manual.length > 0,

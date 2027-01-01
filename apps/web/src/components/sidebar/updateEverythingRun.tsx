@@ -1,5 +1,5 @@
-import { runningVersion } from "~/plugins/frontendUpdates";
-import { resumeRestart, takeRestart } from "~/plugins/frontendRestart";
+import { resumeFrontendRestart, restartFailures } from "~/plugins/frontendRestart";
+import { type CombinedResult, withPluginResult } from "~/plugins/pluginUpdateResult";
 import { useAtomValue } from "@effect/atom-react";
 import { AVAILABLE_CONNECTION_STATE } from "@t3tools/client-runtime/connection";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -37,7 +37,6 @@ import {
   getUpdateEverythingToastView,
   isServerUpdateHandedOff,
   type RestoredRetry,
-  type UpdateEverythingResult,
   type UpdateEverythingRun,
   type UpdateRunMachine,
 } from "./updateEverything.logic";
@@ -242,10 +241,7 @@ const SavedResult = Schema.Struct({
 });
 const decodeSavedResult = Schema.decodeUnknownOption(Schema.fromJsonString(SavedResult));
 
-export function saveUpdateEverythingResult(
-  result: UpdateEverythingResult,
-  frontendVersion?: string,
-) {
+export function saveUpdateEverythingResult(result: CombinedResult, frontendVersion?: string) {
   const savedAt = Date.now();
   const run = appAtomRegistry.get(updateEverythingRunAtom);
   const handedOff = (run?.machines ?? []).flatMap((machine): HandedOffServer[] => {
@@ -331,11 +327,15 @@ function formatUpdateEverythingToastDescription(text: string) {
 }
 
 export function showUpdateEverythingResult(
-  result: UpdateEverythingResult,
+  result: CombinedResult,
   m: M,
   appVersion: string = APP_VERSION,
 ): void {
-  const view = getUpdateEverythingToastView(result, appVersion, m);
+  const view = withPluginResult(
+    getUpdateEverythingToastView(result, appVersion, m),
+    result,
+    appVersion,
+  );
   if (!view) return;
   toastManager.add(
     stackedThreadToast({
@@ -471,26 +471,15 @@ function followHandedOffServers(
   }
 }
 
-let resuming = false;
-function restoreResult(m: M) {
-  if (resuming) return;
+/** Reports, once per launch, how the update run that restarted the app ended. */
+export function startDesktopUpdateLaunchNotice(m: M = mSource): () => void {
   const saved = readSavedUpdateEverythingResult();
-  const report = (failure?: string) => {
+  resumeFrontendRestart(saved, (failure) => {
     clearSavedUpdateEverythingResult();
     if (!saved) return;
     const handedOff = saved.handedOff ?? [];
-    const failures = [...saved.failures];
-    if (failure) failures.push(failure);
-    if (saved.frontendVersion && saved.frontendVersion !== runningVersion)
-      failures.push("The approved plugins frontend is not running. Check Settings → About.");
     void readRunningAppVersion(window.desktopBridge).then((appVersion) => {
-      if (
-        !failure &&
-        saved.frontendVersion &&
-        saved.localVersion &&
-        saved.localVersion !== appVersion
-      )
-        failures.push("Desktop has not restarted on the approved release. Check Settings → About.");
+      const failures = [...saved.failures, ...restartFailures(saved, appVersion, failure)];
       showUpdateEverythingResult(
         { ...saved, failures, restarting: handedOff.map((server) => server.label) },
         m,
@@ -498,41 +487,7 @@ function restoreResult(m: M) {
       );
     });
     followHandedOffServers(handedOff, saved.trackSwitch === true, m);
-  };
-  let target;
-  try {
-    target =
-      window.sessionStorage &&
-      takeRestart(
-        window.sessionStorage,
-        Date.now(),
-        saved,
-        (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)
-          ?.type === "reload",
-      );
-  } catch {
-    return report(
-      saved?.frontendVersion
-        ? "Could not verify restart approval. Finish updating from the sidebar."
-        : undefined,
-    );
-  }
-  const bridge = window.desktopBridge;
-  if (!target || !bridge) return report();
-  // Leave T3's result intact for the native relaunch. Never replay approval.
-  resuming = true;
-  void resumeRestart(bridge, target).catch((error) => {
-    resuming = false;
-    report(
-      (error instanceof Error ? error.message : "Desktop restart failed.") +
-        " Check for updates again.",
-    );
   });
-}
-
-/** Reports, once per launch, how the update run that restarted the app ended. */
-export function startDesktopUpdateLaunchNotice(m: M = mSource): () => void {
-  restoreResult(m);
 
   let notifiedNotAppliedVersion: string | null = null;
   return appAtomRegistry.subscribe(
