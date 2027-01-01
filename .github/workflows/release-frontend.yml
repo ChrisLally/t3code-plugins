@@ -1,0 +1,36 @@
+name: Release plugins frontend
+on: workflow_dispatch
+permissions: {}
+concurrency: frontend-release
+
+jobs:
+  trigger:
+    if: github.repository == 'ChrisLally/t3code-plugins' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger Cloudflare Workers Build
+        env:
+          DEPLOY_HOOK: ${{ secrets.CF_RELEASE_DEPLOY_HOOK }}
+        run: |
+          if [[ -z $DEPLOY_HOOK ]]; then
+            echo "CF_RELEASE_DEPLOY_HOOK secret is not configured." >&2
+            exit 1
+          fi
+          if [[ $DEPLOY_HOOK != https://api.cloudflare.com/client/v4/* ]]; then
+            echo "CF_RELEASE_DEPLOY_HOOK must be a Cloudflare API deploy hook URL." >&2
+            exit 1
+          fi
+          response=$(curl -fsS -X POST "$DEPLOY_HOOK")
+          if [[ -n $response ]]; then
+            echo "$response" | jq -e '.success == true' >/dev/null || {
+              echo "$response" | jq -r '.errors // .' >&2
+              exit 1
+            }
+            build_uuid=$(echo "$response" | jq -r '.result.build_uuid // empty')
+            if [[ -n $build_uuid ]]; then
+              echo "Triggered Cloudflare build: $build_uuid"
+              exit 0
+            fi
+          fi
+          echo "Triggered Cloudflare build."
