@@ -37,6 +37,12 @@ Drag a plugin shortcut in the sidebar, or right-click it and choose **Move to st
 
 Your choices are saved on this device. Resetting **Navigation entries** in **Settings → General** clears remembered shortcuts and their order.
 
+## Change a plugin’s logo
+
+Open **Settings → Plugins → your plugin** and click its logo. You can choose an icon, emoji or monogram, upload an image, or use one of the plugin’s view icons. **Reset to default** brings back the author’s logo.
+
+Your logo shows in the installed list, on the plugin’s page and on views without their own icon. It’s saved on this device. Catalogs and reviews keep the author’s logo so you can recognize what you’re installing.
+
 ## Update Plugin Manager
 
 Plugin Manager is the first row under **Settings → Plugins → Installed plugins**. It is always enabled. Its **Source** column says **Built-in** while it runs the copy included with the frontend. Open the row for details. Its **Settings** tab lets you [choose a default catalog](./plugins-catalog.md#choose-the-default-catalog) and [schedule update checks](#check-for-updates-automatically).
