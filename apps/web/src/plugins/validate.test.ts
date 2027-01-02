@@ -108,8 +108,16 @@ it("rejects unsupported placements and obsolete contributions", () => {
   const image = "data:image/png;base64,AA==";
   for (const icon of ["git-branch", () => null, { src: image }, { mask: image }])
     check({ views: [{ ...view, icon }] });
+  const { places: _, ...anywhere } = view;
+  for (const sidebarOpens of ["panel", "dialog"])
+    check({
+      views: [{ ...anywhere, dialogSize: "wide", defaults: { panel: true, sidebarOpens } }],
+    });
   for (const invalid of [
     { places: [] },
+    { places: null },
+    { places: "panel" },
+    { places: ["window"] },
     { places: ["panel", "panel"] },
     { defaults: { panel: true } },
     { defaults: { sidebarOpens: "panel" } },

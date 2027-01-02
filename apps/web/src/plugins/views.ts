@@ -14,7 +14,8 @@ import {
   pluginSnapshot,
   subscribe as subscribePlugins,
 } from "./registry";
-import type { FrontendPlugin, ViewPlace } from "./types";
+import type { FrontendPlugin, PluginView, ViewPlace } from "./types";
+import { viewPlaces } from "./validate";
 
 export type PluginSurfaceId = `plugin:${string}/${string}`;
 const choicesSchema = Schema.Record(
@@ -53,6 +54,9 @@ export function updateViewChoice(id: PluginSurfaceId, patch: Choices[string]) {
   );
 }
 
+type ResolvedView = PluginView & { readonly places: readonly ViewPlace[] };
+
+/** The only reader of raw views. Everything else, including Plugin Manager, needs `places` set. */
 export function pluginViews(plugin: FrontendPlugin) {
   const html = plugin.htmlSurface;
   return html
@@ -61,12 +65,14 @@ export function pluginViews(plugin: FrontendPlugin) {
           ...html,
           id: "main",
           needsChat: false,
-          places: ["panel", "dialog"] as readonly ViewPlace[],
+          places: viewPlaces,
           defaults: undefined,
           icon: undefined,
         },
       ]
-    : (plugin.contribute?.views ?? []);
+    : (plugin.contribute?.views ?? []).map((view) =>
+        view.places ? (view as ResolvedView) : { ...view, places: viewPlaces },
+      );
 }
 export function viewOptions(plugin: FrontendPlugin, choices: Choices) {
   return pluginViews(plugin).map((view) => {

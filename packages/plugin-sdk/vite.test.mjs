@@ -216,11 +216,12 @@ function preview(contribute, context) {
 }
 
 NodeTest.test(
-  "Thread details previews only compact views and needs a chat even for a global view",
+  "Thread details previews only compact views, and like panels needs a chat even for a global view",
   () => {
     const views = [
       { id: "first", title: "First", places: ["panel"], Component: "full" },
       { id: "second", title: "Second", places: ["dialog"], ThreadDetails: "compact" },
+      { id: "third", title: "Third", Component: "full" },
     ];
     const chat = { environmentId: "local", threadId: "thread", workspaceRoot: "/work" };
     const page = preview({ views }, chat);
@@ -228,6 +229,8 @@ NodeTest.test(
       "First · panel",
       "Second · dialog",
       "Second · Thread details",
+      "Third · panel",
+      "Third · dialog",
     ]);
     NodeAssert.equal(page.rendered.type, "full");
     const card = page.select(2);
@@ -235,7 +238,9 @@ NodeTest.test(
     NodeAssert.equal(card.children[0].children[0], "Second");
     NodeAssert.equal(card.children[1].type, "compact");
     NodeAssert.deepEqual({ ...card.children[1].props }, chat);
-    NodeAssert.equal(preview({ views }, null).select(2), "This view requires a preview chat.");
+    const withoutChat = preview({ views }, null);
+    for (const index of [2, 3])
+      NodeAssert.equal(withoutChat.select(index), "This view requires a preview chat.");
   },
 );
 

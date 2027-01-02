@@ -1,5 +1,8 @@
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
-import type { PluginToolsTab, FrontendPlugin } from "./types";
+import type { PluginToolsTab, FrontendPlugin, ViewPlace } from "./types";
+
+/** Every place a view can open, and what a view supports when it leaves out `places`. */
+export const viewPlaces: readonly ViewPlace[] = Object.freeze<ViewPlace[]>(["panel", "dialog"]);
 
 function isViewIcon(icon: unknown) {
   if (typeof icon === "function") return true;
@@ -132,7 +135,7 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
       throw Error(`Invalid views in "${plugin.id}".`);
     for (const view of views ?? []) {
       claimContribution("views", plugin.id, view?.id);
-      const { places, defaults, icon, dialogSize } = view;
+      const { places = viewPlaces, defaults, icon, dialogSize } = view;
       if (
         typeof view.title !== "string" ||
         !view.title.trim() ||
@@ -143,7 +146,7 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
         !Array.isArray(places) ||
         !places.length ||
         new Set(places).size !== places.length ||
-        places.some((place: string) => place !== "panel" && place !== "dialog") ||
+        places.some((place) => !viewPlaces.includes(place)) ||
         (dialogSize !== undefined && (dialogSize !== "wide" || !places.includes("dialog"))) ||
         (defaults !== undefined &&
           (!defaults ||

@@ -491,7 +491,7 @@ const root = createRoot(container);
 const picker = document.createElement("select");
 picker.setAttribute("aria-label","Preview view and container");
 const options = views.flatMap(view => {
- const places = ["panel","dialog"].filter(place=>view.places.includes(place));
+ const places = ["panel","dialog"].filter(place=>view.places===undefined || view.places.includes(place));
  if(view.ThreadDetails) places.push("Thread details");
  return places.map(place=>({view,place}));
 });
@@ -550,7 +550,7 @@ function render(){
  document.title=tab.textContent+" · Plugin preview";
  if(!view) return root.render(React.createElement(ComposerPreview,{draft:place==="Draft",key:place}));
  const props={chat,place,active:true,key:view.id+place};
- if((view.needsChat || place==="Thread details") && !chat) return root.render("This view requires a preview chat.");
+ if((view.needsChat || place!=="dialog") && !chat) return root.render("This view requires a preview chat.");
  if(place==="Thread details"){
    const {environmentId,threadId,workspaceRoot}=chat;
    return root.render(React.createElement("section",{className:"__t3_details",key:view.id},

@@ -180,10 +180,12 @@ export interface PluginView {
   readonly ThreadDetails?: ComponentType<
     Pick<PluginChat, "environmentId" | "threadId" | "workspaceRoot">
   >;
-  readonly places: readonly ViewPlace[];
+  /** Where the view can open. Leave it out to support both, or list only the places that work. */
+  readonly places?: readonly ViewPlace[];
   readonly needsChat: boolean;
-  /** Opens the dialog at the larger size HTML plugins use. Needs "dialog" in `places`. */
+  /** Opens the dialog at the larger size HTML plugins use. Needs dialog support. */
   readonly dialogSize?: "wide";
+  /** Suggestions for where the view starts. Users can change them. */
   readonly defaults?: {
     readonly panel?: boolean;
     readonly sidebar?: boolean;

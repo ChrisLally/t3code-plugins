@@ -101,6 +101,21 @@ it("keeps panel shortcuts independent of the add menu and place order", () => {
   ).toBeUndefined();
   expect(pluginSurfaces.pluginSurface(id, [], choices)).toBeUndefined();
 });
+it("lets a view without places open in the panel or a dialog", () => {
+  const view = { id: "log", title: "Log", needsChat: true, Component: () => null };
+  const plugin = { id: "tabs", contribute: { views: [view] } };
+  const id = "plugin:tabs/log";
+  expect(pluginSurfaces.viewOptions(plugin, {})[0]).toMatchObject({
+    view: { ...view, places: ["panel", "dialog"] },
+    panel: true,
+    sidebar: false,
+    sidebarOpens: "panel",
+  });
+  expect(pluginSurfaces.pluginSurface(id, [plugin], {})?.places).toEqual(["panel", "dialog"]);
+  expect(
+    pluginSurfaces.viewOptions(plugin, { [id]: { sidebarOpens: "dialog" } })[0]?.sidebarOpens,
+  ).toBe("dialog");
+});
 it("retains explicit sidebar choices until reset and preserves other view settings", () => {
   const shared = {
     title: "Demo",
