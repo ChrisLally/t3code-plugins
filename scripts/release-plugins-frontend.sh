@@ -34,6 +34,14 @@ if [[ ! ${previous#frontend-} =~ ^v0\.0\.0-([0-9]{8})\.([0-9]+)$ ]]; then
 fi
 day=${BASH_REMATCH[1]}
 number=${BASH_REMATCH[2]}
+if [[ $publish ]]; then
+  # Checkouts may skip tags when fetching, and GitHub creates release tags remotely.
+  git fetch --quiet "https://github.com/$repo.git" "refs/tags/$previous:refs/tags/$previous"
+  if ! git merge-base --is-ancestor "$previous" "$sha"; then
+    echo "The latest release $previous is not an ancestor of $sha." >&2
+    exit 1
+  fi
+fi
 today=$(date -u +%Y%m%d)
 if [[ $today < $day ]]; then
   echo "The latest release is ahead of the local UTC date." >&2
@@ -114,7 +122,6 @@ if [[ -z $publish ]]; then
   exit 0
 fi
 timed "Recheck main" check_main
-git merge-base --is-ancestor "$previous" "$sha"
 current=$(timed "Recheck latest release" latest)
 if [[ $current != "$previous" ]]; then
   echo "Latest release changed during the build. Run again." >&2
