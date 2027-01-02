@@ -2,12 +2,8 @@ import { createElement, lazy, Suspense } from "react";
 import type { PluginView } from "./types";
 
 // Every Lucide icon shares one chunk with T3's project icons. Load it only when a name is used.
-const loadLucide = () => import("~/lib/lucideIconByName");
-
-export const loadLucideIconNames = () => loadLucide().then((lucide) => lucide.lucideIconNames);
-
 const LucideByName = lazy(async () => {
-  const { lucideIconByName } = await loadLucide();
+  const { lucideIconByName } = await import("~/lib/lucideIconByName");
   return {
     default: function LucideByName({ name, className }: { name: string; className: string }) {
       const icon = lucideIconByName(name);
@@ -17,18 +13,7 @@ const LucideByName = lazy(async () => {
   };
 });
 
-/** Throws for an unknown name, so render it inside an error boundary. */
-export function LucideIcon({ name, className }: { name: string; className: string }) {
-  return (
-    // Hold the icon's space so labels don't move when it loads.
-    <Suspense
-      fallback={<span aria-hidden className={className} style={{ display: "inline-block" }} />}
-    >
-      <LucideByName name={name} className={className} />
-    </Suspense>
-  );
-}
-
+/** Throws for an unknown Lucide name, so render it inside an error boundary. */
 export function PluginViewIcon({
   icon,
   className,
@@ -36,7 +21,15 @@ export function PluginViewIcon({
   icon: NonNullable<PluginView["icon"]>;
   className: string;
 }) {
-  if (typeof icon === "string") return <LucideIcon name={icon} className={className} />;
+  if (typeof icon === "string")
+    return (
+      // Hold the icon's space so labels don't move when it loads.
+      <Suspense
+        fallback={<span aria-hidden className={className} style={{ display: "inline-block" }} />}
+      >
+        <LucideByName name={icon} className={className} />
+      </Suspense>
+    );
   if ("src" in icon)
     return <img src={icon.src} alt="" className={className} style={{ objectFit: "contain" }} />;
   if ("mask" in icon)
