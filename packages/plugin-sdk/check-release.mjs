@@ -85,6 +85,10 @@ import { Button, type ButtonProps } from "~/components/ui/button";
 import { Table, TableCell } from "~/components/ui/table";
 import { QRCodeSvg } from "~/components/ui/qr-code";
 import { toastManager } from "~/components/ui/toast";
+import type { PluginView } from "t3code-plugins-sdk/types";
+const icon: PluginView["icon"] = "palette";
+// @ts-expect-error misspelled Lucide names should fail this check
+const typo: PluginView["icon"] = "pallete";
 const props: ButtonProps = {variant:"outline",size:"sm"};
 <Button {...props}>Save</Button>;
 <Table><tbody><tr><TableCell colSpan={2}>OK</TableCell></tr></tbody></Table>;

@@ -7,11 +7,13 @@ import * as NodeVM from "node:vm";
 import { build } from "vite-plus";
 import { t3Plugin } from "./vite.mjs";
 
-async function compile(t, source, options = {}) {
+async function compile(t, source, options = {}, files = {}) {
   const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-plugin-vite-"));
   t.after(() => NodeFS.rmSync(root, { recursive: true, force: true }));
   NodeFS.mkdirSync(NodePath.join(root, "src"));
   NodeFS.writeFileSync(NodePath.join(root, "src/entry.ts"), source);
+  for (const [name, content] of Object.entries(files))
+    NodeFS.writeFileSync(NodePath.join(root, "src", name), content);
   NodeFS.writeFileSync(
     NodePath.join(root, "src/bridge.ts"),
     'export { Table as Grid, TableRow } from "~/components/ui/table";',
@@ -259,3 +261,18 @@ NodeTest.test(
     );
   },
 );
+
+NodeTest.test("image imports for view icons stay inside index.js", async (t) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M1 1h${"1".repeat(6000)}"/></svg>`;
+  const png = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(8000, 1)]);
+  const code = await compile(
+    t,
+    `import mark from "./mark.svg"; import photo from "./photo.png";
+     export default () => [{ mask: mark }, { src: photo }];`,
+    {},
+    { "mark.svg": svg, "photo.png": png },
+  );
+  const [{ mask }, { src }] = (await evaluate(code)).default();
+  NodeAssert.match(mask, /^data:image\/svg\+xml[;,]/);
+  NodeAssert.equal(src, "data:image/png;base64," + png.toString("base64"));
+});
