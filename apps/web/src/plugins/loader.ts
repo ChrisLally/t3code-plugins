@@ -1,4 +1,3 @@
-import { randomUUID } from "~/lib/utils";
 import * as React from "react";
 import type { FrontendPlugin, PluginActivateContext } from "./types";
 import { jsEntry, type Installed } from "./catalog";
@@ -90,7 +89,8 @@ export async function activateSnapshot(
 
 export async function readFactory(code: string, signal: AbortSignal) {
   signal.throwIfAborted();
-  const event = randomUUID();
+  // ~/lib/utils has a UUID helper, but importing it loads the whole composer into every registry test.
+  const event = "plugin-" + crypto.getRandomValues(new Uint32Array(4)).join("-");
   const script = document.createElement("script");
   script.type = "module";
   // Desktop permits inline modules but blocks blob imports. Register the named factory
