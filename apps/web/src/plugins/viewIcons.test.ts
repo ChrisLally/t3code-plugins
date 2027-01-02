@@ -16,12 +16,13 @@ function stubStorage() {
 }
 afterEach(() => vi.unstubAllGlobals());
 
-it("saves and resets one view's icon without changing the others", () => {
+it("saves and resets one icon without changing the plugin's logo or other views", () => {
   const { saved } = stubStorage();
   saveViewIconChoice("desktop", "plugin:a/main", icon);
   saveViewIconChoice("desktop", "plugin:a/help", { kind: "view", view: "main" });
+  saveViewIconChoice("desktop", "a", icon);
   saveViewIconChoice("desktop", "plugin:a/main", null);
-  expect(saved()).toEqual({ "plugin:a/help": { kind: "view", view: "main" } });
+  expect(saved()).toEqual({ a: icon, "plugin:a/help": { kind: "view", view: "main" } });
 });
 
 it("reports an icon the browser refused to store and keeps the previous one", () => {

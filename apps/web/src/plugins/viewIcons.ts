@@ -8,7 +8,6 @@ import {
 } from "~/hooks/useLocalStorage";
 import { createCanvas, encodeCanvasOnThisThread } from "~/lib/imageCanvas";
 import { readFileAsDataUrl } from "~/lib/imageCompression";
-import type { PluginSurfaceId } from "./views";
 
 /** T3's project icon dialog. It brings in every Lucide icon, so load it when someone opens it. */
 export const IconPickerDialog = lazy(() =>
@@ -32,7 +31,8 @@ const noChoices: Choices = {};
 const choicesKey = (installation: string | undefined) =>
   `frontend.plugins.viewIcons.${installation}`;
 
-export function useViewIconChoice(installation: string | undefined, id: PluginSurfaceId) {
+/** `id` is a view's surface ID, or a plugin's ID for its logo. */
+export function useViewIconChoice(installation: string | undefined, id: string) {
   const [choices] = useLocalStorage(choicesKey(installation), noChoices, choicesSchema);
   return choices[id];
 }
@@ -40,7 +40,7 @@ export function useViewIconChoice(installation: string | undefined, id: PluginSu
 /** `null` goes back to the automatic icon. */
 export function saveViewIconChoice(
   installation: string,
-  id: PluginSurfaceId,
+  id: string,
   choice: ViewIconChoice | null,
 ) {
   const key = choicesKey(installation);
