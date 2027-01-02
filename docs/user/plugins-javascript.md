@@ -147,7 +147,20 @@ export default function activate({ React }) {
 
 For an optional **Thread details** placement, add a `ThreadDetails` React component to a view alongside `Component`. It receives `{ environmentId, threadId, workspaceRoot }` for the saved thread shown on the card. Return an HTML element for visible content (wrap plain text in a span) or `null` to hide the entire section. The host supplies the view title and scrolls content taller than 10rem. The section always sits below T3 Code’s items. It starts off and is independent of `places` and the sidebar shortcut. Users can turn it on or off in the plugin’s view settings or the Thread details menu. **Reset to default** in that menu leaves plugin sections unchanged.
 
-Use a stable lowercase ID with digits or hyphens. A view can supply an `icon` component or inherit the plugin logo. List each supported container once in `places`. Panel support puts a view in the add menu by default. Dialog-only views start in the sidebar. Set individual `defaults` to override these choices. A sidebar shortcut opens the panel when supported unless you specify `sidebarOpens`. It can open a tab even when the view is hidden from the add menu.
+Use a stable lowercase ID with digits or hyphens. List each supported container once in `places`. Panel support puts a view in the add menu by default. Dialog-only views start in the sidebar. Set individual `defaults` to override these choices. A sidebar shortcut opens the panel when supported unless you specify `sidebarOpens`. It can open a tab even when the view is hidden from the add menu.
+
+Set a view’s `icon` to a [Lucide](https://lucide.dev/icons) name such as `"palette"`. T3 Code already includes the icons, so your plugin doesn’t bundle them. Annotate your factory with `FrontendPlugin` to autocomplete names and catch typos when you type-check. Without an `icon`, the view uses the plugin’s logo. Users can choose a different icon in the plugin’s settings.
+
+For your own artwork, import a PNG or SVG with the [Plugin SDK](./plugins-sdk.md). The build puts the image inside your plugin.
+
+```ts
+import logo from "./logo.svg";
+
+// In the view
+icon: { mask: logo },
+```
+
+Use `mask` for a single-color shape that follows the text color, or `src` to keep the image’s colors. For TypeScript, add `vite/client` to `types` so it recognizes image imports. You can also pass a React component that accepts `className`. Lucide names and images need frontend `0.0.0-20270102.31` or newer, so set [`minFrontendVersion`](./plugins-api.md#package-files) to match.
 
 Set `dialogSize: "wide"` on a view that supports `"dialog"` when it needs more room, such as an image gallery. The wide dialog has a fixed height, so let your content scroll inside it.
 

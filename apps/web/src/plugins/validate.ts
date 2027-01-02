@@ -1,6 +1,21 @@
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import type { PluginToolsTab, FrontendPlugin } from "./types";
 
+function isViewIcon(icon: unknown) {
+  if (typeof icon === "function") return true;
+  // The full list loads on demand, so an unknown name fails when it renders.
+  if (typeof icon === "string") return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(icon);
+  if (!icon || typeof icon !== "object") return false;
+  if ("$$typeof" in icon) return true;
+  const [[kind, image] = [], ...extra] = Object.entries(icon);
+  return (
+    !extra.length &&
+    (kind === "src" || kind === "mask") &&
+    typeof image === "string" &&
+    /^data:image\/(png|svg\+xml|jpeg|webp)[;,]/.test(image)
+  );
+}
+
 const contributions = new Set(
   Object.keys({
     views: true,
@@ -124,9 +139,7 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
         typeof view.Component !== "function" ||
         (view.ThreadDetails !== undefined && typeof view.ThreadDetails !== "function") ||
         typeof view.needsChat !== "boolean" ||
-        (icon !== undefined &&
-          typeof icon !== "function" &&
-          !(icon && typeof icon === "object" && "$$typeof" in icon)) ||
+        (icon !== undefined && !isViewIcon(icon)) ||
         !Array.isArray(places) ||
         !places.length ||
         new Set(places).size !== places.length ||
@@ -145,7 +158,7 @@ export function validatePlugins(plugins: readonly FrontendPlugin[]): void {
             (defaults.sidebarOpens !== undefined && !places.includes(defaults.sidebarOpens))))
       )
         throw Error(
-          `Invalid view "${view.id}" in "${plugin.id}". Check places, dialogSize and defaults.`,
+          `Invalid view "${view.id}" in "${plugin.id}". Check icon, places, dialogSize and defaults.`,
         );
     }
 

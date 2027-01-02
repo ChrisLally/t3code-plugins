@@ -14,6 +14,7 @@
   },
   "files": [
     "generated",
+    "lucide-icons.d.ts",
     "preview-themes.json",
     "types.d.ts",
     "vite.d.mts",
@@ -39,8 +40,9 @@
     "prepack": "node --experimental-strip-types generate-host.mjs",
     "generate:host": "node --experimental-strip-types generate-host.mjs",
     "check:release": "node check-release.mjs",
+    "generate:icons": "node generate-lucide-icons.mjs",
     "generate:themes": "node --experimental-strip-types generate-preview-themes.mjs",
-    "test": "pnpm run generate:themes --check && node --test vite.test.mjs"
+    "test": "pnpm run generate:themes --check && pnpm run generate:icons --check && node --test vite.test.mjs"
   },
   "devDependencies": {
     "@types/react": "catalog:",

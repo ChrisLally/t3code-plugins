@@ -105,12 +105,19 @@ it("rejects unsupported placements and obsolete contributions", () => {
   check({ views: [{ ...view, ThreadDetails: () => null }] });
   expect(() => check({ views: [{ ...view, ThreadDetails: true }] })).toThrow(/view/i);
   check({ views: [{ ...view, dialogSize: "wide" }] });
+  const image = "data:image/png;base64,AA==";
+  for (const icon of ["git-branch", () => null, { src: image }, { mask: image }])
+    check({ views: [{ ...view, icon }] });
   for (const invalid of [
     { places: [] },
     { places: ["panel", "panel"] },
     { defaults: { panel: true } },
     { defaults: { sidebarOpens: "panel" } },
     { needsChat: 1 },
+    { icon: "GitBranch" },
+    { icon: null },
+    { icon: { src: "https://example.com/icon.png" } },
+    { icon: { src: image, mask: image } },
     { dialogSize: "huge" },
     { places: ["panel"], dialogSize: "wide" },
   ])

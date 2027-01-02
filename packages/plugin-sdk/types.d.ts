@@ -1,3 +1,4 @@
+import type { LucideIconName } from "./lucide-icons.js";
 import type * as React from "react";
 import type { ComponentType, ReactNode } from "react";
 
@@ -159,10 +160,21 @@ export type PluginViewProps = {
   readonly chat: PluginChat | null;
 } & ({ readonly place: "dialog"; readonly close: () => void } | { readonly place: "panel" });
 
+/**
+ * A Lucide icon name from https://lucide.dev/icons, a component, or an imported PNG or SVG.
+ * Use `mask` for a single-color shape that follows the text color, and `src` to keep its colors.
+ */
+export type PluginViewIcon =
+  | LucideIconName
+  | ComponentType<{ className?: string; "aria-hidden"?: boolean }>
+  | { readonly src: string }
+  | { readonly mask: string };
+
 export interface PluginView {
   readonly id: string;
   readonly title: string;
-  readonly icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  /** Defaults to the plugin's logo. */
+  readonly icon?: PluginViewIcon;
   readonly Component: ComponentType<PluginViewProps>;
   /** Optional, compact content for the thread details card. Users enable this separately. */
   readonly ThreadDetails?: ComponentType<
