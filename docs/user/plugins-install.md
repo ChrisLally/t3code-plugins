@@ -22,12 +22,20 @@ Review the source, files and [permissions](./plugins-security.md). Choose **Inst
 
 Open **Settings → Plugins → your plugin → Settings → Views**.
 
-- **Right panel tab** adds the view to the right panel’s **+** menu.
-- **Left sidebar shortcut** adds a button to the sidebar. If the view supports both locations, use **Opens in** to choose **Right panel** or **Dialog**.
+- **Left sidebar** adds a shortcut button. If the view supports both locations, use **Sidebar opens** to choose **Right panel** or **Dialog**.
+- **Right panel** adds the view to the right panel’s **+** menu.
 
 A shortcut can open a tab even when the view is hidden from the **+** menu. Removing the last way to open a tab closes it across chats. This also happens if you change the only shortcut from **Right panel** to **Dialog**.
 
-Right-click the sidebar row to hide a shortcut. It stays in the checklist so you can turn it back on. Choose **Manage plugin views…** to add other views. Restoring default navigation entries clears remembered shortcuts.
+Right-click the sidebar row to hide a shortcut. It stays in the checklist so you can turn it back on. Choose **Manage plugin views…** to add other views.
+
+To hide or show views in the **+** menu, right-click any plugin view there. **Closes its tabs** marks a view whose open tabs will close in every chat if you hide it.
+
+### Change the order
+
+Drag a plugin shortcut in the sidebar, or right-click it and choose **Move to start**, **Move left** or **Move right**. With more than three shortcuts, the first two stay in the row and the rest go under **…**. Right-click one there to bring it forward. The **+** menu follows the same order. T3’s own links stay first.
+
+Your choices are saved on this device. Resetting **Navigation entries** in **Settings → General** clears remembered shortcuts and their order.
 
 ## Update Plugin Manager
 

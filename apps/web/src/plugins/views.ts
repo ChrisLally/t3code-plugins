@@ -37,6 +37,37 @@ export function useViewChoices() {
   return useLocalStorage(choicesKey(catalog?.installation), noChoices, choicesSchema);
 }
 
+const orderSchema = Schema.Array(Schema.String);
+const noOrder: readonly string[] = [];
+const orderKey = (installation: string | undefined) => `frontend.plugins.viewOrder.${installation}`;
+
+/** The user's order for sidebar shortcuts and the right panel's + menu. Empty until they move one. */
+export function useViewOrder() {
+  const { catalog } = usePluginState();
+  return useLocalStorage(orderKey(catalog?.installation), noOrder, orderSchema);
+}
+
+/** Views the user hasn't placed follow in plugin order. */
+function inOrder<T extends { id: string }>(items: readonly T[], order: readonly string[]) {
+  const rank = ({ id }: T) => (order.includes(id) ? order.indexOf(id) : order.length);
+  return items.toSorted((a, b) => rank(a) - rank(b));
+}
+
+/** Puts a view where `target` is now. Keeps the places of views from plugins that are turned off. */
+export function moveView(
+  order: readonly string[],
+  ids: readonly string[],
+  id: string,
+  target: string,
+) {
+  const all = [...order, ...ids.filter((item) => !order.includes(item))];
+  const to = all.indexOf(target);
+  if (to < 0 || !all.includes(id)) return order;
+  const next = all.filter((item) => item !== id);
+  next.splice(to, 0, id);
+  return next;
+}
+
 function readChoices() {
   return readLocalStorageValue(
     choicesKey(pluginSnapshot().catalog?.installation),
@@ -99,14 +130,21 @@ export function viewOptions(plugin: FrontendPlugin, choices: Choices) {
   });
 }
 export type SidebarAction = ReturnType<typeof viewOptions>[number];
-export function sidebarEntries(plugins: readonly FrontendPlugin[], choices: Choices) {
-  const actions = plugins.flatMap((plugin) => viewOptions(plugin, choices));
+export function sidebarEntries(
+  plugins: readonly FrontendPlugin[],
+  choices: Choices,
+  order: readonly string[] = noOrder,
+) {
+  const actions = inOrder(
+    plugins.flatMap((plugin) => viewOptions(plugin, choices)),
+    order,
+  );
   return {
     actions,
     visible: actions.filter((item) => item.sidebar),
-    changed: actions.some(
-      (item) => item.sidebarConfigured && (!item.defaultSidebar || !item.sidebar),
-    ),
+    changed:
+      order.length > 0 ||
+      actions.some((item) => item.sidebarConfigured && (!item.defaultSidebar || !item.sidebar)),
   };
 }
 
@@ -118,12 +156,26 @@ export function resetSidebar(choices: Choices): Choices {
 
 export function useSidebarActions() {
   const [choices, set] = useViewChoices();
+  const [order, setOrder] = useViewOrder();
+  const entries = sidebarEntries(usePlugins(), choices, order);
   return {
-    ...sidebarEntries(usePlugins(), choices),
+    ...entries,
     resetLabel: "Restore default navigation entries",
     setVisible: (id: string, sidebar: boolean) =>
       set((current) => ({ ...current, [id]: { ...current[id], sidebar } })),
-    reset: () => set(resetSidebar),
+    move: (id: string, target: string) =>
+      setOrder((current) =>
+        moveView(
+          current,
+          entries.actions.map((item) => item.id),
+          id,
+          target,
+        ),
+      ),
+    reset: () => {
+      set(resetSidebar);
+      setOrder(noOrder);
+    },
   };
 }
 
@@ -146,18 +198,12 @@ export function pluginSurface(
 export function pluginSurfaceActions(
   plugins: readonly FrontendPlugin[],
   choices: Choices,
-  open?: (id: PluginSurfaceId) => void,
+  open: (id: PluginSurfaceId) => void,
+  order: readonly string[] = noOrder,
 ) {
-  if (!open) return [];
-  return plugins.flatMap((plugin) =>
-    viewOptions(plugin, choices)
-      .filter((item) => item.panel)
-      .map(({ id, view }) => ({
-        id,
-        title: view.title,
-        onClick: () => open(id),
-      })),
-  );
+  return sidebarEntries(plugins, choices, order)
+    .actions.filter((item) => item.panel)
+    .map(({ id, view }) => ({ id, title: view.title, onClick: () => open(id) }));
 }
 
 export function watchPluginTabs(

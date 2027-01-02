@@ -197,3 +197,40 @@ it("keeps Thread details off until chosen and keeps other choices when one chang
     { [first]: true, [second]: false },
   ]);
 });
+
+it("keeps the user's order as views and plugins come and go, and resets it with the sidebar", () => {
+  const plugin = (id: string, ...views: string[]) => ({
+    id,
+    contribute: {
+      views: views.map((view) => ({
+        id: view,
+        title: view,
+        needsChat: false,
+        Component: () => null,
+        defaults: { sidebar: true },
+      })),
+    },
+  });
+  const a = plugin("a", "one", "two");
+  const b = plugin("b", "three");
+  const ids = ["plugin:a/one", "plugin:a/two", "plugin:b/three"];
+  const [one, two, three] = ids as [string, string, string];
+  const shown = (plugins: (typeof a)[], order: readonly string[]) =>
+    pluginSurfaces.sidebarEntries(plugins, {}, order).visible.map((item) => item.id);
+  expect(shown([a, b], [])).toEqual(ids);
+
+  const first = pluginSurfaces.moveView([], ids, three, one);
+  expect(shown([a, b], first)).toEqual([three, one, two]);
+  expect(pluginSurfaces.moveView(first, ids, three, two)).toEqual([one, two, three]);
+  expect(
+    pluginSurfaces.pluginSurfaceActions([a, b], {}, vi.fn(), first).map((item) => item.id),
+  ).toEqual([three, one, two]);
+
+  // Moving something while a plugin is off keeps that plugin's place. New views go last.
+  const whileOff = pluginSurfaces.moveView(first, [one, two], two, one);
+  expect(whileOff).toEqual([three, two, one]);
+  expect(shown([plugin("c", "new"), a, b], whileOff)).toEqual([three, two, one, "plugin:c/new"]);
+
+  expect(pluginSurfaces.sidebarEntries([a, b], {}, first).changed).toBe(true);
+  expect(pluginSurfaces.sidebarEntries([a, b], {}).changed).toBe(false);
+});

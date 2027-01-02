@@ -3,11 +3,13 @@ import { SidebarNavigationSettings } from "../../components/settings/SidebarNavi
 import { ManagerPart } from "../manager/ManagerPart";
 import { useSidebarActions } from "../views";
 
-export function PluginNavigationItems() {
+export function PluginNavigationItems({ entry }: { entry?: string | undefined }) {
   const navigate = useNavigate();
   return (
     <ManagerPart>
-      {(ui) => <ui.SidebarItems manage={() => void navigate({ to: "/settings/plugins" })} />}
+      {(ui) => (
+        <ui.SidebarItems entry={entry} manage={() => void navigate({ to: "/settings/plugins" })} />
+      )}
     </ManagerPart>
   );
 }

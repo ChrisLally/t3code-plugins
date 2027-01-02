@@ -37,7 +37,7 @@ function ViewDialog({ item, close }: { item: SidebarAction; close: () => void })
 }
 
 export function PluginSidebarActions() {
-  const { visible } = useSidebarActions();
+  const { visible, move } = useSidebarActions();
   const activeThread = useActiveThread(useRouter());
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const [opened, setOpened] = useState<{ id: string; thread: string } | null>(null);
@@ -68,6 +68,7 @@ export function PluginSidebarActions() {
       <ManagerPart>
         {(ui) => (
           <ui.SidebarShortcuts
+            move={move}
             items={visible.map((item) => ({
               id: item.id,
               title: item.view.title,

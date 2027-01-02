@@ -42,7 +42,8 @@ export type ManagerInfo = {
 };
 export type ManagerUI = {
   Panel: ComponentType<{ manager: ManagerInfo }>;
-  SidebarItems: ComponentType<{ manage: () => void }>;
+  /** `entry` is the sidebar entry that was right-clicked. */
+  SidebarItems: ComponentType<{ manage: () => void; entry?: string | undefined }>;
   ViewIcon: ComponentType<{ id: PluginSurfaceId; className?: string }>;
   ViewDialog: ComponentType<{
     title: string;
@@ -51,7 +52,11 @@ export type ManagerUI = {
     children: ReactNode;
   }>;
   DiffView: ComponentType<{ current: Prepared["snapshot"]; next: Prepared }>;
-  SidebarShortcuts: ComponentType<{ items: readonly Shortcut[] }>;
+  SidebarShortcuts: ComponentType<{
+    items: readonly Shortcut[];
+    /** Puts a shortcut where the target shortcut is now. */
+    move: (id: string, target: string) => void;
+  }>;
   PanelItems: ComponentType<{ items: readonly ViewAction[]; place: "menu" | "launcher" }>;
   Appearance: ComponentType;
   Notification: ComponentType<{

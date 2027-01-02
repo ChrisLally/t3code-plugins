@@ -3,7 +3,7 @@ import { Menu, MenuPopup } from "~/components/ui/menu";
 import { NavigationEntryItems } from "~/components/settings/SidebarNavigationSettings";
 import { PluginNavigationItems } from "./SidebarNavigationSettingsWithPlugins";
 
-/** Right-clicking an entry in the row opens the same checklist as Settings. */
+/** Right-clicking an entry in the row opens the same checklist as Settings, plus ways to move it. */
 export function SidebarEntriesMenu({
   children,
 }: {
@@ -12,6 +12,7 @@ export function SidebarEntriesMenu({
   const [open, setOpen] = useState(false);
   // A fixed rectangle keeps the menu in place when its own entry is hidden.
   const [rect, setRect] = useState<DOMRect>();
+  const [clicked, setClicked] = useState<string>();
   return (
     <>
       {children((event) => {
@@ -20,6 +21,7 @@ export function SidebarEntriesMenu({
         if (!entry) return;
         event.preventDefault();
         setRect(entry.getBoundingClientRect());
+        setClicked(entry.getAttribute("data-sidebar-entry") ?? undefined);
         setOpen(true);
       })}
       <Menu open={open} onOpenChange={setOpen}>
@@ -31,7 +33,7 @@ export function SidebarEntriesMenu({
             aria-label="Sidebar entries"
           >
             <NavigationEntryItems />
-            <PluginNavigationItems />
+            <PluginNavigationItems entry={clicked} />
           </MenuPopup>
         )}
       </Menu>
