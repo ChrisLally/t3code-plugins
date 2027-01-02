@@ -130,7 +130,7 @@ pnpm --dir apps/web run plugins install https://github.com/OWNER/REPO/tree/main/
 pnpm --dir apps/web run plugins install https://github.com/OWNER/REPO my-dashboard
 ```
 
-For checkout plugins, **Customize**, **Update** and **Uninstall** prepare an agent task for your review. Adding a local T3 project is optional for running plugins. Opening a local agent draft requires a connected, writable checkout. When working remotely, copy the task to the agent that can actually edit those files. Refresh after the agent finishes.
+For checkout plugins, **Customize**, **Update** and **Uninstall** open an unsent agent draft for your review. Adding a local T3 project is optional for running plugins. Opening a local draft requires a connected, writable checkout and adds it as a project if needed. When working remotely, copy the task to the agent that can actually edit those files. Refresh after the agent finishes.
 
 The installer reuses a checkout for each repository. If entries share a checkout or you have local edits, review changes before reinstalling each affected directory.
 

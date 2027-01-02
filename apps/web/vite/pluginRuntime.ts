@@ -221,6 +221,7 @@ const sharedModules = [
   "~/lib/sideChatPane",
   "~/lib/utils",
   "~/localApi",
+  "~/plugins/AgentTaskDialog",
   "~/plugins/DialogSidebar",
   "~/plugins/loadedQuestions",
   "~/plugins/SettingsPageSurface",
