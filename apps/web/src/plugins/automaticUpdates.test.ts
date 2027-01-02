@@ -1,10 +1,11 @@
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import {
   applyPluginUpdates,
   checkForUpdates,
   checkPluginUpdates,
   checkedUpdate,
   checkInstalledUpdate,
+  recheckPluginUpdates,
   recordManagerCheck,
   clearPluginUpdate,
   resetPluginChecks,
@@ -14,8 +15,17 @@ import { scheduleUpdateChecks } from "./updateSchedule";
 import * as registry from "./registry";
 import * as source from "./installation/installSource";
 import { pluginUpdatePresentation } from "./upstream/sidebarPluginUpdates";
-import { defaultLibrary } from "./installation/savedSources";
+import { changeLibraries, defaultLibrary } from "./installation/savedSources";
 
+const catalog = { root: "", installation: "device", entries: [] };
+let stored: Map<string, string>;
+beforeEach(() => {
+  stored = new Map();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => stored.set(key, value),
+  });
+});
 afterEach(() => {
   resetPluginChecks();
   vi.restoreAllMocks();
@@ -33,7 +43,7 @@ it("reports saved-source changes without installing or prompting for local files
     clientInstalled: id !== "checkout",
     ...(id === "watched" ? { development: "watch" } : {}),
   }));
-  vi.spyOn(registry, "pluginSnapshot").mockReturnValue({ rows, busy: false });
+  vi.spyOn(registry, "pluginSnapshot").mockReturnValue({ rows, catalog, busy: false });
   vi.spyOn(registry.pluginManagement, "installedCopy").mockImplementation((id) => ({
     source: id === "edited" ? source.clientEditSource : "GitHub",
     code: "",
@@ -51,7 +61,11 @@ it("reports saved-source changes without installing or prompting for local files
       },
     };
   });
-  const result = await checkForUpdates(new AbortController().signal, async () => undefined);
+  const result = await checkForUpdates(
+    new AbortController().signal,
+    "device",
+    async () => undefined,
+  );
   expect(result.offers.map((o) => o.name)).toEqual(["Remote"]);
   expect(result.failures).toEqual([
     { id: "broken", revision: "before", message: "Broken: unavailable" },
@@ -100,7 +114,7 @@ it("preserves checked snapshots across timer changes and rechecks approval for e
     minFrontendVersion: "0.0.0-20270101.27",
     includeInUpdates: true as const,
   }));
-  vi.spyOn(registry, "pluginSnapshot").mockReturnValue({ rows, busy: false });
+  vi.spyOn(registry, "pluginSnapshot").mockReturnValue({ rows, catalog, busy: false });
   vi.spyOn(registry.pluginManagement, "installedCopy").mockImplementation((id) => ({
     code: id,
     source: "GitHub",
@@ -122,8 +136,12 @@ it("preserves checked snapshots across timer changes and rechecks approval for e
     .mockImplementation(async (next) => {
       if (next.item.id === "broken") throw Error("write failed");
     });
-  const checkManager = async () => ({ notice: "Update the frontend first." });
-  const stop = startPluginChecks(false, checkManager);
+  const manager = {
+    check: async () => ({ notice: "Update the frontend first." }),
+    canInclude: () => true,
+    apply: async () => {},
+  };
+  const stop = startPluginChecks("device", false, manager);
   const report = await checkPluginUpdates();
   expect(report.managerNotice).toBe("Update the frontend first.");
   expect(report.failures.map((f) => f.id)).toEqual(["unreachable"]);
@@ -131,7 +149,7 @@ it("preserves checked snapshots across timer changes and rechecks approval for e
   stop();
   clearPluginUpdate("unreachable");
   expect((await checkPluginUpdates()).failures).toEqual([]);
-  const stopAgain = startPluginChecks(true, checkManager);
+  const stopAgain = startPluginChecks("device", true, manager);
   try {
     const review = checkedUpdate("one", "installed");
     expect(review).toEqual(report.offers[0]?.next);
@@ -188,7 +206,7 @@ it("keeps manual review results when dismissed and when an older check finishes"
   };
   const next = { item: { ...row, revision: "manual" }, snapshot: { ...snapshot, code: "manual" } };
   const manager = { ...next, item: { ...next.item, id: "plugin-manager" } };
-  vi.spyOn(registry, "pluginSnapshot").mockReturnValue({ rows: [row], busy: false });
+  vi.spyOn(registry, "pluginSnapshot").mockReturnValue({ rows: [row], catalog, busy: false });
   vi.spyOn(registry.pluginManagement, "installedCopy").mockReturnValue(snapshot);
   const pending = Promise.withResolvers<source.PluginUpdateCheck>();
   const started = Promise.withResolvers<void>();
@@ -199,7 +217,11 @@ it("keeps manual review results when dismissed and when an older check finishes"
     })
     .mockResolvedValueOnce({ status: "available", prepared: next })
     .mockResolvedValueOnce({ status: "up-to-date" });
-  const stop = startPluginChecks(false, async () => ({ notice: "Older notice" }));
+  const stop = startPluginChecks("device", false, {
+    check: async () => ({ notice: "Older notice" }),
+    canInclude: () => true,
+    apply: async () => {},
+  });
   try {
     const pass = checkPluginUpdates();
     await started.promise;
@@ -218,6 +240,100 @@ it("keeps manual review results when dismissed and when an older check finishes"
     recordManagerCheck(undefined);
     expect(checkedUpdate(row.id, row.revision)).toBeUndefined();
     expect(checkedUpdate("plugin-manager", "")).toBeUndefined();
+  } finally {
+    stop();
+  }
+});
+
+it("updates Plugin Manager with everything else unless the person opted out", async () => {
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { localStorage }));
+  vi.spyOn(registry, "pluginSnapshot").mockReturnValue({ rows: [], catalog, busy: false });
+  const next = {
+    item: {
+      id: "plugin-manager",
+      revision: "new",
+      files: [],
+      minFrontendVersion: "0.0.0-20270101.27",
+    },
+    snapshot: { source: "GitHub", code: "", manifest: "" },
+  };
+  const apply = vi.fn(async () => {});
+  const stop = startPluginChecks("device", false, {
+    check: async () => next,
+    canInclude: () => true,
+    apply,
+  });
+  try {
+    const { offers } = await checkPluginUpdates();
+    stored.set("t3code:plugins:device:includeManager", "false");
+    expect((await applyPluginUpdates(offers)).failures).toEqual([
+      "Plugin Manager: Approval or package changed. Check for updates again.",
+    ]);
+    expect(apply).not.toHaveBeenCalled();
+    stored.clear();
+    // Another window changed what the catalog follows.
+    changeLibraries("device", defaultLibrary, "latest");
+    expect((await applyPluginUpdates(offers)).failures).toEqual([
+      expect.stringContaining("Updates setting changed"),
+    ]);
+    expect(apply).not.toHaveBeenCalled();
+    changeLibraries("device", defaultLibrary, "releases");
+    apply.mockRejectedValueOnce(Error("Turn off development mode"));
+    expect(await applyPluginUpdates(offers)).toEqual({
+      saved: [],
+      failures: ["Plugin Manager: Turn off development mode"],
+      managerSaved: false,
+    });
+    expect(await applyPluginUpdates(offers)).toEqual({
+      saved: ["Plugin Manager"],
+      failures: [],
+      managerSaved: true,
+    });
+    expect(apply).toHaveBeenLastCalledWith(next);
+    expect(checkedUpdate("plugin-manager", "")).toBeUndefined();
+  } finally {
+    stop();
+  }
+});
+
+it("drops earlier offers and checks again when a catalog changes what it follows", async () => {
+  vi.stubGlobal("window", new EventTarget());
+  const row = {
+    id: "counter",
+    revision: "installed",
+    files: [],
+    minFrontendVersion: "0.0.0-20270101.27",
+    enabled: true,
+    clientInstalled: true,
+  };
+  const snapshot = { source: "GitHub", code: "", manifest: "", origin: defaultLibrary.origin };
+  vi.spyOn(registry, "pluginSnapshot").mockReturnValue({ rows: [row], catalog, busy: false });
+  vi.spyOn(registry.pluginManagement, "installedCopy").mockReturnValue(snapshot);
+  const started = Promise.withResolvers<void>();
+  const slow = Promise.withResolvers<void>();
+  vi.spyOn(source, "checkPluginUpdate").mockImplementation(async (...args) => {
+    started.resolve();
+    await slow.promise;
+    return args[5]
+      ? { status: "available", prepared: { snapshot, item: { ...row, revision: "main" } } }
+      : { status: "up-to-date" };
+  });
+  changeLibraries("device", defaultLibrary, "latest");
+  const stop = startPluginChecks("device", false, {
+    check: async () => undefined,
+    canInclude: () => true,
+    apply: async () => {},
+  });
+  try {
+    const first = checkPluginUpdates();
+    await started.promise;
+    changeLibraries("device", defaultLibrary, "releases");
+    const again = recheckPluginUpdates();
+    slow.resolve();
+    // The older check finished, but its offers followed the previous setting.
+    expect((await first).offers).toEqual([]);
+    await again;
+    expect(checkedUpdate(row.id, row.revision)).toBeUndefined();
   } finally {
     stop();
   }

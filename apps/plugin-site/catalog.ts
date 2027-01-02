@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/global-fetch -- The standalone site uses native web APIs without an Effect runtime.
 import { micromark } from "micromark";
 import { pluginDisplayName, parsePacks, presentationImages } from "../web/src/plugins/catalog.ts";
+import { commitPattern } from "../web/src/plugins/marketplaceSource.ts";
 import { checked, pluginMetadata, verifyImage } from "../web/src/plugins/package.ts";
 
 const repo = "ChrisLally/t3code-plugin-catalog";
@@ -26,7 +27,7 @@ async function read(url: string, optional = false) {
   return response;
 }
 
-type Entry = { source: string; manifest: { name: string } };
+type Entry = { source: string; sha?: string; manifest: { name: string } };
 
 // Ask the Git endpoint because api.github.com limits anonymous requests by IP address,
 // and Workers share theirs. Each line has a four-digit length before the commit.
@@ -40,10 +41,10 @@ async function latestCommit() {
 }
 
 export async function loadCatalog() {
-  const sha = await latestCommit();
-  const raw = `https://raw.githubusercontent.com/${repo}/${sha}`;
+  const latest = await latestCommit();
+  const raw = `https://raw.githubusercontent.com/${repo}`;
   // One generated file holds every manifest, so a refresh costs two requests at any catalog size.
-  const { plugins, packs } = (await (await read(`${raw}/index.json`)).json()) as {
+  const { plugins, packs } = (await (await read(`${raw}/${latest}/index.json`)).json()) as {
     plugins: Entry[];
     packs?: unknown;
   };
@@ -52,14 +53,15 @@ export async function loadCatalog() {
     throw Error("Empty catalog or duplicate plugin names");
 
   const groups = parsePacks(packs, names);
-  const listing = plugins.map(({ source, manifest }) => {
+  const listing = plugins.map(({ source, sha = latest, manifest }) => {
     if (!/^\.\/[\w-]+(\/[\w-]+)*$/.test(source)) throw Error(`Invalid catalog source: ${source}`);
+    if (!commitPattern.test(sha)) throw Error(`Invalid release: ${source}`);
     const meta = pluginMetadata(JSON.stringify(manifest));
     const path = source.slice(2);
     const base = `https://github.com/${repo}/tree`;
     return {
       ...meta,
-      folder: `${raw}/${path}`,
+      folder: `${raw}/${sha}/${path}`,
       sha,
       title: pluginDisplayName(meta),
       kind: "format" in meta ? "HTML" : "JavaScript",

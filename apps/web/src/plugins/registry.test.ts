@@ -3,7 +3,7 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { htmlEntry, jsEntry } from "./catalog";
 import { fixtureManifest } from "../../scripts/pluginFixtures";
 import { clientStore, type ClientRecord } from "./clientStore";
-import { prepareSnapshot } from "./installation/installSource";
+import { pluginCatalogOrigin, prepareSnapshot } from "./installation/installSource";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import {
   setIncludeInUpdates,
@@ -313,8 +313,15 @@ it("runs the reviewed client revision, preserves approvals and respects removal"
       readme: "Transferred",
     });
     await pluginManagement.install(transferred, current().revision);
-    expect(current().includeInUpdates).toBeUndefined();
+    expect(current().includeInUpdates).toBe(false);
     expect(current().enabled).toBe(false);
+    const ours = await prepareSnapshot({ ...next.snapshot, origin: pluginCatalogOrigin });
+    await pluginManagement.install(ours);
+    expect(current().includeInUpdates).toBe(true);
+    await setIncludeInUpdates(current(), false);
+    const later = await prepareSnapshot({ ...ours.snapshot, readme: "Later" });
+    await pluginManagement.install(later, current().revision);
+    expect(current().includeInUpdates).toBe(false);
   } finally {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();

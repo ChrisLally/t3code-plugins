@@ -2,8 +2,9 @@ import type { Installed } from "../catalog.ts";
 import { versionKey } from "../releaseVersion.ts";
 
 export const managerId = "plugin-manager";
+export const managerPath = "plugins/plugin-manager";
 export const managerSource =
-  "https://github.com/ChrisLally/t3code-plugin-catalog/tree/main/plugins/plugin-manager";
+  "https://github.com/ChrisLally/t3code-plugin-catalog/tree/main/" + managerPath;
 export function managerVersion({
   item,
 }: {

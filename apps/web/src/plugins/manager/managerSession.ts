@@ -269,7 +269,10 @@ async function start(installation: string, { bundled, modules }: ManagerBuild) {
     check: releases.check,
     restore: releases.restore,
     async approve(review: Prepared, record: ClientRecord | undefined) {
-      if (store.getState().development)
+      const { development, failure } = store.getState();
+      if (failure) throw Error("Plugin Manager stopped working. Reload the frontend first.");
+      // Another window may have turned development mode on.
+      if (development || (await developments.read()))
         throw Error("Turn off development mode before updating Plugin Manager.");
       const saved = await releases.approve(review, record);
       store.setState({ record: saved, staged: true });

@@ -1,11 +1,17 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { clientStore, type ClientRecord } from "../clientStore";
-import { discoverCatalog, prepareSnapshot } from "../installation/installSource";
-import { managerId, managerSource } from "./managerIdentity";
+import {
+  discoverCatalog,
+  pluginCatalogOrigin,
+  pluginCatalogUrl,
+  prepareSnapshot,
+} from "../installation/installSource";
+import { changeLibraries, defaultLibrary } from "../installation/savedSources";
+import { managerId, managerPath, managerSource } from "./managerIdentity";
 import { managerReleases, verifyDevelopmentManager, verifyManager } from "./managerRelease";
 import { pluginManagement, togglePlugin } from "../registry";
-import { pluginNamespace } from "../catalog";
+import { jsEntry, pluginNamespace } from "../catalog";
 
 const frontend = "0.0.0-20270101.26";
 const manifest = {
@@ -18,13 +24,7 @@ const code =
   '// @t3-plugin-imports {"react":["useState"]}\nexport default function activate(){return function Panel(){return null}}';
 const sha = "a".repeat(40);
 const source = managerSource.replace("/main/", "/" + sha + "/");
-const origin = {
-  kind: "github" as const,
-  url: managerSource,
-  repositoryId: 42,
-  ownerId: 7,
-  ownerLogin: "ChrisLally",
-};
+const origin = { ...pluginCatalogOrigin, url: managerSource };
 const snapshot = {
   source,
   origin,
@@ -80,6 +80,11 @@ it("reserves the manager for the official reviewed release path", async () => {
       frontend,
     ),
   ).rejects.toThrow("official");
+  // Someone else can take over the same address if the repository is ever renamed.
+  for (const change of [{ repositoryId: 42 }, { ownerId: 7 }])
+    await expect(
+      verifyManager({ ...snapshot, origin: { ...origin, ...change } }, modules, frontend),
+    ).rejects.toThrow("official");
   await expect(verifyManager(snapshot, {}, frontend)).rejects.toThrow("useState");
   await expect(verifyManager(snapshot, modules, "0.0.0-20270101.25")).rejects.toThrow(
     "Requires frontend",
@@ -100,20 +105,47 @@ it("reviews a pinned release, survives offline restart, quarantines failures and
     expect([storage, id, expected]).toEqual(["manager:device", managerId, saved]);
     saved = undefined;
   });
+  const settings = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => settings.get(key) ?? null,
+    setItem: (key: string, value: string) => settings.set(key, value),
+  });
+  const id = pluginCatalogOrigin.repositoryId;
+  const main = "b".repeat(40);
+  let listed: unknown[] = [];
   vi.stubGlobal("fetch", async (url: string) => {
-    if (url === "https://api.github.com/repos/ChrisLally/t3code-plugin-catalog")
+    if (
+      url.endsWith("/repos/ChrisLally/t3code-plugin-catalog") ||
+      url.endsWith("/repositories/" + id)
+    )
       return Response.json({
-        id: 42,
+        id,
         full_name: "ChrisLally/t3code-plugin-catalog",
-        owner: { login: "ChrisLally", id: 7 },
+        owner: { login: "ChrisLally", id: pluginCatalogOrigin.ownerId },
+        default_branch: "main",
       });
-    if (url === "https://api.github.com/repositories/42/commits/main") return new Response(sha);
+    if (/\/commits\/(main|HEAD)$/.test(url)) return new Response(main);
+    if (url.includes("/compare/" + sha + "...main?")) return Response.json({ status: "ahead" });
+    if (url.endsWith("/" + main + "/marketplace.json"))
+      return Response.json({ plugins: [{ name: "other", source: "./plugins/other" }, ...listed] });
+    if (url.endsWith("/" + main + "/plugins/plugin-manager/plugin.json"))
+      return new Response(unreleased);
+    if (url.endsWith("/" + main + "/plugins/plugin-manager/" + jsEntry)) return new Response(code);
+    if (url.includes("/" + main + "/")) return new Response(null, { status: 404 });
     expect(url).toContain("/" + sha + "/plugins/plugin-manager/");
     if (url.endsWith("/plugin.json")) return new Response(snapshot.manifest);
     if (url.endsWith("/index.js")) return new Response(code);
     return new Response(null, { status: 404 });
   });
-  const b = await releases.check(a, new AbortController().signal);
+  const unreleased = JSON.stringify({ ...manifest, version: "0.0.0-20270101.3" });
+  const { signal } = new AbortController();
+  await expect(releases.check(a, signal)).rejects.toThrow("no longer listed");
+  const release = { source: "git-subdir", url: pluginCatalogUrl + ".git", path: managerPath, sha };
+  listed = [{ name: managerId, source: release }];
+  changeLibraries("device", defaultLibrary, "latest");
+  expect(await releases.check(a, signal)).toMatchObject({ item: { version: "0.0.0-20270101.3" } });
+  changeLibraries("device", defaultLibrary, "releases");
+  const b = await releases.check(a, signal);
   if (!b || "notice" in b) throw Error("Missing update");
   const older = managerReleases("older", a, modules, "0.0.0-20270101.25");
   await expect(older.check(a, new AbortController().signal)).resolves.toMatchObject({

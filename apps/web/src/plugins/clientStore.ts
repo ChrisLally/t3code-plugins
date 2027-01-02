@@ -4,7 +4,8 @@ export interface ClientRecord {
   id: string;
   revision: string;
   snapshot: Snapshot;
-  includeInUpdates?: true;
+  /** Set once the person chooses. Otherwise only our own catalog is included. */
+  includeInUpdates?: boolean;
   failed?: string;
 }
 async function transact<T>(

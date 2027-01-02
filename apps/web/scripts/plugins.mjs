@@ -171,9 +171,10 @@ export function pluginRoot(root, name) {
   if (!name) return root;
   const marketplace = JSON.parse(NodeFS.readFileSync(inside(root, "marketplace.json"), "utf8"));
   const plugin = marketplace.plugins.find((p) => p.name === name);
-  if (typeof plugin?.source !== "string")
-    throw Error("Expected a catalog entry with a local source");
-  return inside(root, plugin.source);
+  // A released entry also names its folder. Checkout installs use the files already on disk.
+  const source = plugin?.source?.path ?? plugin?.source;
+  if (typeof source !== "string") throw Error("Expected a catalog entry with a local source");
+  return inside(root, source);
 }
 
 function installSource(source, name) {

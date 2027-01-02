@@ -50,9 +50,9 @@ export function useSidebarPluginUpdates() {
       : {},
     async apply() {
       const result = await applyPluginUpdates(included);
-      const reload = pluginSnapshot().rows.some(
-        (row) => row.pending && included.some((o) => o.id === row.id),
-      );
+      const reload =
+        result.managerSaved ||
+        pluginSnapshot().rows.some((row) => row.pending && included.some((o) => o.id === row.id));
       const summary = result.saved.length
         ? "Saved plugin updates: " + result.saved.join(", ") + "."
         : undefined;

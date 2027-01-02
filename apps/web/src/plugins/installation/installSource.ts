@@ -1,6 +1,8 @@
 import { managerId } from "../manager/managerIdentity";
+import { commitPattern, parseMarketplaceSource, validPath } from "../marketplaceSource";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isAbsolutePath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
+import { compareSemverVersions } from "@t3tools/shared/semver";
 import {
   checked,
   expectedMime,
@@ -24,8 +26,6 @@ import {
   type PluginScreenshot,
   type Installed,
 } from "../catalog";
-
-export const validPath = /^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/;
 
 export type EnvironmentOrigin = {
   readonly kind: "environment";
@@ -77,7 +77,20 @@ export type Source = {
   origin?: InstallOrigin;
   read: (path: string, signal?: AbortSignal) => Promise<string | undefined>;
   readBytes?: (path: string, signal?: AbortSignal) => Promise<Uint8Array | undefined>;
+  /** The repository behind a GitHub source, for opening a release at its own commit. */
+  github?: GithubRepository;
+  /** Follow the branch instead of releases when this is a catalog. */
+  latest?: boolean | undefined;
+  /** Runs before a plugin is read for review or installation. */
+  verify?: (signal?: AbortSignal) => Promise<void>;
 };
+type GithubRepository = {
+  repo: string;
+  folder: string | undefined;
+  /** Opens a commit that must already be on the branch. */
+  at: (sha: string) => GithubSource;
+};
+export type GithubSource = Source & { origin: GithubOrigin; github: GithubRepository };
 export type Choice = {
   name: string;
   description?: string;
@@ -338,6 +351,7 @@ export async function inspectSource(
   source: Source,
   signal?: AbortSignal,
 ): Promise<Prepared | Choice[]> {
+  await source.verify?.(signal);
   const manifest = await source.read("plugin.json", signal);
   if (manifest !== undefined) {
     const meta = pluginMetadata(manifest);
@@ -369,32 +383,52 @@ export async function inspectSource(
   return marketplaceEntries(source, text);
 }
 
+/** Opens the released commit, or the branch itself when it is followed or nothing is released. */
+function releasedParent(source: Source, release?: { repo: string; sha: string }): Source {
+  // A folder on this device or an environment holds only its current files.
+  if (!release || source.latest || !source.github) return source;
+  const { repo, folder, at } = source.github;
+  if (folder) throw Error("Releases need marketplace.json at the root of the repository.");
+  if (release.repo.toLowerCase() !== repo.toLowerCase())
+    throw Error("Releases must come from the catalog’s own repository, " + repo + ".");
+  return at(release.sha);
+}
+
 export function marketplaceEntries(source: Source, text: string): Choice[] {
+  return catalogEntries(source, text)
+    .map(({ choice }) => choice)
+    .filter((choice) => choice.name !== managerId);
+}
+
+function catalogEntries(source: Source, text: string) {
   const { plugins } = JSON.parse(checked(text));
   if (!Array.isArray(plugins) || !plugins.length || plugins.length > 1000)
     throw Error("Expected a catalog with 1–1,000 entries.");
   const names = new Set<string>();
-  return plugins
-    .map((plugin) => {
-      const path = typeof plugin?.source === "string" ? plugin.source.replace(/^\.\//, "") : "";
-      if (
-        !validPath.test(path) ||
-        typeof plugin.name !== "string" ||
-        !plugin.name.trim() ||
-        names.has(plugin.name) ||
-        (plugin.description !== undefined && typeof plugin.description !== "string")
-      )
-        throw Error("Invalid or duplicate catalog entry.");
-      names.add(plugin.name);
-      const keywords = parseKeywords(plugin.keywords, `marketplace.json entry "${plugin.name}"`);
-      return {
-        name: plugin.name,
-        description: plugin.description,
-        ...(keywords ? { keywords } : {}),
-        source: { ...childSource(source, path), expectedName: plugin.name },
-      };
-    })
-    .filter((entry) => entry.name !== managerId);
+  return plugins.map((plugin) => {
+    const listed = parseMarketplaceSource(plugin?.source);
+    if (
+      !listed ||
+      typeof plugin.name !== "string" ||
+      !plugin.name.trim() ||
+      names.has(plugin.name) ||
+      (plugin.description !== undefined && typeof plugin.description !== "string")
+    )
+      throw Error("Invalid or duplicate catalog entry.");
+    names.add(plugin.name);
+    const { path, release } = listed;
+    const keywords = parseKeywords(plugin.keywords, `marketplace.json entry "${plugin.name}"`);
+    const choice: Choice = {
+      name: plugin.name,
+      description: plugin.description,
+      ...(keywords ? { keywords } : {}),
+      source: {
+        ...childSource(releasedParent(source, release), path),
+        expectedName: plugin.name,
+      },
+    };
+    return { path, sha: release?.sha, choice };
+  });
 }
 
 export async function discoverCatalog(
@@ -572,6 +606,7 @@ export function githubBatch(unchanged = new Map<string, string>()) {
     unchanged,
     repositories: new Map<string, Promise<Repository>>(),
     commits: new Map<string, Promise<string>>(),
+    catalogs: new Map<string, Promise<string | undefined>>(),
   };
 }
 export type GithubBatch = ReturnType<typeof githubBatch>;
@@ -610,7 +645,7 @@ async function readCommit(repositoryId: number, ref: string, signal: AbortSignal
   const sha = (
     await download(byId + repositoryId + "/commits/" + ref, signal, "application/vnd.github.sha")
   )?.trim();
-  if (typeof sha !== "string" || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(sha))
+  if (typeof sha !== "string" || !commitPattern.test(sha))
     throw Error("Cannot resolve the public GitHub repository or revision.");
   return sha;
 }
@@ -649,33 +684,95 @@ export async function resolveGithub(
     ownerLogin: data.owner.login,
   });
   if (origin?.kind !== "github") throw Error("Invalid GitHub identity.");
+  const branch = ref === "HEAD" ? (data.default_branch ?? ref) : ref;
+  // GitHub serves commits from any fork through the original repository's address.
+  const requireOnBranch = async (sha: string, target: string, request = signal) => {
+    const text = await download(
+      byId +
+        data.id +
+        "/compare/" +
+        sha +
+        "..." +
+        encodeURIComponent(target) +
+        // The first page also lists every changed file.
+        "?per_page=1&page=2",
+      request,
+      "application/vnd.github+json",
+    );
+    const status = text && JSON.parse(text).status;
+    if (status !== "ahead" && status !== "identical")
+      throw Error(
+        "Commit " + sha.slice(0, 12) + " is not on the " + target + " branch of " + repo + ".",
+      );
+  };
+  const at = (sha: string): GithubSource => ({
+    ...openCommit(sha),
+    verify: (request) => requireOnBranch(sha, branch, request),
+  });
+  const openCommit = (sha: string): GithubSource => {
+    const path = repo + "/" + sha + (folder ? "/" + folder : "");
+    return {
+      label: "https://github.com/" + repo + "/tree/" + sha + (folder ? "/" + folder : ""),
+      origin,
+      github: { repo, folder, at },
+      read: (file, request = signal) =>
+        download("https://raw.githubusercontent.com/" + path + "/" + file, request),
+      readBytes: (file, request = signal) =>
+        downloadBytes(
+          "https://raw.githubusercontent.com/" + path + "/" + file,
+          request,
+          imageLimit,
+        ),
+    };
+  };
   return {
     origin,
-    async open(): Promise<Source & { origin: GithubOrigin }> {
-      const commitKey =
-        origin.repositoryId + "/" + (ref === "HEAD" ? (data.default_branch ?? ref) : ref);
+    branch,
+    folder,
+    async open(): Promise<GithubSource> {
+      const commitKey = origin.repositoryId + "/" + branch;
       const pending = batch?.commits.get(commitKey) ?? readCommit(origin.repositoryId, ref, signal);
       batch?.commits.set(commitKey, pending);
       const sha = await pending;
       signal.throwIfAborted();
-      const path = repo + "/" + sha + (folder ? "/" + folder : "");
+      const source = openCommit(sha);
+      // A link to one commit can point at a fork's code under this repository's name.
+      if (!/^[0-9a-f]{7,}$/i.test(ref) || !sha.startsWith(ref.toLowerCase())) return source;
       return {
-        label: "https://github.com/" + repo + "/tree/" + sha + (folder ? "/" + folder : ""),
-        origin,
-        read: (file, request = signal) =>
-          download("https://raw.githubusercontent.com/" + path + "/" + file, request),
-        readBytes: (file, request = signal) =>
-          downloadBytes(
-            "https://raw.githubusercontent.com/" + path + "/" + file,
-            request,
-            imageLimit,
-          ),
+        ...source,
+        verify: (request) => requireOnBranch(sha, data.default_branch ?? "HEAD", request),
       };
     },
   };
 }
 
 export const pluginCatalogUrl = "https://github.com/ChrisLally/t3code-plugin-catalog";
+export const pluginCatalogOrigin: GithubOrigin = {
+  kind: "github",
+  url: pluginCatalogUrl,
+  repositoryId: 1513113232,
+  ownerId: 24978693,
+  ownerLogin: "ChrisLally",
+};
+/** Whether a plugin comes from the catalog published with this frontend. */
+export function fromPluginCatalog(origin: InstallOrigin | undefined) {
+  return (
+    origin?.kind === "github" &&
+    origin.repositoryId === pluginCatalogOrigin.repositoryId &&
+    origin.ownerId === pluginCatalogOrigin.ownerId
+  );
+}
+
+/** Finds one plugin in its catalog, opened at its release or at the branch when it has none. */
+export async function catalogRelease(root: Source, path: string, batch?: GithubBatch) {
+  const pending = batch?.catalogs.get(root.label) ?? root.read("marketplace.json");
+  batch?.catalogs.set(root.label, pending);
+  const text = await pending;
+  if (text === undefined) throw Error("The plugin’s catalog has no marketplace.json.");
+  const entry = catalogEntries(root, text).find((item) => item.path === path);
+  if (!entry) throw Error("This plugin is no longer listed in its catalog.");
+  return entry;
+}
 
 function childSource(
   parent: Source,
@@ -685,6 +782,7 @@ function childSource(
   return {
     label: parent.label + "/" + path,
     ...(origin ? { origin } : {}),
+    ...(parent.verify ? { verify: parent.verify } : {}),
     read: (file, signal) => parent.read(path + "/" + file, signal),
     ...(parent.readBytes
       ? { readBytes: (file, signal) => parent.readBytes!(path + "/" + file, signal) }
@@ -732,6 +830,8 @@ export async function checkPluginUpdate(
   signal: AbortSignal,
   files?: File[],
   batch?: GithubBatch,
+  /** Follow the catalog’s branch instead of its releases. */
+  latest = false,
 ): Promise<PluginUpdateCheck> {
   const origin = verifyOrigin(current.origin);
   if (!origin)
@@ -740,6 +840,7 @@ export async function checkPluginUpdate(
     );
   let unchangedKey: string | undefined;
   let source: Source;
+  let released = false;
   if (origin.kind === "folder") {
     if (!files?.length) throw Error("Select the local folder again to check for updates.");
     source = folderSource(files);
@@ -748,7 +849,11 @@ export async function checkPluginUpdate(
     source = environmentSource(origin, signal);
   } else {
     const root = await githubSource(origin, signal, batch);
-    source = origin.entry ? childSource(root, origin.entry) : root;
+    if (origin.entry && !latest) {
+      const entry = await catalogRelease(root, origin.entry, batch);
+      source = entry.choice.source;
+      released = !!entry.sha;
+    } else source = origin.entry ? childSource(root, origin.entry) : root;
     // A saved GitHub label pins the package path and commit. Still check ownership above.
     if (batch && !ownerChange(origin, root.origin)) {
       unchangedKey = JSON.stringify([installed.revision, origin, source.label]);
@@ -768,7 +873,14 @@ export async function checkPluginUpdate(
     throw Error(
       `Source returned plugin "${result.item.id}" instead of "${installed.id}". Update cancelled.`,
     );
-  if (installed.revision === result.item.revision) {
+  // Someone who followed the branch can be ahead of the release. Wait for a newer one.
+  const ahead =
+    released &&
+    compareSemverVersions(
+      result.item.version ?? "0.0.0-0",
+      pluginMetadata(current.manifest).version ?? "0.0.0-0",
+    ) <= 0;
+  if (ahead || installed.revision === result.item.revision) {
     if (unchangedKey) batch?.unchanged.set(installed.id, unchangedKey);
     return { status: "up-to-date" };
   }

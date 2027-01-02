@@ -75,9 +75,12 @@ echo "Building $VITE_PLUGINS_RELEASE from $sha in $out"
 (
   unset GH_TOKEN GITHUB_TOKEN
   export T3_PLUGIN_CATALOG="$out/catalog"
-  timed "Clone catalog" git clone --quiet --depth 1 --branch main --single-branch \
+  timed "Clone catalog" git clone --quiet --branch main --single-branch \
     https://github.com/ChrisLally/t3code-plugin-catalog.git "$T3_PLUGIN_CATALOG"
-  echo "Bundling Plugin Manager from catalog $(git -C "$T3_PLUGIN_CATALOG" rev-parse HEAD)"
+  manager=$(node apps/web/scripts/catalog-releases.mjs "$T3_PLUGIN_CATALOG")
+  git -C "$T3_PLUGIN_CATALOG" checkout --quiet "$manager" -- plugins/plugin-manager
+  echo "$manager" > "$out/manager-commit"
+  echo "Bundling Plugin Manager from catalog $manager"
   (
     # Vitest ignores --exclude for projects, so name the remaining files.
     isolated_tests=$(cd apps/web && find src/plugins -name '*.test.ts*' ! -name '*.browser.test.*' |
@@ -163,7 +166,7 @@ url="https://github.com/$repo"
   fi
   git log --first-parent --format='- %s' "$previous..$sha"
   echo
-  echo "Plugin Manager from [the catalog](https://github.com/ChrisLally/t3code-plugin-catalog/tree/$(git -C "$out/catalog" rev-parse HEAD)/plugins/plugin-manager)."
+  echo "Plugin Manager from [the catalog](https://github.com/ChrisLally/t3code-plugin-catalog/tree/$(cat "$out/manager-commit")/plugins/plugin-manager)."
   echo
   echo "## Full changelog"
   echo "$url/compare/$previous...$sha"

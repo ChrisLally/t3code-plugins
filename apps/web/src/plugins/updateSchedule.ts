@@ -40,6 +40,11 @@ export function scheduleUpdateChecks(
   }
   return {
     check: () => check(),
+    /** Starts a new pass even when one is already running. */
+    async recheck() {
+      await pending;
+      await check();
+    },
     stop() {
       controller.abort();
       clearTimeout(timer);

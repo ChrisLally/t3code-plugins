@@ -7,6 +7,7 @@ import {
   prepareSnapshot,
   prepareLocalEdit,
   environmentDirectory,
+  fromPluginCatalog,
   inspectSource,
   type Prepared,
   type Snapshot,
@@ -37,7 +38,7 @@ export const pluginCompatibilityError = (item: Pick<Installed, "minFrontendVersi
 export type Row = Installed & {
   /** The approved folder and access, set only while a development copy is in use. */
   development?: string;
-  includeInUpdates?: true;
+  includeInUpdates?: boolean;
   clientInstalled?: boolean;
   enabled: boolean;
   running?: string;
@@ -225,7 +226,8 @@ export async function refreshPlugins() {
           withApproval({
             ...prepared.item,
             clientInstalled: true,
-            ...(record.includeInUpdates === true ? { includeInUpdates: true } : {}),
+            includeInUpdates:
+              record.includeInUpdates ?? fromPluginCatalog(prepared.snapshot.origin),
           }),
         );
       } catch (e) {
@@ -344,6 +346,13 @@ export function developmentScope({ item, snapshot }: Prepared) {
   ]);
 }
 
+export const declaredAccess = (item: Installed) => [
+  item.format,
+  !!item.hostModules,
+  item.uses?.toSorted(),
+  item.connect?.toSorted(),
+];
+
 // A bundled update may only carry trust forward for the same source and declared access.
 export function updateScope({ item, snapshot }: Prepared) {
   const origin = snapshot.origin;
@@ -352,14 +361,7 @@ export function updateScope({ item, snapshot }: Prepared) {
     origin.kind === "github"
       ? [origin.kind, origin.repositoryId, origin.ownerId, origin.url, origin.entry]
       : [origin.kind, origin.environmentId, origin.path, origin.entry];
-  return JSON.stringify([
-    item.id,
-    source,
-    item.format,
-    !!item.hostModules,
-    item.uses?.toSorted(),
-    item.connect?.toSorted(),
-  ]);
+  return JSON.stringify([item.id, source, declaredAccess(item)]);
 }
 
 export function canIncludeUpdate(row: Row, next: Prepared) {
@@ -385,7 +387,7 @@ export async function setIncludeInUpdates(row: Row, enabled: boolean) {
       id: row.id,
       revision: row.revision,
       snapshot,
-      ...(enabled ? { includeInUpdates: true } : {}),
+      includeInUpdates: enabled,
     },
     runtime.originalRecords.get(row.id),
   );
@@ -414,7 +416,7 @@ async function saveCopy(
     keepSwitch,
   }: {
     development?: string | undefined;
-    includeInUpdates?: boolean;
+    includeInUpdates?: boolean | undefined;
     /** The copy being replaced, when its switch should stay as it is. */
     keepSwitch?: Row | undefined;
   },
@@ -425,7 +427,7 @@ async function saveCopy(
       id: item.id,
       revision: item.revision,
       snapshot,
-      ...(includeInUpdates ? { includeInUpdates: true } : {}),
+      ...(includeInUpdates === undefined ? {} : { includeInUpdates }),
     },
     (development ? runtime.developmentRecords : runtime.originalRecords).get(item.id),
   );
@@ -465,8 +467,11 @@ async function installOnClient(prepared: Prepared, expectedRevision?: string) {
   const keepSwitch = expectedRevision === undefined ? undefined : prior;
   if (!runtime.developmentRecords.has(item.id)) {
     await refuseUnseenDevelopment(installation, item.id);
+    const chosen = runtime.originalRecords.get(item.id)?.includeInUpdates;
     return saveCopy(installation, prepared, {
-      includeInUpdates: !!prior && canIncludeUpdate(prior, prepared),
+      // Opting in covers one source and its declared access. Opting out always stays.
+      includeInUpdates:
+        chosen && !(prior && canIncludeUpdate(prior, prepared)) ? undefined : chosen,
       keepSwitch,
     });
   }

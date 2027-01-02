@@ -13,10 +13,10 @@ import {
   environmentDirectory,
   verifyOrigin,
   downloadBytes,
-  validPath,
   type EnvironmentOrigin,
   type Source,
 } from "./installSource";
+import { validPath } from "../marketplaceSource";
 import { imageLimit, jsLimit, limit } from "../package";
 
 export function requirePluginFiles(environmentId: EnvironmentOrigin["environmentId"]) {

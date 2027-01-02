@@ -8,6 +8,7 @@ import { expect, it, vi, afterEach, onTestFinished } from "vite-plus/test";
 vi.stubEnv("VITE_PLUGINS_RELEASE", "0.0.0-20270101.25");
 import {
   checkPluginUpdate,
+  discoverCatalog,
   ownerChange,
   verifyOrigin,
   pluginCatalogUrl,
@@ -842,6 +843,10 @@ it("pins one commit per repository and ref for the manager and installed catalog
       });
     if (url.endsWith("/commits/main")) return new Response(sha);
     if (url.endsWith("/commits/other")) return new Response("b".repeat(40));
+    if (url.endsWith("/" + sha + "/marketplace.json"))
+      return Response.json({
+        plugins: ["one", "two"].map((name) => ({ name, source: "./plugins/" + name })),
+      });
     throw Error("Unexpected request " + url);
   });
   vi.stubGlobal("fetch", fetch);
@@ -865,16 +870,17 @@ it("pins one commit per repository and ref for the manager and installed catalog
     );
     expect(result.status).toBe("up-to-date");
   }
-  expect(fetch).toHaveBeenCalledTimes(2);
+  // The repository, its commit and its listing are each read once.
+  expect(fetch).toHaveBeenCalledTimes(3);
   const other = await githubSource(
     { ...manager.origin, url: url + "/tree/other/plugins/one" },
     signal,
     batch,
   );
   expect(other.label).toContain("b".repeat(40));
-  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(fetch).toHaveBeenCalledTimes(4);
   await githubSource(url + "/tree/main/plugins/one", signal, githubBatch());
-  expect(fetch).toHaveBeenCalledTimes(5);
+  expect(fetch).toHaveBeenCalledTimes(6);
 });
 
 it("remembers unchanged package bytes across passes but rechecks the owner and commit", async () => {
@@ -928,4 +934,117 @@ it("remembers unchanged package bytes across passes but rechecks the owner and c
   owner = 8;
   await check();
   expect(downloads).toBe(3);
+});
+
+it("offers catalog plugins only when their release changes, unless the catalog follows its branch", async () => {
+  const url = "https://github.com/team/catalog";
+  const entry = "plugins/counter";
+  // Our catalog uses SHA-256 commits.
+  const commit = (letter: string) => letter.repeat(64);
+  const manifest = (version: string) =>
+    JSON.stringify(
+      fixtureManifest({
+        id: "counter",
+        title: "Counter",
+        format: "html",
+        version,
+        minFrontendVersion: "0.0.0-20270101.25",
+      }),
+    );
+  // Each letter is one commit. "d" is the branch.
+  const versions: Record<string, string> = {
+    a: "0.0.0-20270102.9",
+    b: "0.0.0-20270102.10",
+    d: "0.0.0-20270102.11",
+    f: "0.0.0-20270102.12",
+  };
+  let source: unknown = "./" + entry;
+  const release = (letter: string, change = {}) => ({
+    source: "git-subdir",
+    url: url + ".git",
+    path: entry,
+    sha: commit(letter),
+    ...change,
+  });
+  vi.stubGlobal("fetch", async (input: string) => {
+    if (input.endsWith("/repositories/42") || input.endsWith("/repos/team/catalog"))
+      return Response.json({
+        id: 42,
+        full_name: "team/catalog",
+        owner: { login: "team", id: 7 },
+        default_branch: "main",
+      });
+    if (input.includes("/commits/")) {
+      const ref = input.split("/commits/")[1]!;
+      return new Response(/^\w{64}$/.test(ref) ? ref : commit("d"));
+    }
+    const compared = /\/compare\/(\w)\w+\.\.\.main\?/.exec(input)?.[1];
+    // "f" was only ever pushed to a fork.
+    if (compared) return Response.json({ status: compared === "f" ? "diverged" : "ahead" });
+    const [, letter = "", path] = /catalog\/(\w)\1{63}\/(.+)$/.exec(input) ?? [];
+    if (path === "marketplace.json")
+      return Response.json({ plugins: [{ name: "counter", source }] });
+    const version = versions[letter];
+    if (version && path === entry + "/plugin.json") return new Response(manifest(version));
+    if (version && path === entry + "/" + htmlEntry) return new Response("<p>" + letter + "</p>");
+    return new Response(null, { status: 404 });
+  });
+  const installed = (letter: string) =>
+    prepareSnapshot({
+      source: url + "/tree/" + commit(letter) + "/" + entry,
+      origin: { kind: "github", url, repositoryId: 42, ownerLogin: "team", ownerId: 7, entry },
+      manifest: manifest(versions[letter]!),
+      code: "<p>" + letter + "</p>",
+    });
+  const check = async (letter: string, latest = false) => {
+    const { item, snapshot } = await installed(letter);
+    const { signal } = new AbortController();
+    const result = await checkPluginUpdate(
+      item,
+      snapshot,
+      signal,
+      undefined,
+      githubBatch(),
+      latest,
+    );
+    return result.status === "available" ? result.prepared.snapshot.source : undefined;
+  };
+  const at = (letter: string) => url + "/tree/" + commit(letter) + "/" + entry;
+
+  expect(await check("a")).toBe(at("d"));
+  source = release("a");
+  expect(await check("a")).toBeUndefined();
+  expect(await check("a", true)).toBe(at("d"));
+  source = release("b");
+  expect(await check("a")).toBe(at("b"));
+  // Going back to releases offers nothing until one is newer than the installed copy.
+  expect(await check("d")).toBeUndefined();
+
+  const root = await githubSource(url, new AbortController().signal);
+  const open = async (latest: boolean) => {
+    const { entries } = await discoverCatalog({ ...root, latest });
+    const opened = await inspectSource(entries[0]!.source);
+    return Array.isArray(opened) ? undefined : opened.snapshot;
+  };
+  expect(await open(false)).toMatchObject({ source: at("b"), origin: { url, entry } });
+  expect(await open(true)).toMatchObject({ source: at("d"), origin: { url, entry } });
+
+  source = release("f");
+  await expect(check("a")).rejects.toThrow("not on the main branch");
+  await expect(open(false)).rejects.toThrow("not on the main branch");
+  const { signal } = new AbortController();
+  await expect(inspectSource(await githubSource(at("f"), signal))).rejects.toThrow(
+    "not on the main branch",
+  );
+  await expect(inspectSource(await githubSource(at("b"), signal))).resolves.toMatchObject({
+    snapshot: { source: at("b") },
+  });
+  source = release("c");
+  await expect(check("a")).rejects.toThrow("Missing plugin.json");
+  source = release("b", { url: "https://github.com/other/catalog" });
+  await expect(check("a")).rejects.toThrow("own repository");
+  source = release("b", { sha: "main" });
+  await expect(check("a")).rejects.toThrow("Invalid or duplicate catalog entry");
+  source = "./plugins/other";
+  await expect(check("a")).rejects.toThrow("no longer listed");
 });

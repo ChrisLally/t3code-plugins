@@ -9,6 +9,8 @@ import {
   libraryId,
   samePluginOrigin,
   changeLibraries,
+  followsLatest,
+  openGithubLink,
   defaultLibrary,
   defaultCatalog,
   setDefaultCatalog,
@@ -285,4 +287,62 @@ it("finds hidden keywords in indexed and scanned catalogs without reading plugin
     expect(text).toContain("context window");
   }
   await expect(discoverCatalog(market(["valid", 42]))).rejects.toThrow(/demo.*keywords/);
+});
+
+it("follows releases unless a catalog is set to its branch, including for pasted links", async () => {
+  const values = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => values.get(k) ?? null,
+    setItem: (k: string, v: string) => values.set(k, v),
+  });
+  const { origin } = defaultLibrary;
+  if (origin.kind !== "github") throw Error("Expected GitHub");
+  const installed = { ...origin, entry: "plugins/counter" };
+  expect(followsLatest(readLibraries("a"), installed)).toBe(false);
+  changeLibraries("a", defaultLibrary, "latest");
+  changeLibraries("a", defaultLibrary, "hide");
+  expect(readLibraries("a")[0]).toMatchObject({ hidden: true, latest: true });
+  expect(followsLatest(readLibraries("a"), installed)).toBe(true);
+  expect(followsLatest(readLibraries("a"), { ...installed, repositoryId: 1 })).toBe(false);
+  expect(followsLatest(readLibraries("b"), installed)).toBe(false);
+  changeLibraries("a", defaultLibrary, "releases");
+  expect(followsLatest(readLibraries("a"), installed)).toBe(false);
+
+  const released = "a".repeat(40);
+  const main = "b".repeat(40);
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.includes("/commits/")) return new Response(main);
+    if (url.startsWith("https://api.github.com/"))
+      return Response.json({
+        id: origin.repositoryId,
+        owner: { id: origin.ownerId, login: origin.ownerLogin },
+        full_name: "ChrisLally/t3code-plugin-catalog",
+        default_branch: "main",
+      });
+    return Response.json({
+      plugins: [
+        {
+          name: "counter",
+          source: { source: "git-subdir", url: origin.url, path: "plugins/counter", sha: released },
+        },
+      ],
+    });
+  });
+  const { signal } = new AbortController();
+  const open = (path: string) => openGithubLink("a", origin.url + "/tree/" + path, signal);
+  expect(await open("main/plugins/counter")).toMatchObject({
+    label: origin.url + "/tree/" + released + "/plugins/counter",
+    origin: installed,
+  });
+  expect((await openGithubLink("a", origin.url, signal)).latest).toBeFalsy();
+  changeLibraries("a", defaultLibrary, "latest");
+  expect((await openGithubLink("a", origin.url, signal)).latest).toBe(true);
+  expect((await open("main/plugins/counter")).label).toContain(main);
+  changeLibraries("a", defaultLibrary, "releases");
+  // Anything the catalog doesn't list opens exactly as pasted.
+  for (const path of ["main/plugins/draft", "test/plugins/counter"]) {
+    const source = await open(path);
+    expect(source.label).toContain(main);
+    expect(source.origin).toMatchObject({ url: origin.url + "/tree/" + path });
+  }
 });

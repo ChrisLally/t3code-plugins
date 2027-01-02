@@ -14,7 +14,7 @@ import {
   usePluginUpdatesOff,
 } from "../automaticUpdates";
 import { managerId, managerSource } from "./managerIdentity";
-import { usePluginState, withTimeout } from "../registry";
+import { declaredAccess, usePluginState, withTimeout } from "../registry";
 import { managerSession, message, type ManagerInfo, type ManagerUI } from "./managerSession";
 import { useManagerDevelopmentControls } from "./managerDevelopment";
 import type { Prepared } from "../installation/installSource";
@@ -45,6 +45,9 @@ class ManagerBoundary extends Component<
     );
   }
 }
+
+const sameAccess = (current: Prepared, next: Prepared) =>
+  JSON.stringify(declaredAccess(current.item)) === JSON.stringify(declaredAccess(next.item));
 
 function useManager(installation: string) {
   const session = use(managerSession(installation, managerBuild));
@@ -159,13 +162,23 @@ export function AutomaticUpdates({ installation }: { installation: string }) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- own the update timer and cancel pending source reads when checks stop
   useEffect(() => {
     if (!active || failure) return;
-    return startPluginChecks(automatic, async (signal, batch) => {
-      const { staged, development } = session.store.getState();
-      if (staged || development) return;
-      const next = await session.check(active, signal, batch);
-      if (!session.store.getState().staged) return next;
+    return startPluginChecks(installation, automatic, {
+      async check(signal, batch) {
+        const { staged, development } = session.store.getState();
+        if (staged || development) return;
+        const next = await session.check(active, signal, batch);
+        if (!session.store.getState().staged) return next;
+      },
+      // Like any other plugin, an update that declares different access needs its own review.
+      canInclude: (next) => sameAccess(active, next),
+      async apply(next) {
+        const { staged, record } = session.store.getState();
+        if (!sameAccess(active, next)) throw Error("Review this update in Settings → Plugins.");
+        if (staged) throw Error("Reload to apply the update that is already saved.");
+        await session.approve(next, record);
+      },
     });
-  }, [active, automatic, failure, session]);
+  }, [active, automatic, failure, installation, session]);
   return null;
 }
 

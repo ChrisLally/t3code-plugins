@@ -6,6 +6,7 @@ import * as NodeAssert from "node:assert/strict";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeFS from "node:fs";
+import { catalogReleases } from "./catalog-releases.mjs";
 import { pluginRoot, inspect, publish, githubSource } from "./plugins.mjs";
 NodeTest.test(
   "repository and catalog installs publish only runtime and presentation files",
@@ -27,12 +28,14 @@ NodeTest.test(
       JSON.stringify({
         plugins: [
           { name: "notes", source: "./repo" },
+          { name: "released", source: { source: "git-subdir", path: "repo", sha: "a".repeat(40) } },
           { name: "outside", source: ".." },
         ],
       }),
     );
     NodeAssert.equal(pluginRoot(root), root);
     NodeAssert.equal(pluginRoot(dir, "notes"), root);
+    NodeAssert.equal(pluginRoot(dir, "released"), root);
     NodeAssert.throws(() => pluginRoot(dir, "outside"), /inside the checkout/);
     NodeAssert.throws(() => pluginRoot(dir, "unknown"), /catalog entry/);
     const output = NodePath.join(dir, "output");
@@ -292,3 +295,45 @@ NodeTest.test(
     NodeAssert.equal(warm.calls.callCount(), 3);
   },
 );
+
+NodeTest.test("frontend releases use only valid catalog commits from main", (t) => {
+  const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "catalog-releases-"));
+  t.after(() => NodeFS.rmSync(root, { recursive: true, force: true }));
+  const identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
+  const git = (...args) =>
+    NodeChildProcess.execFileSync("git", [...identity, "-c", "commit.gpgsign=false", ...args], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: "pipe",
+    }).trim();
+  const list = (source) => {
+    NodeFS.writeFileSync(
+      NodePath.join(root, "marketplace.json"),
+      JSON.stringify({ plugins: [{ name: "plugin-manager", source }] }),
+    );
+    git("add", ".");
+    git("commit", "--quiet", "--allow-empty", "-m", "Change");
+    return git("rev-parse", "HEAD");
+  };
+  const release = (sha) => ({
+    source: "git-subdir",
+    url: "https://github.com/ChrisLally/t3code-plugin-catalog.git",
+    path: "plugins/plugin-manager",
+    sha,
+  });
+  git("init", "--quiet", "--initial-branch", "main");
+  const first = list("./plugins/plugin-manager");
+  NodeAssert.equal(catalogReleases(root).manager, first);
+  list(release(first));
+  NodeAssert.equal(catalogReleases(root).manager, first);
+  for (const sha of [undefined, "", "main", "--upload-pack=id"]) {
+    list(release(sha));
+    NodeAssert.throws(() => catalogReleases(root), /Invalid catalog entry/);
+  }
+  git("checkout", "--quiet", "--orphan", "fork");
+  NodeFS.writeFileSync(NodePath.join(root, "fork.txt"), "Unmerged");
+  const fork = list("./plugins/plugin-manager");
+  git("checkout", "--quiet", "main");
+  list(release(fork));
+  NodeAssert.throws(() => catalogReleases(root), /not on the catalog/);
+});

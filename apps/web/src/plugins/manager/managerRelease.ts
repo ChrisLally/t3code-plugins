@@ -1,13 +1,17 @@
 import { checkImports } from "../hostImports";
 import {
+  catalogRelease,
+  fromPluginCatalog,
   githubSource,
+  pluginCatalogOrigin,
   type GithubBatch,
   inspectSource,
   prepareSnapshot,
   type Prepared,
   type Snapshot,
 } from "../installation/installSource";
-import { managerId, managerSource, managerVersion } from "./managerIdentity";
+import { followsLatest, readLibraries } from "../installation/savedSources";
+import { managerId, managerPath, managerSource, managerVersion } from "./managerIdentity";
 import { compatibilityError, versionPattern } from "../releaseVersion";
 import { clientStore, type ClientRecord } from "../clientStore";
 import { developmentScope } from "../registry";
@@ -23,6 +27,7 @@ async function inspectManager(
   const commit = /\/tree\/([a-f0-9]{40}(?:[a-f0-9]{24})?)\//i.exec(snapshot.source)?.[1];
   if (
     origin?.kind !== "github" ||
+    !fromPluginCatalog(origin) ||
     origin.url !== managerSource ||
     origin.entry ||
     !commit ||
@@ -73,12 +78,22 @@ export function managerReleases(
       return verify(record.snapshot);
     },
     async check(active: Prepared, signal: AbortSignal, batch?: GithubBatch) {
-      const source = await githubSource(managerSource, signal, batch);
+      const readLatest = () => followsLatest(readLibraries(installation), pluginCatalogOrigin);
+      const latest = readLatest();
+      const official = { ...pluginCatalogOrigin, url: managerSource };
+      let source = await githubSource(official, signal, batch);
+      if (!latest) {
+        const catalog = await githubSource(pluginCatalogOrigin, signal, batch);
+        const { sha } = await catalogRelease(catalog, managerPath, batch);
+        if (sha) source = source.github.at(sha);
+      }
       const key = JSON.stringify([active.item.revision, source.origin, source.label]);
       if (batch?.unchanged.get(managerId) === key) return;
       const result = await inspectSource(source, signal);
       if (Array.isArray(result)) throw Error("Expected a single Plugin Manager release.");
       const next = await inspectManager(result.snapshot, modules, frontend);
+      if (latest !== readLatest())
+        throw Error("The catalog’s Updates setting changed. Check for updates again.");
       if ("notice" in next) return next;
       if (managerVersion(next) <= managerVersion(active)) {
         batch?.unchanged.set(managerId, key);

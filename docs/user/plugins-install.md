@@ -16,6 +16,8 @@ If a plugin needs a newer frontend, update it in **Settings → About** first. F
 | **Local folder** | A plugin or catalog folder on this device             |
 | **Environment**  | A folder on a connected environment                   |
 
+A GitHub link to a single commit only works if that commit is on the repository’s default branch. To try unmerged work, paste its branch link.
+
 Review the source, files and [permissions](./plugins-security.md). Choose **Install plugin** only if you trust the code. JavaScript plugins run with your Desktop frontend’s access, even when the source is remote.
 
 ## Choose where views open
@@ -49,9 +51,9 @@ Your logo shows in the installed list, on the plugin’s page and on views witho
 
 ## Update Plugin Manager
 
-Plugin Manager is the first row under **Settings → Plugins → Installed plugins**. It is always enabled. Its **Source** column says **Built-in** while it runs the copy included with the frontend. Open the row for details. Its **Settings** tab lets you [choose a default catalog](./plugins-catalog.md#choose-the-default-catalog) and [schedule update checks](#check-for-updates-automatically).
+Plugin Manager is the first row under **Settings → Plugins → Installed plugins**. It is always enabled. Its **Source** column says **Built-in** while it runs the copy included with the frontend. Open the row for details. Its **Settings** tab lets you [choose a default catalog](./plugins-catalog.md#choose-the-default-catalog), [schedule update checks](#check-for-updates-automatically) and turn off **Include Plugin Manager in Update everything**.
 
-To update Plugin Manager, choose **Check for updates** above the list. If an update is found, choose **Review update** in its row to see the downloaded changes. Choose **Trust and update**, then **Reload to apply update**. Choose **Cancel** to keep the current version and return to the manager’s settings tabs.
+Plugin Manager updates with [Update everything](#include-a-plugin-in-update-everything) by default. To review an update first, choose **Check for updates** above the list. If an update is found, choose the update in its row to see the downloaded changes. Choose **Trust and update**, then **Reload to apply update**. Choose **Cancel** to keep the current version and return to the manager’s settings tabs.
 
 If Plugin Manager requires a newer frontend, check **Settings → About → Frontend**. The frontend release may still be pending.
 
@@ -81,11 +83,11 @@ To find new plugins, open [Browse](./plugins-catalog.md). It reads your visible 
 
 ## Include a plugin in Update everything
 
-For a trusted plugin installed from GitHub or a connected environment, open **Settings → Plugins → your plugin → Settings** and turn on **Include in Update everything**. This choice is separate from automatic checks. When you confirm **Update everything** in the sidebar, the listed plugins update without a separate review of each diff. [Consider the risks for JavaScript plugins](./plugins-security.md#before-you-install).
+Plugin Manager and plugins from the community catalog are included from the start. Other plugins from GitHub or a connected environment are left out until you choose to include them. To change this for a plugin, open **Settings → Plugins → your plugin → Settings** and use **Include in Update everything**. Plugin Manager has its own switch in its **Settings** tab. This choice is separate from automatic checks. When you confirm **Update everything** in the sidebar, the listed plugins update without a separate review of each diff. [Consider the risks for JavaScript plugins](./plugins-security.md#before-you-install).
 
 Opening the confirmation dialog uses the updates already found. It doesn’t start a plugin check or wait for one to finish. A Desktop update on its own keeps its usual download and restart buttons.
 
-**Update available** marks an update that can be included. **Review update** means you need to review it separately. Plugin Manager always requires separate review. Changes to the source, ownership, format or declared access also require individual review. Applying one of these changes clears the opt-in. Turn it back on if you trust future updates under the new conditions.
+**Update available** marks an update that can be included. **Review update** means you need to review it separately. Changes to the source, ownership, format or declared access also require individual review. After one of these changes, a plugin you had included yourself is left out again. Turn it back on if you trust future updates under the new conditions. A plugin you turned off stays off.
 
 If some plugins fail to update, the others are still attempted. You’ll see what succeeded and what failed before you decide whether to continue with the remaining updates. Canceling leaves the saved plugin updates in place.
 
@@ -95,7 +97,7 @@ Choose **Review plugin updates** in the sidebar or open **Settings → Plugins**
 
 To check one plugin, open it and use the button beside its switch.
 
-- **Check for updates** reads the saved GitHub branch or environment folder.
+- **Check for updates** looks for a new release, or for new files if the plugin has no releases. You can [follow every change](./plugins-catalog.md#choose-releases-or-the-latest-changes) instead.
 - **Update from folder…** lets you select the local folder again.
 
 Review the changes and choose **Apply update**. Disabled plugins stay off. If prompted, choose **Reload frontend**.

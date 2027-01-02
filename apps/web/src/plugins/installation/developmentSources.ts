@@ -107,7 +107,7 @@ export async function searchDevelopmentSources(
   }
 
   async function readCatalog(path: string, text: string, from: DevelopmentMatch["from"]) {
-    // Catalogs leave Plugin Manager out of marketplace.json because it cannot be installed from one.
+    // Catalog entries leave Plugin Manager out because it cannot be installed from one.
     if (id === managerId) {
       const folder = resolveWorkspaceFilePath(managerFolder, path);
       const match = await attempt(folder, () => readPlugin(folder, from));

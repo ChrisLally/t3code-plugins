@@ -7,7 +7,7 @@ seo:
 
 Open **Settings → Plugins → Install plugin → Browse**. The [community catalog](https://github.com/ChrisLally/t3code-plugin-catalog) is included. Filter by catalog to check where a plugin comes from. Try searching for a task or a familiar term such as `tokens` or `bookmarks`. Search includes keywords even when they don’t appear on a card.
 
-[Browse community plugins](https://plugins.christopherlally.com/catalog) to see screenshots, permissions and source files. To install one, copy its installation URL and paste it into **Install plugin → GitHub**. The website refreshes in the background, so recent changes may take a few minutes to appear. Desktop fetches the latest files from the catalog’s main branch.
+[Browse community plugins](https://plugins.christopherlally.com/catalog) to see screenshots, permissions and source files. To install one, copy its installation URL and paste it into **Install plugin → GitHub**. The website refreshes in the background, so recent changes may take a few minutes to appear. Desktop and the website both show each plugin’s latest release.
 
 [Preview a GitHub plugin](https://plugins.christopherlally.com/preview) by pasting a public repository, plugin folder or `plugin.json` link. For a repository with a `marketplace.json`, choose a plugin from the list. Share the resulting URL to let others inspect the current manifest without installing the plugin.
 
@@ -30,6 +30,15 @@ You can manage catalogs here or use **Manage** in Browse. Both places edit the s
 3. Select **Add catalog**, then close **Manage**.
 
 Reopen **Install plugin** to see new entries. [Update installed plugins](./plugins-install.md#update-or-remove) separately.
+
+## Choose releases or the latest changes
+
+In **Manage**, each GitHub catalog has an **Updates** setting. It covers browsing, installing and updating everything from that catalog.
+
+- **Releases** is the default. You get a plugin’s new version when its author releases it. Plugins that have never been released use their latest files.
+- **Latest from main** gives you every change as soon as it’s pushed, including unfinished work.
+
+For the community catalog, this setting also covers Plugin Manager. Changing it checks for updates but installs nothing. If you switch back to **Releases** with a newer copy installed, you keep that copy until a newer release comes out.
 
 ## Hide or remove a catalog
 
@@ -80,5 +89,24 @@ For several plugins, put a `marketplace.json` at the repository root. Each sourc
 ```
 
 The optional `packs` list groups plugins on the catalog website and sets the display order. Give each pack a unique lowercase ID using letters, numbers and hyphens, a title and a description. List one or more plugin names from this catalog in the order you want them shown. Each name must match its manifest. A plugin can appear in several packs, once per pack. URLs and nested packs are unsupported.
+
+### Release a version
+
+By default, people get every change you push to your branch. To choose when they get an update, replace the plugin’s `source` with its released commit. This is the format Claude Code marketplaces use.
+
+```json
+{
+  "name": "my-dashboard",
+  "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/owner/repository.git",
+    "path": "plugins/my-dashboard",
+    "ref": "my-dashboard-v1.2.0",
+    "sha": "0123456789abcdef0123456789abcdef01234567"
+  }
+}
+```
+
+The commit must already be on the catalog’s own branch, and `marketplace.json` must be at its root. `ref` is optional and names the tag for readers. Raise the `version` in `plugin.json` for each release, because T3 Code only offers a release that is newer than the installed copy. If the commit isn’t on that branch or the folder is missing, people see an error and keep their current copy.
 
 Compare the [working catalog](https://github.com/ChrisLally/t3code-plugin-catalog/blob/main/marketplace.json). To test locally, choose **Local folder** and select the catalog root.
