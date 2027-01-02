@@ -92,13 +92,15 @@ Run any installed plugin from a folder you're working in, including plugins from
 Keep editing the original folder. Checks read built files, so rebuild compiled plugins there. The client checks when you start, return to the window, reconnect to the environment or complete an agent run in the relevant project. If the folder has no matching T3 project, any completed run on that environment can trigger a check. There is no polling. If a background build finishes later, choose **Check for changes**.
 
 - **HTML** updates apply automatically and reset page state. Anyone who can write to the folder can change the running page. A change to the format or requested API origins requires review.
-- **JavaScript** stays on the running revision until you choose **Update and reload**. Choose **View changes** to inspect the diff first. Changes to host module access require review.
+- **JavaScript** stays on the running revision until you choose **Update and reload**. Choose **View changes** to inspect the diff first. A change to the plugin format, host module access or declared `uses` requires review.
 
 The development copy runs over your installation without changing it. Turn off development mode to return to the original, with its earlier on or off state. Catalog updates and client-only edits are unavailable until then. Checks pause while the plugin is disabled or disconnected.
 
 ### Plugin Manager
 
 If a Plugin Manager build fails, the original runs instead. If a build stops responding while it starts or opens in Settings, quit and reopen Desktop to return to the original. **Settings → Plugins** shows the error and **Turn off development mode**. Fix and rebuild the folder to try again. A build can only use host imports that the built-in Plugin Manager already uses. Adding one needs a frontend release. New Tailwind classes may also be unstyled until then. Plugin Manager development is unavailable if your organization turned off updates.
+
+When you run the frontend from source, set `VITE_PLUGINS_RELEASE` to the release you are testing. Plugin Manager builds need it to check compatibility.
 
 ## Checkout installations
 

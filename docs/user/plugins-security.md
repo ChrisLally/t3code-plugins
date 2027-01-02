@@ -19,7 +19,7 @@ With [Include in Update everything](./plugins-install.md#include-a-plugin-in-upd
 
 ## Plugin Manager updates
 
-Plugin Manager updates run with full frontend access. The frontend checks the official release source and shows the exact commit and changes for review. Only approve code you trust. A folder or catalog package cannot replace Plugin Manager. The frontend keeps control of approvals and recovery.
+Plugin Manager updates run with full frontend access. The frontend checks the official release source and shows the exact commit and changes for review. Only approve code you trust. An ordinary folder or catalog install cannot replace Plugin Manager. [Development mode](./plugins-development.md#plugin-manager) can run a build from a folder you trust, which skips the official source check. Each build needs your approval. The frontend keeps control of approvals and recovery.
 
 ## HTML sandbox
 
