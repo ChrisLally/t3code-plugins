@@ -1,5 +1,10 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { type FormEvent, useId, useState } from "react";
+import { handoffTargetProjects } from "@t3tools/client-runtime/handoff-request";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+import { fileBasename, isSameOrInsideProjectPath } from "@t3tools/shared/path";
+import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
+import { EnvironmentMachineIcon } from "~/components/EnvironmentMachineIcon";
+import { settingsScopeEnvironmentLabels } from "~/components/settings/settingsScopeAxis";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -11,11 +16,22 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Label } from "~/components/ui/label";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
 import { toastManager } from "~/components/ui/toast";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useProjects } from "~/state/entities";
-import { useEnvironmentConnectedWithConfig, useEnvironmentLabel } from "~/state/environments";
+import {
+  type EnvironmentPresentation,
+  useEnvironmentConnectedWithConfig,
+  useEnvironments,
+} from "~/state/environments";
 import { filesystemEnvironment } from "~/state/filesystem";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentShellHasSnapshot } from "~/state/shell";
@@ -26,11 +42,11 @@ export type AgentTaskTarget = {
   /** Absolute path of the folder the agent should work on. */
   readonly directory: string;
   /**
-   * Requires a project at exactly this folder. Without it, any project containing `directory`
-   * works, and a new one is added at the root of its Git repository.
+   * Suggests a project at exactly this folder. Without it, the closest project containing
+   * `directory` is suggested, or a new one at the root of its Git repository.
    */
   readonly projectRoot?: string;
-  /** Runs before a project is added or a draft opens. Throw to stop with a message. */
+  /** Runs before a draft opens on the target's environment. Throw to stop with a message. */
   readonly verify?: () => Promise<void>;
 };
 
@@ -39,19 +55,20 @@ export type AgentTaskDialogProps = {
   readonly onOpenChange: (open: boolean) => void;
   readonly title: string;
   readonly description?: string;
-  readonly label?: string;
-  readonly placeholder?: string;
-  /** Null when no environment can edit the files. The task can still be copied. */
+  /** Where the files are. Null when no known environment has them, so the user picks one. */
   readonly target: AgentTaskTarget | null;
-  /** Receives the trimmed request, which can be empty. */
-  readonly buildPrompt: (request: string) => string;
+  /** The start of the message. The user edits it before the draft opens. */
+  readonly message: string;
   /** Runs after the draft opens, for example to close a dialog underneath. */
   readonly onOpened?: () => void;
 };
 
-/** Takes a request and opens it as an unsent draft in the project that owns the target folder. */
+const NEW_PROJECT = "action:add-project";
+
+/** Lets the user finish a message, then opens it as an unsent draft in the chosen project. */
 export function AgentTaskDialog({ open, onOpenChange, ...task }: AgentTaskDialogProps) {
   const [opening, setOpening] = useState(false);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
   return (
     <Dialog
       open={open}
@@ -59,9 +76,18 @@ export function AgentTaskDialog({ open, onOpenChange, ...task }: AgentTaskDialog
         if (!opening) onOpenChange(value);
       }}
     >
-      <DialogPopup>
+      <DialogPopup
+        initialFocus={(openType) => {
+          const message = messageRef.current;
+          // Focusing a field on touch would open the keyboard over the dialog.
+          if (openType === "touch" || !message) return true;
+          message.setSelectionRange(message.value.length, message.value.length);
+          return message;
+        }}
+      >
         <AgentTaskForm
           {...task}
+          messageRef={messageRef}
           opening={opening}
           setOpening={setOpening}
           close={() => onOpenChange(false)}
@@ -71,12 +97,12 @@ export function AgentTaskDialog({ open, onOpenChange, ...task }: AgentTaskDialog
   );
 }
 
-function useTaskProject(target: AgentTaskTarget | null) {
+/** The project to suggest for the target, or the folder a new one would be added at. */
+function useSuggestedProject(target: AgentTaskTarget | null) {
   const environmentId = target?.environmentId ?? null;
   const connected = useEnvironmentConnectedWithConfig(environmentId);
   const loaded = useEnvironmentShellHasSnapshot(environmentId);
-  const label = useEnvironmentLabel(environmentId);
-  const projects = useProjects();
+  const projects = handoffTargetProjects(useProjects(), environmentId ?? undefined);
   const ready = connected && loaded;
   const project =
     target && ready
@@ -95,36 +121,69 @@ function useTaskProject(target: AgentTaskTarget | null) {
       : null,
   );
   const newRoot =
-    target?.projectRoot ??
-    (repository.data
-      ? (folders[repository.data.entries.findIndex((entry) => entry !== null)] ?? target?.directory)
-      : undefined);
-  return { connected, loaded, label, project, newRoot, error: repository.error };
+    !target || !ready || project
+      ? undefined
+      : (target.projectRoot ??
+        (repository.data
+          ? (folders[repository.data.entries.findIndex((entry) => entry !== null)] ??
+            target.directory)
+          : undefined));
+  return { project, newRoot, error: repository.error };
+}
+
+function EnvironmentName({ environment }: { environment: EnvironmentPresentation }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <EnvironmentMachineIcon
+        kind={resolveEnvironmentMachineKind(environment.serverConfig)}
+        className="size-4 shrink-0"
+      />
+      <span className="truncate">{environment.label}</span>
+    </span>
+  );
 }
 
 function AgentTaskForm({
   title,
   description,
-  label = "Request",
-  placeholder,
   target,
-  buildPrompt,
+  message: initialMessage,
   onOpened,
+  messageRef,
   opening,
   setOpening,
   close,
 }: Omit<AgentTaskDialogProps, "open" | "onOpenChange"> & {
+  messageRef: RefObject<HTMLTextAreaElement | null>;
   opening: boolean;
   setOpening: (opening: boolean) => void;
   close: () => void;
 }) {
   const id = useId();
-  const [request, setRequest] = useState("");
+  const [message, setMessage] = useState(initialMessage);
   const [failure, setFailure] = useState("");
+  const [environmentId, setEnvironmentId] = useState(target?.environmentId ?? null);
+  const [pickedProject, setPickedProject] = useState<string | null>(null);
   const openDraft = useNewThreadHandler();
-  const { project, newRoot, ...environment } = useTaskProject(target);
-  const environmentLabel = environment.label ?? "The environment";
-  const prompt = () => buildPrompt(request.trim());
+  const { environments } = useEnvironments();
+  const connectedEnvironments = environments.filter(
+    (entry) => entry.connection.phase === "connected" && entry.serverConfig !== null,
+  );
+  const environment = environments.find((entry) => entry.environmentId === environmentId);
+  const connected = connectedEnvironments.some((entry) => entry.environmentId === environmentId);
+  const loaded = useEnvironmentShellHasSnapshot(environmentId);
+  const projects = handoffTargetProjects(useProjects(), environmentId ?? undefined);
+  const suggested = useSuggestedProject(target);
+
+  const onTarget = target !== null && environmentId === target.environmentId;
+  const newRoot = onTarget ? suggested.newRoot : undefined;
+  const selected =
+    pickedProject ??
+    (onTarget ? (suggested.project?.id ?? (newRoot === undefined ? null : NEW_PROJECT)) : null);
+  const adding = selected === NEW_PROJECT && newRoot !== undefined;
+  const project = projects.find((entry) => entry.id === selected);
+  const text = message.trim();
+  const canOpen = Boolean(connected && loaded && (project || adding) && text);
 
   const attempt = async (action: () => Promise<void>) => {
     setFailure("");
@@ -138,16 +197,16 @@ function AgentTaskForm({
     event.preventDefault();
     // React bubbles submits through portals, so a form around this dialog would submit too.
     event.stopPropagation();
-    if (!target || opening) return;
+    if (!canOpen || opening || !environmentId) return;
     setOpening(true);
     await attempt(async () => {
-      await target.verify?.();
+      if (onTarget) await target.verify?.();
       const ref = project
         ? { environmentId: project.environmentId, projectId: project.id }
-        : newRoot && (await addTaskProject(target.environmentId, newRoot));
-      if (!ref) throw Error("Add this folder as a T3 project first.");
+        : newRoot && (await addTaskProject(environmentId, newRoot));
+      if (!ref) throw Error("Choose a project first.");
       const opened = await openDraft(ref, {
-        prompt: prompt(),
+        prompt: text,
         envMode: "local",
         branch: null,
         worktreePath: null,
@@ -161,19 +220,23 @@ function AgentTaskForm({
     setOpening(false);
   };
 
+  const targetLabel =
+    environments.find((entry) => entry.environmentId === target?.environmentId)?.label ??
+    "another environment";
   let status: string | undefined;
-  if (!target)
-    status = "No connected environment can edit these files. Copy the task to an agent that can.";
-  else if (!environment.connected)
-    status = `${environmentLabel} isn’t connected. Reconnect to open a draft, or copy the task.`;
-  else if (!environment.loaded) status = "Loading projects…";
-  else if (!project && environment.error)
-    status = `Could not look for the project folder: ${environment.error}`;
-  else if (!project && !newRoot) status = "Looking for the project folder…";
-  else if (!project) status = `This adds ${newRoot} as a T3 project.`;
-  const canOpen = Boolean(
-    target && environment.connected && environment.loaded && (project || newRoot),
-  );
+  if (!environmentId)
+    status = "Choose an environment that can edit these files, or copy the message.";
+  else if (!connected)
+    status = `${environment?.label ?? "This environment"} isn’t connected. Reconnect to open a draft, or copy the message.`;
+  else if (!loaded) status = "Loading projects…";
+  else if (target && !onTarget)
+    status = `The files are on ${targetLabel}. An agent on ${environment?.label} may not be able to reach them.`;
+  else if (adding) status = `Adds ${newRoot} as a T3 project.`;
+  else if (project && target && !isSameOrInsideProjectPath(project.workspaceRoot, target.directory))
+    status = `This project doesn’t contain ${target.directory}.`;
+  else if (!project && suggested.error)
+    status = `Could not look for the project folder: ${suggested.error}`;
+  else if (!project && target) status = "Looking for the project folder…";
 
   return (
     <form className="contents" onSubmit={(event) => void submit(event)}>
@@ -185,28 +248,101 @@ function AgentTaskForm({
       </DialogHeader>
       <DialogPanel>
         <div className="space-y-2">
-          <Label htmlFor={id}>{label}</Label>
-          <Textarea
-            id={id}
-            rows={4}
-            value={request}
-            placeholder={placeholder}
-            disabled={opening}
-            onChange={(event) => setRequest(event.target.value)}
-          />
-        </div>
-        <div className="space-y-1 text-xs text-muted-foreground">
-          {target && (
-            <p className="break-all">
-              {environment.label && environment.label + " · "}
-              {target.directory}
-            </p>
-          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor={id + "-environment"}>Environment</Label>
+              <Select
+                value={environmentId}
+                disabled={opening}
+                onValueChange={(value) => {
+                  const next = connectedEnvironments.find((entry) => entry.environmentId === value);
+                  if (!next) return;
+                  setEnvironmentId(next.environmentId);
+                  setPickedProject(null);
+                }}
+              >
+                <SelectTrigger id={id + "-environment"} size="sm">
+                  <SelectValue placeholder="Choose an environment">
+                    {environment ? (
+                      <EnvironmentName environment={environment} />
+                    ) : environmentId ? (
+                      "Unavailable environment"
+                    ) : undefined}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup alignItemWithTrigger={false}>
+                  {connectedEnvironments.map((entry) => {
+                    const { secondary } = settingsScopeEnvironmentLabels(
+                      entry,
+                      connectedEnvironments,
+                    );
+                    return (
+                      <SelectItem
+                        key={entry.environmentId}
+                        value={entry.environmentId}
+                        label={entry.label}
+                      >
+                        <EnvironmentName environment={entry} />
+                        {secondary && (
+                          <span className="block max-w-72 truncate text-xs text-muted-foreground">
+                            {secondary}
+                          </span>
+                        )}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectPopup>
+              </Select>
+            </div>
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor={id + "-project"}>Project</Label>
+              <Select
+                value={selected}
+                disabled={opening || !connected || !loaded}
+                // The new project is the suggestion, so clearing the pick follows it once it exists.
+                onValueChange={(value) => setPickedProject(value === NEW_PROJECT ? null : value)}
+              >
+                <SelectTrigger id={id + "-project"} size="sm">
+                  <SelectValue placeholder="Choose a project">
+                    {project?.title ?? (adding ? `Add ${fileBasename(newRoot)}` : undefined)}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup alignItemWithTrigger={false}>
+                  {newRoot !== undefined && (
+                    <ProjectOption
+                      value={NEW_PROJECT}
+                      title={`Add ${fileBasename(newRoot)}`}
+                      folder={newRoot}
+                    />
+                  )}
+                  {projects.map((entry) => (
+                    <ProjectOption
+                      key={entry.id}
+                      value={entry.id}
+                      title={entry.title}
+                      folder={entry.workspaceRoot}
+                    />
+                  ))}
+                </SelectPopup>
+              </Select>
+            </div>
+          </div>
           {status && (
-            <p role="status" className="wrap-anywhere">
+            <p role="status" className="text-xs text-muted-foreground wrap-anywhere">
               {status}
             </p>
           )}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor={id + "-message"}>Message</Label>
+          <Textarea
+            ref={messageRef}
+            id={id + "-message"}
+            rows={6}
+            value={message}
+            disabled={opening}
+            onChange={(event) => setMessage(event.target.value)}
+          />
         </div>
         {failure && (
           <p role="alert" className="text-sm text-destructive wrap-anywhere">
@@ -221,20 +357,29 @@ function AgentTaskForm({
         <Button
           type="button"
           variant="outline"
-          disabled={opening}
+          disabled={opening || !text}
           onClick={() =>
             void attempt(async () => {
-              await navigator.clipboard.writeText(prompt());
-              toastManager.add({ type: "success", title: "Task copied" });
+              await navigator.clipboard.writeText(text);
+              toastManager.add({ type: "success", title: "Message copied" });
             })
           }
         >
-          Copy task
+          Copy message
         </Button>
         <Button type="submit" disabled={!canOpen || opening}>
-          {opening ? "Opening…" : project || !canOpen ? "Open draft" : "Add project and open draft"}
+          {opening ? "Opening…" : adding ? "Add project and open draft" : "Open draft"}
         </Button>
       </DialogFooter>
     </form>
+  );
+}
+
+function ProjectOption({ value, title, folder }: { value: string; title: string; folder: string }) {
+  return (
+    <SelectItem value={value} label={title}>
+      <span className="block truncate">{title}</span>
+      <span className="block max-w-72 truncate text-xs text-muted-foreground">{folder}</span>
+    </SelectItem>
   );
 }

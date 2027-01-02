@@ -89,6 +89,6 @@ To remove a plugin, open its **Settings → Uninstall plugin** and confirm. The 
 Open **Overview → Installation details** to see the source and revision.
 
 - **Source** lets you inspect files. The pencil edits the installed copy.
-- **Customize with agent** asks what you want to change and opens an unsent draft for editing the original environment folder. If no T3 project contains that folder, you can add one from the dialog. Rebuild and check for updates afterward.
+- **Customize with agent** starts a message for editing the original environment folder. Say what you want to change, check the environment and project, then open it as an unsent draft. If no T3 project contains that folder, the dialog offers to add one. Rebuild and check for updates afterward.
 
 [Missing an update, seeing a warning or having trouble opening a file?](./plugins-troubleshooting.md#plugin-problems)
