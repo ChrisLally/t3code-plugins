@@ -13,6 +13,27 @@ timed() {
   time "$@"
 }
 
+# These load most of the app, so they share modules between files instead of reloading them.
+# List only tests that leave no registered plugins, globals or module state behind.
+# Every other plugin test runs isolated.
+shared_tests=(
+  src/plugins/HtmlPluginFrame.test.tsx
+  src/plugins/RuntimeHost.test.tsx
+  src/plugins/SettingsPageSurface.test.tsx
+  src/plugins/appearance.test.tsx
+  src/plugins/automaticUpdates.test.ts
+  src/plugins/chatHeader.test.tsx
+  src/plugins/frontend-updates/frontendInstall.test.ts
+  src/plugins/frontend-updates/frontendRestart.test.ts
+  src/plugins/installation/developmentSources.test.ts
+  src/plugins/installation/environmentSource.test.ts
+  src/plugins/installation/savedSources.test.ts
+  src/plugins/pluginUpdateResult.test.ts
+  src/plugins/source-browser/SourceFileBrowser.test.tsx
+  src/plugins/upstream/PluginComposerSlot.test.tsx
+  src/plugins/views.test.ts
+)
+
 repo=ChrisLally/t3code-plugins
 sha=$(git rev-parse HEAD)
 publish=${1:-}
@@ -58,7 +79,13 @@ echo "Building $VITE_PLUGINS_RELEASE from $sha in $out"
     https://github.com/ChrisLally/t3code-plugin-catalog.git "$T3_PLUGIN_CATALOG"
   echo "Bundling Plugin Manager from catalog $(git -C "$T3_PLUGIN_CATALOG" rev-parse HEAD)"
   (
-    timed "Frontend unit tests" pnpm --dir apps/web exec vp test run --project unit src/plugins/ src/lib/desktopCompatibility.test.ts
+    # Vitest ignores --exclude for projects, so name the remaining files.
+    isolated_tests=$(cd apps/web && find src/plugins -name '*.test.ts*' ! -name '*.browser.test.*' |
+      grep -vxFf <(printf '%s\n' "${shared_tests[@]}"))
+    # shellcheck disable=SC2086
+    timed "Isolated unit tests" pnpm --dir apps/web exec vp test run --project unit \
+      $isolated_tests src/lib/desktopCompatibility.test.ts
+    timed "Shared unit tests" pnpm --dir apps/web exec vp test run --project unit --no-isolate "${shared_tests[@]}"
     timed "Installer tests" node --test apps/web/scripts/plugins.test.mjs
   ) &
   tests=$!
