@@ -2,7 +2,7 @@ import * as managerBuild from "virtual:plugin-manager";
 import { useStore } from "zustand";
 import { Component, Suspense, use, useEffect, useState, type ReactNode } from "react";
 import { SettingsPageContainer } from "~/components/settings/settingsLayout";
-import { Button } from "~/components/ui/button";
+import { Button, InlineButton } from "~/components/ui/button";
 import { toastManager } from "~/components/ui/toast";
 import {
   checkedUpdate,
@@ -217,7 +217,13 @@ function Manager({ installation }: { installation: string }) {
     </>
   );
   // Kept outside the manager's own UI so a broken build can always be turned off.
-  const developmentRecovery = development && (
+  const stopDevelopment = () => void run("restoring", controls.stop);
+  const stopError = error && !failure && (
+    <p role="alert" className="basis-full text-destructive">
+      {error}
+    </p>
+  );
+  const developmentFailed = development && (failure || developmentFailure) && (
     <section
       aria-label="Plugin Manager development mode"
       className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4 text-sm"
@@ -233,25 +239,26 @@ function Manager({ installation }: { installation: string }) {
         )}
         <p className="text-xs text-muted-foreground">{development.snapshot.source}</p>
       </div>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={busy}
-        onClick={() => void run("restoring", controls.stop)}
-      >
+      <Button size="sm" variant="outline" disabled={busy} onClick={stopDevelopment}>
         Turn off development mode
       </Button>
-      {error && !failure && (
-        <p role="alert" className="basis-full text-destructive">
-          {error}
-        </p>
-      )}
+      {stopError}
     </section>
+  );
+  // A build can render without errors and still have broken controls, so this stays visible.
+  const developmentRunning = development && !developmentFailed && (
+    <div className="mt-3 flex flex-wrap items-center gap-x-1.5 px-1 text-xs text-muted-foreground">
+      <span>Plugin Manager is running a development build.</span>
+      <InlineButton disabled={busy} onClick={stopDevelopment}>
+        Turn off
+      </InlineButton>
+      {stopError}
+    </div>
   );
   if (failure) {
     return (
       <div className="space-y-3">
-        {developmentRecovery}
+        {developmentFailed}
         <p role="alert" className="text-sm text-destructive">
           {error || failure}
         </p>
@@ -262,8 +269,9 @@ function Manager({ installation }: { installation: string }) {
   if (!ui || !active)
     return (
       <>
-        {developmentRecovery}
+        {developmentFailed}
         <p role="status">Loading Plugin Manager…</p>
+        {developmentRunning}
       </>
     );
   const check = () =>
@@ -339,7 +347,7 @@ function Manager({ installation }: { installation: string }) {
   );
   return (
     <>
-      {developmentRecovery}
+      {developmentFailed}
       <ManagerBoundary onFailure={(reason) => void session.failed(reason, ui)}>
         {development && !developmentFailure ? (
           <DevelopmentRender session={session} surface="panelReady">
@@ -349,6 +357,7 @@ function Manager({ installation }: { installation: string }) {
           panel
         )}
       </ManagerBoundary>
+      {developmentRunning}
     </>
   );
 }
