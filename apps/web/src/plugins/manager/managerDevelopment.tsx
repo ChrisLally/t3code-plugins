@@ -64,7 +64,8 @@ export function useManagerDevelopmentControls(session: Session): DevelopmentCont
         : (status ?? "enabled"),
     check,
     async stop() {
-      await session.developments.stop();
+      if (!development) throw Error("Development mode is already off.");
+      await session.developments.stop(development);
       window.location.reload();
     },
   };

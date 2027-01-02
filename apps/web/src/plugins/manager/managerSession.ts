@@ -92,11 +92,11 @@ type State = {
   /** The saved development copy. It is running unless developmentFailure is set. */
   development?: ClientRecord | undefined;
   developmentFailure?: string;
-  /** Settings may draw the development copy's panel. */
+  surfacesReady?: boolean;
   panelReady?: boolean;
 };
-// Long enough for mounted parts to render once, which can also hang the page.
-const firstRender = () => new Promise((resolve) => setTimeout(resolve, 500));
+
+type Surface = "surfacesReady" | "panelReady";
 
 async function start(installation: string, { bundled, modules }: ManagerBuild) {
   const bundle = await prepareSnapshot(bundled);
@@ -168,19 +168,48 @@ async function start(installation: string, { bundled, modules }: ManagerBuild) {
     error instanceof DOMException && error.name === "TimeoutError"
       ? "Another window is still starting this build. Reload to retry."
       : message(error);
-  let panel: Promise<void> | undefined;
-  /** Settings can hang on a part the start never drew, which would also hide the off switch. */
-  async function openPanel() {
+  // The manager can activate before any surfaces exist. Guard each group when it
+  // first mounts, including Settings, which may be opened much later.
+  function renderGroup() {
+    return { mounts: new Set<symbol>(), ...Promise.withResolvers<void>() };
+  }
+  type Group = ReturnType<typeof renderGroup>;
+  const pending = new Map<Surface, Group>();
+  function finish(surface: Surface, id: symbol, rendered: boolean) {
+    const group = pending.get(surface);
+    if (!group?.mounts.delete(id) || group.mounts.size) return;
+    pending.delete(surface);
+    // If the last mount left before committing, guard the next opening too.
+    if (!rendered) store.setState({ [surface]: false });
+    group.resolve();
+  }
+  function mount(surface: Surface, id: symbol) {
+    const { development, developmentFailure } = store.getState();
+    if (!development || developmentFailure) return;
+    const group = pending.get(surface);
+    if (group) {
+      group.mounts.add(id);
+    } else if (!store.getState()[surface]) {
+      const next = renderGroup();
+      next.mounts.add(id);
+      pending.set(surface, next);
+      void guard(surface, next, development);
+    }
+    return () => finish(surface, id, false);
+  }
+  async function guard(surface: Surface, group: Group, development: ClientRecord) {
     try {
       await exclusive(async () => {
-        const { development, developmentFailure } = store.getState();
-        if (!development || developmentFailure) return;
+        if (!group.mounts.size || store.getState().developmentFailure) return;
         const show = async () => {
-          store.setState({ panelReady: true });
-          await firstRender();
+          if (!group.mounts.size) return;
+          store.setState({ [surface]: true });
+          await group.promise;
+          // Error-boundary cleanup also unmounts the group. Leave its failure marker intact.
+          const failure = store.getState().developmentFailure;
+          if (failure) throw Error(failure);
         };
         const saved = await developments.read();
-        // A newer saved build is not to blame for this page's copy.
         if (!saved || !developments.same(saved, development)) return show();
         await developments.select(saved);
         await developments.attempt(saved, show);
@@ -201,7 +230,6 @@ async function start(installation: string, { bundled, modules }: ManagerBuild) {
           executed = development;
           const ui = await activate(active, modules);
           store.setState({ builtIn: false, active, ui });
-          await firstRender();
         });
       });
     } catch (error) {
@@ -215,7 +243,10 @@ async function start(installation: string, { bundled, modules }: ManagerBuild) {
   return {
     store,
     developments,
-    openPanel: () => (panel ??= openPanel()),
+    mount,
+    rendered(surface: Surface, id: symbol) {
+      finish(surface, id, true);
+    },
     /** Ignores reports from a UI that is no longer in use. */
     async failed(reason: string, ui: ManagerUI) {
       const state = store.getState();

@@ -572,7 +572,8 @@ async function removeFromClient(id: string) {
   assertOrdinary(id);
   const { installation } = requireIdle();
   const original = runtime.originalRecords.get(id);
-  const development = await readDevelopment(installation, id);
+  const development = runtime.developmentRecords.get(id);
+  if (!development) await refuseUnseenDevelopment(installation, id);
   if (!original && !development)
     throw Error("Only plugins installed on this client can be removed here.");
   try {

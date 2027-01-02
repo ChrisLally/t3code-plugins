@@ -199,6 +199,12 @@ export function managerDevelopments(
         current,
       );
     },
-    stop: () => clientStore.remove(storage, managerId),
+    async stop(expected: ClientRecord) {
+      // Startup can change the failure marker without changing the build.
+      const current = await read();
+      if (!current || !same(current, expected))
+        throw Error("Plugin Manager development changed in another window. Reload the frontend.");
+      await clientStore.remove(storage, managerId, current);
+    },
   };
 }

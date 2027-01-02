@@ -55,6 +55,63 @@ function useManager(installation: string) {
   return session;
 }
 
+type Session = ReturnType<typeof useManager>;
+type Surface = Parameters<Session["mount"]>[0];
+
+function RenderConfirmation({
+  session,
+  surface,
+  id,
+}: {
+  session: Session;
+  surface: Surface;
+  id: symbol;
+}) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- confirm the committed subtree inside Suspense after a paint opportunity
+  useEffect(() => {
+    // Background windows may never get animation frames. A commit there is enough.
+    if (document.hidden) return session.rendered(surface, id);
+    function cleanup() {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", onVisibility);
+    }
+    function confirm() {
+      cleanup();
+      session.rendered(surface, id);
+    }
+    function onVisibility() {
+      if (document.hidden) confirm();
+    }
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(confirm);
+    });
+    document.addEventListener("visibilitychange", onVisibility);
+    return cleanup;
+  }, [session, surface, id]);
+  return null;
+}
+
+function DevelopmentRender({
+  session,
+  surface,
+  children,
+}: {
+  session: Session;
+  surface: Surface;
+  children: ReactNode;
+}) {
+  const [id] = useState(() => Symbol());
+  const ready = useStore(session.store, (state) => state[surface]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register this mount with the recovery guard until confirmation or unmount
+  useEffect(() => session.mount(surface, id), [session, surface, id]);
+  return ready ? (
+    <Suspense fallback={null}>
+      {children}
+      <RenderConfirmation session={session} surface={surface} id={id} />
+    </Suspense>
+  ) : null;
+}
+
 // Several shortcuts and tabs can observe the same failure at once.
 const notified = new WeakSet<ReturnType<typeof useManager>>();
 
@@ -66,7 +123,7 @@ export function ManagerContent({
   children: (ui: ManagerUI) => ReactNode;
 }) {
   const session = useManager(installation);
-  const { ui, failure } = useStore(session.store);
+  const { ui, failure, development, developmentFailure } = useStore(session.store);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- notify the toast manager once when a mounted plugin surface disappears
   useEffect(() => {
     if (!failure || notified.has(session)) return;
@@ -80,7 +137,13 @@ export function ManagerContent({
   if (!ui || failure) return null;
   return (
     <ManagerBoundary onFailure={(reason) => void session.failed(reason, ui)}>
-      {children(ui)}
+      {development && !developmentFailure ? (
+        <DevelopmentRender session={session} surface="surfacesReady">
+          {children(ui)}
+        </DevelopmentRender>
+      ) : (
+        children(ui)
+      )}
     </ManagerBoundary>
   );
 }
@@ -108,22 +171,8 @@ export function AutomaticUpdates({ installation }: { installation: string }) {
 
 function Manager({ installation }: { installation: string }) {
   const session = useManager(installation);
-  const {
-    active,
-    ui,
-    builtIn,
-    record,
-    staged,
-    failure,
-    development,
-    developmentFailure,
-    panelReady,
-  } = useStore(session.store);
-  const guarded = !!ui && !!development && !developmentFailure && !panelReady;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- record the attempt before drawing a development panel that may hang the page
-  useEffect(() => {
-    if (guarded) void session.openPanel();
-  }, [guarded, session]);
+  const { active, ui, builtIn, record, staged, failure, development, developmentFailure } =
+    useStore(session.store);
   const controls = useManagerDevelopmentControls(session);
   const updatesOff = usePluginUpdatesOff();
   const [review, setReview] = useState<Prepared>();
@@ -210,7 +259,7 @@ function Manager({ installation }: { installation: string }) {
       </div>
     );
   }
-  if (!ui || !active || guarded)
+  if (!ui || !active)
     return (
       <>
         {developmentRecovery}
@@ -263,33 +312,42 @@ function Manager({ installation }: { installation: string }) {
       </div>
     </section>
   );
+  const panel = (
+    <ui.Panel
+      manager={{
+        active,
+        version: active.item.version!,
+        description: active.item.description ?? "Manage plugins on this device.",
+        source: builtIn ? managerSource : active.snapshot.source,
+        builtIn: !!builtIn,
+        task,
+        staged: !!staged,
+        check,
+        reviewChecked: () => setReview(checkedUpdate(managerId, "")),
+        dismiss: () => {
+          setReview(undefined);
+          setNotice("");
+          setError("");
+        },
+        notice,
+        error,
+        review: approval,
+        recovery,
+        development: controls,
+      }}
+    />
+  );
   return (
     <>
       {developmentRecovery}
       <ManagerBoundary onFailure={(reason) => void session.failed(reason, ui)}>
-        <ui.Panel
-          manager={{
-            active,
-            version: active.item.version!,
-            description: active.item.description ?? "Manage plugins on this device.",
-            source: builtIn ? managerSource : active.snapshot.source,
-            builtIn: !!builtIn,
-            task,
-            staged: !!staged,
-            check,
-            reviewChecked: () => setReview(checkedUpdate(managerId, "")),
-            dismiss: () => {
-              setReview(undefined);
-              setNotice("");
-              setError("");
-            },
-            notice,
-            error,
-            review: approval,
-            recovery,
-            development: controls,
-          }}
-        />
+        {development && !developmentFailure ? (
+          <DevelopmentRender session={session} surface="panelReady">
+            {panel}
+          </DevelopmentRender>
+        ) : (
+          panel
+        )}
       </ManagerBoundary>
     </>
   );

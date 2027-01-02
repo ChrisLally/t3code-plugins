@@ -616,6 +616,11 @@ it("lets another window's development change win and keeps Stop available for br
 
   await pluginManagement.install(await build("again"));
   await saveOther("unseen");
+  await expect(pluginManagement.remove("demo")).rejects.toThrow(/another window/);
+  expect([originals.size, copies.size]).toEqual([1, 1]);
+  await saveOther("replacement");
+  await expect(pluginManagement.remove("demo")).rejects.toThrow(/Plugin changed/);
+  expect([originals.size, copies.size]).toEqual([1, 1]);
   await pluginManagement.remove("demo");
   expect([originals.size, copies.size]).toEqual([0, 0]);
 });

@@ -271,7 +271,8 @@ it("recovers from broken development builds without touching the release", async
       stores.set(storage, next);
       return next.id;
     });
-    vi.spyOn(clientStore, "remove").mockImplementation(async (storage) => {
+    vi.spyOn(clientStore, "remove").mockImplementation(async (storage, _id, expected) => {
+      if (stores.get(storage) !== expected) throw Error("Changed by another window");
       stores.delete(storage);
     });
     vi.spyOn(loader, "readFactory").mockImplementation(async (text) => {
@@ -335,8 +336,12 @@ it("recovers from broken development builds without touching the release", async
     expect(saved()?.failed).toBeUndefined();
 
     // Several mounts can report one render failure. Only the development build is at fault.
+    const unmount = first.mount("surfacesReady", Symbol());
+    await vi.waitFor(() => expect(first.store.getState().surfacesReady).toBe(true));
     const failedUi = first.store.getState().ui!;
-    await Promise.all([first.failed("Bad render", failedUi), first.failed("Bad render", failedUi)]);
+    const failure = first.failed("Bad render", failedUi);
+    unmount?.();
+    await Promise.all([failure, first.failed("Bad render", failedUi), lock]);
     expectRelease(first, "Bad render");
     expect(saved()?.failed).toBe("Bad render");
 
@@ -364,13 +369,39 @@ it("recovers from broken development builds without touching the release", async
     session = await open();
     await session.load();
     expect(saved()?.failed).toBeUndefined();
-    const opened = session.openPanel();
-    await vi.waitFor(() => expect(session.store.getState().panelReady).toBe(true));
+    const sidebar = Symbol();
+    const shortcut = Symbol();
+    session.mount("surfacesReady", sidebar);
+    session.mount("surfacesReady", shortcut);
+    await vi.waitFor(() => expect(session.store.getState().surfacesReady).toBe(true));
+    session.rendered("surfacesReady", sidebar);
     expect(saved()?.failed).toContain("stopped responding");
-    await opened;
+    session.rendered("surfacesReady", shortcut);
+    await lock;
     expect(saved()?.failed).toBeUndefined();
 
-    await session.developments.stop();
+    const cancelled = Symbol();
+    const close = session.mount("panelReady", cancelled);
+    await vi.waitFor(() => expect(session.store.getState().panelReady).toBe(true));
+    close?.();
+    await lock;
+    expect(saved()?.failed).toBeUndefined();
+    const panel = Symbol();
+    session.mount("panelReady", panel);
+    await vi.waitFor(() => expect(session.store.getState().panelReady).toBe(true));
+    session.rendered("panelReady", cancelled);
+    expect(saved()?.failed).toContain("stopped responding");
+    session.rendered("panelReady", panel);
+    await lock;
+    expect(saved()?.failed).toBeUndefined();
+
+    const previous = session.store.getState().development!;
+    const replacement = await build("replacement");
+    await session.developments.save(replacement, previous);
+    await expect(session.developments.stop(previous)).rejects.toThrow(/another window/);
+    expect(saved()?.revision).toBe(replacement.item.revision);
+    session = await open();
+    await session.developments.stop(session.store.getState().development!);
     session = await open();
     await session.load();
     expect(session.store.getState()).toMatchObject({ builtIn: false, record: releaseRecord });
