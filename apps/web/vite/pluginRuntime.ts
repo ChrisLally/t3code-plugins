@@ -232,12 +232,16 @@ const sharedModules = [
   "~/state/entities",
   "~/state/environmentAtomList",
   "~/state/environments",
+  "~/state/filesystem",
   "~/state/managedPolicy",
   "~/state/presentation",
   "~/state/query",
+  "~/state/review",
   "~/state/server",
   "~/state/session",
+  "~/state/sourceControlActions",
   "~/state/use-atom-command",
+  "~/state/vcs",
   "~/threadRoutes",
 ];
 const lazy = ["~/components/settings/ProjectIconPickerDialog"];
