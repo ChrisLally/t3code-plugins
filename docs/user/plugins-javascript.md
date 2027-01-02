@@ -114,7 +114,7 @@ Use the same layout key for mutually exclusive changes. Two enabled plugins cann
 
 ## Views
 
-Declare each view once in `contribute.views`. Users choose where to open it under **Settings → Plugins → your plugin → Settings → Views**. They can also right-click the sidebar row to hide shortcuts or restore ones shown by default.
+Declare each view once in `contribute.views`. Users choose where to open it under **Settings → Plugins → your plugin → Settings → Views**. They can also right-click the sidebar row to hide shortcuts or restore ones shown by default, and right-click a plugin view in the right panel’s **+** menu to choose which views it lists. Views start in plugin order, and users can [rearrange them](./plugins-install.md#change-the-order).
 
 ```js
 export default function activate({ React }) {

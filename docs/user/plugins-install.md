@@ -29,13 +29,17 @@ A shortcut can open a tab even when the view is hidden from the **+** menu. Remo
 
 Right-click the sidebar row to hide a shortcut. It stays in the checklist so you can turn it back on. Choose **Manage plugin views…** to add other views.
 
-To hide or show views in the **+** menu, right-click any plugin view there. **Closes its tabs** marks a view whose open tabs will close in every chat if you hide it.
+To hide or show views in the **+** menu, right-click any plugin view there. **Closes its tabs** marks a view whose open tabs will close in every chat if you hide it. If you hide every plugin view, turn one back on in its plugin’s settings.
+
+### Change an icon
+
+Click the icon beside a view’s name. Choose an icon, emoji or monogram, upload an image, or use another icon from the plugin. **Reset to default** brings back the plugin’s own icon.
 
 ### Change the order
 
 Drag a plugin shortcut in the sidebar, or right-click it and choose **Move to start**, **Move left** or **Move right**. With more than three shortcuts, the first two stay in the row and the rest go under **…**. Right-click one there to bring it forward. The **+** menu follows the same order. T3’s own links stay first.
 
-Your choices are saved on this device. Resetting **Navigation entries** in **Settings → General** clears remembered shortcuts and their order.
+Your order is saved on this device. Resetting **Navigation entries** in **Settings → General** clears remembered shortcuts and their order.
 
 ## Change a plugin’s logo
 
