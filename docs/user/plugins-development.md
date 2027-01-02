@@ -16,7 +16,7 @@ ln -s /absolute/path/to/catalog ~/.t3/plugins/community
 
 Keep the link in place for updates. The installer checks immediate subfolders for a plugin or a catalog with `marketplace.json`. A `marketplace.json` directly in `~/.t3/plugins/` takes precedence over scanning subfolders.
 
-After editing the source, rebuild if needed. In **Settings → Plugins**, use the [update button](./plugins-install.md#update-or-remove) beside the plugin’s switch to review the new package. Reload the frontend when prompted to switch to a new JavaScript revision.
+After editing the source, rebuild if needed. In **Settings → Plugins**, open the plugin and use the [update button](./plugins-install.md#update-or-remove) beside its switch to review the new package. Reload the frontend when prompted to switch to a new JavaScript revision.
 
 ## Preview a React surface in T3 Browser
 

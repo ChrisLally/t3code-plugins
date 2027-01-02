@@ -31,9 +31,9 @@ Right-click the sidebar row to hide a shortcut. It stays in the checklist so you
 
 ## Update Plugin Manager
 
-Plugin Manager is the first row under **Settings → Plugins → Installed plugins**. It is always enabled. The **Built-in** badge identifies the copy included with the frontend. Open the row to see its version and source. Its **Settings** tab lets you [choose a default catalog](./plugins-catalog.md#choose-the-default-catalog) and [schedule update checks](#check-for-updates-automatically).
+Plugin Manager is the first row under **Settings → Plugins → Installed plugins**. It is always enabled. Its **Source** column says **Built-in** while it runs the copy included with the frontend. Open the row for details. Its **Settings** tab lets you [choose a default catalog](./plugins-catalog.md#choose-the-default-catalog) and [schedule update checks](#check-for-updates-automatically).
 
-To update Plugin Manager, choose **Check for updates** beside its name. If the row already says **Review update**, open it to see the downloaded changes. Choose **Trust and update**, then **Reload to apply update**. Choose **Cancel** to keep the current version and return to the manager’s settings tabs.
+To update Plugin Manager, choose **Check for updates** above the list. If an update is found, choose **Review update** in its row to see the downloaded changes. Choose **Trust and update**, then **Reload to apply update**. Choose **Cancel** to keep the current version and return to the manager’s settings tabs.
 
 If Plugin Manager requires a newer frontend, check **Settings → About → Frontend**. The frontend release may still be pending.
 
@@ -55,7 +55,7 @@ Use the switch beside the plugin. Changes take effect immediately.
 
 Open **Settings → Plugins → Plugin Manager → Settings** and turn on **Check for plugin updates automatically**. This is off by default. It checks Plugin Manager and installed plugins from GitHub or connected environments shortly after startup and then hourly. Disabled plugins are included. If a scheduled check fails, the frontend retries once after two minutes. Checks never install changes on their own.
 
-Even with automatic checks off, you can use the sidebar update button or Desktop’s **Check for updates** in **Settings → About** to check installed plugins. The separate **Frontend** button checks only the frontend. Open **Settings → Plugins** to see available updates and any failed checks.
+Even with automatic checks off, you can use **Check for updates** above the installed plugins, the sidebar update button or Desktop’s **Check for updates** in **Settings → About** to check installed plugins. The separate **Frontend** button checks only the frontend. Open **Settings → Plugins** to see available updates and any failed checks.
 
 Checks skip disconnected environments and plugins waiting for a reload. Local folders and copies edited on this device need [manual updates](#update-or-remove). [Development mode](./plugins-development.md#development-mode) has its own checks.
 
@@ -73,9 +73,9 @@ If some plugins fail to update, the others are still attempted. You’ll see wha
 
 ## Update or remove
 
-Choose **Review plugin updates** in the sidebar or open **Settings → Plugins**. Select a row marked **Review update** or **Update available** to inspect the changes already downloaded. Choose **Cancel** to return to the plugin’s details without applying the update.
+Choose **Review plugin updates** in the sidebar or open **Settings → Plugins**. Choose **Review update** or **Update available** in the **Status** column to inspect the changes already downloaded. Choose **Cancel** to return to the plugin’s details without applying the update.
 
-To fetch a fresh copy, use the button beside the plugin’s switch.
+To check one plugin, open it and use the button beside its switch.
 
 - **Check for updates** reads the saved GitHub branch or environment folder.
 - **Update from folder…** lets you select the local folder again.

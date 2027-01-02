@@ -36,10 +36,10 @@ If the built-in copy fails, choose **Reload frontend**. A frontend upgrade that 
 ## Plugin problems
 
 - **Missing plugins?** Check your Desktop profile and selected frontend. Source checkouts and releases have separate installations. Clearing site data removes installed copies.
-- **No changes after refreshing?** **Refresh plugins** reloads the list. Use [Check for updates](./plugins-install.md#update-or-remove) beside the plugin instead.
+- **No changes after refreshing?** **Check for updates** skips local folders, copies edited on this device, disconnected environments and plugins waiting for a reload. The result names the plugins it skipped. [Update those separately](./plugins-install.md#update-or-remove).
 - **Missing the Include in Update everything switch?** It appears for plugins installed from GitHub or a connected environment. Editing the installed copy clears the opt-in and hides the switch. Development mode hides it until you return to the original installation.
 - **Update controls disabled?** If your organization has turned off updates, plugin checks and combined updates are unavailable. If a plugin is waiting for a reload, reload the frontend first.
-- **Warning beside a plugin?** Open **Overview** to see what failed. Reload to retry, or disable the plugin.
+- **Failed or Needs attention in the Status column?** Open **Overview** to see what failed. Reload to retry, or disable the plugin.
 - **No editor button?** The installed copy has no filesystem path. Opening the original requires a connected environment that can verify the manifest and selected file. Use the pencil to edit the installed copy.
 - **Can't uninstall a checkout plugin?** Manage it in the [frontend checkout](./plugins-development.md#checkout-installations).
 

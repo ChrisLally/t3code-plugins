@@ -52,7 +52,7 @@ Create a folder named `my-dashboard` on the computer running Desktop. Add these 
 
 1. In **Settings → Plugins → Install plugin → Local folder**, select `my-dashboard`. Review both files and install.
 2. Open a thread’s right panel, choose **+** or **Open a surface**, then **My dashboard**. Click **Show local time**.
-3. Change the button label in your original file. Choose **Update from folder…** beside the plugin’s switch, select the folder again, review the diff and apply it. Reopen the surface to see the new label.
+3. Change the button label in your original file. Open the plugin, choose **Update from folder…** beside its switch, select the folder again, review the diff and apply it. Reopen the surface to see the new label.
 
 The installed copy stays unchanged until you approve the update. See [HTML plugins](./plugins-html.md) for themes and network access.
 
