@@ -161,7 +161,7 @@ icon: { mask: logo },
 
 Use `mask` for a single-color shape that follows the text color, or `src` to keep the image’s colors. For TypeScript, add `vite/client` to `types` so it recognizes image imports. You can also pass a React component that accepts `className`. Lucide names and images need frontend `0.0.0-20270102.31` or newer, so set [`minFrontendVersion`](./plugins-api.md#package-files) to match.
 
-A view can open as a right panel tab or a dialog. Leave out `places` to support both. List only `["panel"]` or `["dialog"]` when the other would not work, such as a tool that must stay visible beside the chat. Frontends released before `places` became optional reject a view without it, so set [`minFrontendVersion`](./plugins-api.md#package-files) to a release that supports leaving it out.
+A view can open as a right panel tab or a dialog. Leave out `places` to support both. List only `["panel"]` or `["dialog"]` when the other would not work, such as a tool that must stay visible beside the chat. Leaving it out needs frontend `0.0.0-20270102.31` or newer, so set [`minFrontendVersion`](./plugins-api.md#package-files) to match.
 
 Use `defaults` to suggest where a view starts. The user decides from there. Without `defaults`, a view that supports the panel starts in the add menu and a dialog-only view starts in the sidebar. A sidebar shortcut opens the panel when supported unless you set `sidebarOpens`. It can open a tab even when the view is hidden from the add menu.
 
